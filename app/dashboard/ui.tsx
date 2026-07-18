@@ -35,6 +35,18 @@ function getField(row:Record<string,unknown>, name:string){
   const key=Object.keys(row).find(k=>normalizeHeader(k)===target);
   return key?row[key]:null;
 }
+// Supabase/Postgres errors aren't JS Error instances, so `instanceof Error` misses them —
+// this pulls a usable message out of whatever shape the thrown value actually has.
+function extractErrorMessage(err:unknown):string{
+  if(err instanceof Error) return err.message;
+  if(err && typeof err==='object'){
+    const e=err as Record<string,unknown>;
+    const parts=[e.message,e.details,e.hint].filter((x):x is string=>typeof x==='string'&&x.length>0);
+    if(parts.length) return parts.join(' — ');
+    try{return JSON.stringify(err)}catch{/* fall through */}
+  }
+  return String(err);
+}
 // Splits into lowercase word tokens, letters only (handles accents like ñ by stripping them too).
 function nameWords(s:string):string[]{
   return s
@@ -133,7 +145,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       );
       router.refresh();
     }catch(err){
-      setMessage(`Import failed: ${err instanceof Error?err.message:'Check the workbook columns.'}`);
+      setMessage(`Import failed: ${extractErrorMessage(err)}`);
     }finally{
       setBusy(false);
       e.target.value='';
