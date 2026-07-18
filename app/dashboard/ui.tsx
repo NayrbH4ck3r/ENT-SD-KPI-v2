@@ -35,6 +35,30 @@ function getField(row:Record<string,unknown>, name:string){
   const key=Object.keys(row).find(k=>normalizeHeader(k)===target);
   return key?row[key]:null;
 }
+// Splits into lowercase word tokens, letters only (handles accents like ñ by stripping them too).
+function nameWords(s:string):string[]{
+  return s
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'') // strip accents: ñ -> n, á -> a, etc.
+    .toLowerCase()
+    .replace(/[^a-z\s]/g,' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+// Excel "Created by" values are formatted "Lastname, Firstname M." — reorder before comparing.
+function excelNameToWords(raw:string):string[]{
+  if(raw.includes(',')){
+    const [last,first]=raw.split(',').map(s=>s.trim());
+    return nameWords(`${first} ${last}`);
+  }
+  return nameWords(raw);
+}
+// A profile matches if every word in its full_name appears among the excel name's words
+// (order-independent, tolerant of extra middle names/suffixes on the excel side).
+function matchesProfile(excelWords:string[], profileFullName:string):boolean{
+  const profileWords=nameWords(profileFullName);
+  if(!profileWords.length) return false;
+  return profileWords.every(w=>excelWords.includes(w));
+}
 function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[];tab:string}){
   const router=useRouter();
   const [message,setMessage]=useState('');
@@ -58,8 +82,6 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         return;
       }
 
-      const normalize=(v:string)=>v.toLowerCase().replace(/[^a-z]/g,'');
-      const map=new Map(members.map(m=>[normalize(m.full_name),m.id]));
       const toDate=(v:unknown)=>{
         if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString();
         if(v==null||v==='') return null;
@@ -72,14 +94,15 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
 
       const records=rows.map(r=>{
         const name=String(getField(r,'Created by')||'');
-        const found=[...map].find(([k])=>k && (normalize(name).includes(k)||k.includes(normalize(name))));
+        const excelWords=name?excelNameToWords(name):[];
+        const found=members.find(m=>matchesProfile(excelWords,m.full_name));
         const ticket_number=String(getField(r,'Number')||'').trim();
         const opened_at=toDate(getField(r,'Opened'));
         if(!found){noMatch++; if(name) unmatchedNames.add(name);}
         if(!ticket_number) noNumber++;
         if(!opened_at) noDate++;
         return {
-          profile_id:found?.[1],
+          profile_id:found?.id,
           ticket_number,
           ticket_state:String(getField(r,'State')||'Opened'),
           opened_at,
