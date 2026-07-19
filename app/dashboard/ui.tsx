@@ -4,6 +4,7 @@ import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileUp, LayoutDashboa
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
+type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string|null;points:number};
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
 type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
@@ -560,7 +561,117 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
 /* ---------- END MERGED RELIABILITY PANEL ---------- */
 
 function Tickets({admin,user,members,tickets,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[];tab:string}){return <TicketCompliance admin={admin} user={user} members={members} tickets={tickets} tab={tab}/>}
-function Exams({admin,exams,user}:{admin:boolean;exams:Exam[];user:Profile}){const router=useRouter();const [message,setMessage]=useState('');async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await createClient().from('knowledge_exams').insert({title:f.get('title'),description:f.get('description')||null,is_published:f.get('is_published')==='on',created_by:user?.id});setMessage(error?error.message:'Knowledge exam created.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Knowledge checks</h3><p>{admin?'Create assessments and publish them to the team.':'Published learning assessments.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><input name="title" placeholder="Exam title" required/><input name="description" placeholder="Short description"/><label className="check"><input type="checkbox" name="is_published"/>Publish now</label><button className="primary compact">Create exam</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{exams.length?exams.map(x=><div className="data-row" key={x.id}><b>{x.title}</b><span>{x.description||'No description'}</span><strong className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</strong></div>):<p className="empty">No knowledge exams yet.</p>}</div></section></div>}
+function Exams({admin,exams,examQuestions,user}:{admin:boolean;exams:Exam[];examQuestions:ExamQuestion[];user:Profile}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [activeExamId,setActiveExamId]=useState<string|null>(null);
+
+  async function add(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const f=new FormData(e.currentTarget);
+    const {data,error}=await createClient().from('knowledge_exams').insert({title:f.get('title'),description:f.get('description')||null,is_published:f.get('is_published')==='on',created_by:user?.id}).select().single();
+    setMessage(error?error.message:'Knowledge exam created. Add questions below.');
+    if(!error){
+      e.currentTarget.reset();
+      if(data) setActiveExamId(data.id);
+      router.refresh();
+    }
+  }
+
+  const activeExam=exams.find(x=>x.id===activeExamId);
+  const activeQuestions=examQuestions.filter(q=>q.exam_id===activeExamId);
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head"><div><h3>Knowledge checks</h3><p>{admin?'Create assessments and publish them to the team.':'Published learning assessments.'}</p></div></div>
+      {admin&&<form className="entry-form" onSubmit={add}>
+        <input name="title" placeholder="Exam title" required/>
+        <input name="description" placeholder="Short description"/>
+        <label className="check"><input type="checkbox" name="is_published"/>Publish now</label>
+        <button className="primary compact">Create exam</button>
+      </form>}
+      {message&&<p className="form-message">{message}</p>}
+      <div className="data-table">
+        {exams.length?exams.map(x=>{
+          const qs=examQuestions.filter(q=>q.exam_id===x.id);
+          const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
+          return <div className="data-row ticket-row" key={x.id}>
+            <b>{x.title}</b>
+            <span>{x.description||'No description'}</span>
+            <span>{qs.length} question(s), {totalPoints} pt(s)</span>
+            <strong className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</strong>
+            {admin&&<button className="small-button" onClick={()=>setActiveExamId(x.id===activeExamId?null:x.id)}>{x.id===activeExamId?'Close builder':'Manage questions'}</button>}
+          </div>
+        }):<p className="empty">No knowledge exams yet.</p>}
+      </div>
+    </section>
+    {admin&&activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions}/>}
+  </div>
+}
+
+function ExamBuilder({exam,questions}:{exam:Exam;questions:ExamQuestion[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const totalPoints=questions.reduce((s,q)=>s+(Number(q.points)||0),0);
+
+  async function addQuestion(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const f=new FormData(e.currentTarget);
+    const choices=['choice_a','choice_b','choice_c','choice_d'].map(k=>String(f.get(k)||'').trim()).filter(Boolean);
+    if(choices.length<2){setMessage('Enter at least two choices.');return}
+    const correctLetter=String(f.get('correct_answer')||'');
+    const letterIndex=({A:0,B:1,C:2,D:3} as Record<string,number>)[correctLetter];
+    const correct_answer=letterIndex!=null?choices[letterIndex]:null;
+    if(!correct_answer){setMessage('Pick a correct answer that matches a filled-in choice.');return}
+    const {error}=await createClient().from('exam_questions').insert({
+      exam_id:exam.id,
+      question:f.get('question'),
+      choices,
+      correct_answer,
+      points:Number(f.get('points')||1)
+    });
+    setMessage(error?error.message:'Question added.');
+    if(!error){e.currentTarget.reset();router.refresh()}
+  }
+
+  async function removeQuestion(id:string){
+    const {error}=await createClient().from('exam_questions').delete().eq('id',id);
+    setMessage(error?error.message:'Question removed.');
+    if(!error)router.refresh();
+  }
+
+  return <section className="panel exam-builder">
+    <div className="panel-head">
+      <div><h3>Exam builder — {exam.title}</h3><p>Add multiple-choice questions, assign points, and mark the correct answer.</p></div>
+      <span className="status good">Exam total: {totalPoints} pt(s)</span>
+    </div>
+    <form className="coaching-form" onSubmit={addQuestion}>
+      <textarea name="question" placeholder="Question text" required style={{gridColumn:'span 2'}}/>
+      <input name="points" type="number" min="1" placeholder="Points" defaultValue={1} required/>
+      <input name="choice_a" placeholder="Choice A" required/>
+      <input name="choice_b" placeholder="Choice B" required/>
+      <input name="choice_c" placeholder="Choice C"/>
+      <input name="choice_d" placeholder="Choice D"/>
+      <select name="correct_answer" required defaultValue="">
+        <option value="" disabled>Correct answer</option>
+        <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+      </select>
+      <button className="primary compact">Add question</button>
+    </form>
+    {message&&<p className="form-message">{message}</p>}
+    <div className="data-table">
+      {questions.length?questions.map((q,i)=>
+        <div className="data-row" key={q.id}>
+          <b>Q{i+1}. {q.question}</b>
+          <span>{q.choices.map((c,ci)=>`${String.fromCharCode(65+ci)}. ${c}${c===q.correct_answer?' ✓':''}`).join('  ')}</span>
+          <strong>{q.points} pt(s)</strong>
+          <button className="small-button" onClick={()=>removeQuestion(q.id)}>Remove</button>
+        </div>
+      ):<p className="empty">No questions yet. Add the first one above.</p>}
+    </div>
+    <p className="form-hint">Exam Results Points — maximum score a team member can earn: {totalPoints}.</p>
+  </section>
+}
 function CommunicationTemplate({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const router=useRouter();const [message,setMessage]=useState('');async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget),n=(x:string)=>Number(f.get(x));const {error}=await createClient().from('communication_qa_reviews').insert({profile_id:f.get('profile_id'),reviewed_by:user?.id,review_date:f.get('review_date'),channel:f.get('channel'),reference_number:f.get('reference_number')||null,documentation:n('documentation'),resolution:n('resolution'),ticket_state:n('ticket_state'),data_privacy:n('data_privacy'),courtesy:n('courtesy'),remarks:f.get('remarks')||null});setMessage(error?error.message:'QA form saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div>{admin?<form className="qa-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta"><label>Employee<select name="profile_id" required><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>Date<input name="review_date" type="date" required/></label><label>Channel<select name="channel"><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input name="reference_number"/></label></div><div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria & Description</b><b>Weight</b><b>Score<br/><small>Passing: 90%</small></b><b>Remarks</b></div><Rubric name="Documentation" weight="50%" field="documentation" text="Clear and complete ticket details: accurate concern probing, case details, investigation, work notes, action taken, reference number, and correct format."/><Rubric name="Resolution" weight="20%" field="resolution" text="Effective troubleshooting, action, and recommendation based on the investigation and support feedback."/><Rubric name="Ticket State" weight="10%" field="ticket_state" text="Accurate status updates, proper categorization, correct escalation, and complete ticket information up to closing."/><Rubric name="Data Privacy" weight="10%" field="data_privacy" text="Compliance with security and privacy guidelines. No sensitive customer, node, address, or system data disclosed."/><Rubric name="Courtesy" weight="10%" field="courtesy" text="Courteous, accommodating, and professional communication. No rude language, sarcasm, or call avoidance."/></div><div className="qa-remarks"><label>Overall remarks<textarea name="remarks" placeholder="Document the QA findings, strengths, and improvement opportunities."/></label><div className="rating"><b>Rating scale</b><span>1 Exceptional — 100</span><span>2 Exceeds Expectation — 95</span><span>3 Meets Expectation — 90</span><span>4 Needs Improvement — 85</span><span>5 Unsatisfactory — below 85</span></div></div><button className="primary qa-save">Save QA form</button></form>:<QAResults qaReviews={qaReviews.filter(q=>q.profile_id===user?.id)}/>}<section className="panel qa-history"><h3>Completed QA reviews</h3><QAResults qaReviews={admin?qaReviews:qaReviews.filter(q=>q.profile_id===user?.id)}/></section><section className="coaching-paper"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><p>This workspace uses the same coaching structure from your template: Reality, SMART Goal, Action Plan, Wrap, and Agreements.</p><div className="coach-history">{coachingLogs.map(c=><div key={c.id}><b>{c.profiles?.full_name||'Employee'}</b><span>{c.coaching_date}</span><p><strong>Goal:</strong> {c.smart_goal||'Not recorded'}</p></div>)}{!coachingLogs.length&&<p>No coaching logs yet. Coaching records can be added in the standard workflow.</p>}</div></section>{message&&<p className="form-message">{message}</p>}</div>}
 function EnhancedTemplate({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const router=useRouter();const [v,setV]=useState([0,0,0,0,0]);const [message,setMessage]=useState('');const total=v.reduce((s,x,i)=>s+x*[.5,.2,.1,.1,.1][i],0);const rating=total>=100?['1','Exceptional']:total>=95?['2','Exceeds Expectation']:total>=90?['3','Meets Expectation']:total>=85?['4','Needs Improvement']:['5','Unsatisfactory'];const fields=[['Documentation','Clear and complete ticket details, investigation, work notes, action taken, and correct format.','50%'],['Resolution','Effective troubleshooting, action, and resolution recommendation.','20%'],['Ticket State','Accurate status updates, categorization, escalation, and closing details.','10%'],['Data Privacy','Security and privacy compliance; no sensitive information disclosed.','10%'],['Courtesy','Courteous, professional communication without call avoidance.','10%']];async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await createClient().from('communication_qa_reviews').insert({profile_id:f.get('profile_id'),reviewed_by:user?.id,review_date:f.get('review_date'),channel:f.get('channel'),reference_number:f.get('reference_number')||null,documentation:v[0],resolution:v[1],ticket_state:v[2],data_privacy:v[3],courtesy:v[4],remarks:f.get('remarks')||null});setMessage(error?error.message:'QA form saved.');if(!error)router.refresh()}return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA & Coaching Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div>{admin&&<form className="qa-paper enhanced-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta"><label>Employee<select name="profile_id" required><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>Date<input name="review_date" type="date" required/></label><label>Channel<select name="channel"><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input name="reference_number"/></label></div><div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria & Description</b><b>Weight</b><b>Score</b><b>Remarks</b></div>{fields.map(([name,text,weight],i)=><div className="rubric-row" key={name}><b>{name}</b><p>{text}</p><span>{weight}</span><input type="number" min="0" max="100" value={v[i]||''} onChange={e=>setV(v.map((x,n)=>n===i?Number(e.target.value):x))} placeholder="0–100" required/><textarea name={`${name}_remarks`} placeholder="Remarks / observations"/></div>)}</div><div className="score-result"><div><small>TOTAL SCORE</small><strong>{total.toFixed(2)}%</strong></div><div><small>ACTUAL RATING SCORE</small><strong>{rating[0]} — {rating[1]}</strong></div><div className={total>=90?'pass':'fail'}><small>RESULT</small><strong>{total>=90?'PASS':'FOR COACHING'}</strong></div></div><label className="overall-remarks">Overall QA remarks<textarea name="remarks" placeholder="Summarize strengths, opportunities, and specific feedback."/></label><button className="primary qa-save">Save QA form</button></form>}<section className="coaching-paper complete-coaching"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><div className="coach-meta"><b>Employee Name</b><span>________________________</span><b>Coach</b><span>________________________</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>________________</span></div><div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>Communication QA</span><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea placeholder="Attach or describe relevant ticket, call, chat, or supporting evidence."/></div><div className="coach-columns"><label><b>Reality</b><textarea placeholder="What is currently happening? Include facts, impact, and root cause."/></label><label><b>Goal (S.M.A.R.T)</b><textarea placeholder="Specific, measurable, achievable, relevant, time-bound goal."/></label><label><b>Action Plan</b><textarea placeholder="Actions, owner, support needed, and due date."/></label><label><b>Wrap</b><textarea placeholder="Summary, follow-up, and employee commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>EMPLOYEE SIGNATURE / PRINTED NAME</span><span>COACH</span><span>HEAD</span></div></section><section className="panel qa-history"><h3>Completed QA reviews</h3><QAResults qaReviews={admin?qaReviews:qaReviews.filter(q=>q.profile_id===user?.id)}/></section>{message&&<p className="form-message">{message}</p>}</div>}
 function CoachingAwareTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const latest=p.qaReviews[0];return <><EnhancedTemplate {...p}/><div className="content auto-coach-wrap"><section className="coaching-paper auto-coach"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div>{latest?<><div className="coach-meta"><b>Employee Name</b><span>{latest.profiles?.full_name||'Employee'}</span><b>Coach</b><span>{p.user?.full_name||'Administrator'}</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>{latest.review_date}</span></div><div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>Communication QA — {latest.total_score.toFixed(2)}% ({latest.total_score>=90?'Pass':'For coaching'})</span><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea defaultValue={latest.remarks||''} placeholder="QA remarks automatically carried from the employee review. Add coaching observation here."/></div><div className="coach-columns"><label><b>Reality</b><textarea placeholder="Current QA performance facts and impact."/></label><label><b>Goal (S.M.A.R.T)</b><textarea placeholder="Specific, measurable improvement goal."/></label><label><b>Action Plan</b><textarea placeholder="Actions, owner, support, and due date."/></label><label><b>Wrap</b><textarea placeholder="Summary, follow-up, and commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>{latest.profiles?.full_name||'EMPLOYEE'}<br/>SIGNATURE / PRINTED NAME</span><span>{p.user?.full_name||'COACH'}<br/>COACH</span><span>HEAD</span></div></>:<p className="empty">Complete a Communication QA review first. The employee name and date will then appear here automatically.</p>}</section></div></>}
