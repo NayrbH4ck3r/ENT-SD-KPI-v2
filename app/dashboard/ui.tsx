@@ -524,7 +524,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
             return <button key={day} className={`calendar-day ${selected.includes(day)?'selected':''} ${tag&&excused.includes(tag)?'excused':''} ${tag&&affected.includes(tag)?'affected':''} ${rec&&!tag?'assigned':''}`} disabled={!admin} onClick={()=>toggleDay(day)}>
               <b>{day}</b>
               <small>{tag||rec?.shift_name||'Select'}</small>
-              {punched&&<small style={{color:'#2564bf',fontWeight:700}}>{punched}</small>}
+              {!tag&&punched&&<small style={{color:'#2564bf',fontWeight:700}}>{punched}</small>}
             </button>
           })}
         </div>
