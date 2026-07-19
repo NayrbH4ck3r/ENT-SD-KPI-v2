@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
 type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
-type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;compliance_count?:string|null;is_monitoring_invalid:boolean;profiles?:{full_name:string}};
+type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;compliance_count?:string|null;is_monitoring_invalid:boolean;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
 type Exam={id:string;title:string;description?:string;is_published:boolean;created_at:string};
 type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string;points:number};
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
@@ -219,6 +219,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         if(!ticket_number) noNumber++;
         if(!opened_at) noDate++;
         else if(opened_at.slice(0,7)!==month) wrongMonth++;
+      const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
         return {
           profile_id:found?.id,
           ticket_number,
@@ -226,8 +227,73 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
           opened_at,
           reported_at:toDate(getField(r,'Reported Time')),
           compliance_count:complianceRaw==null||String(complianceRaw).trim()===''?null:String(complianceRaw).trim(),
-          is_monitoring_invalid:false
+          is_monitoring_invalid:false,
+          channel:str(getField(r,'Channels')),
+          configuration_item:str(getField(r,'Configuration item')),
+          account_name:str(getField(r,'Account')),
+          classification:str(getField(r,'Classification')),
+          category:str(getField(r,'Category')),
+          short_description:str(getField(r,'Short description')),
+          assignment_group:str(getField(r,'Assignment group')),
+          parent_ticket:str(getField(r,'Parent')),
+          response_time:str(getField(r,'Response Time')),
+          resolution_code:str(getField(r,'Resolution code')),
+          proactive_case:str(getField(r,'Proactive Case'))
         };
+        <div className="ticket-table-wrap">
+  <table className="ticket-table">
+    <thead>
+      <tr>
+        <th>Ticket #</th>
+        <th>Agent</th>
+        <th>Channel</th>
+        <th>Account</th>
+        <th>Classification</th>
+        <th>Category</th>
+        <th>Short Description</th>
+        <th>Assignment Group</th>
+        <th>State</th>
+        <th>Opened</th>
+        <th>Reported Time</th>
+        <th>Parent</th>
+        <th>Response Time</th>
+        <th>Compliance Count</th>
+        <th>Resolution Code</th>
+        <th>Proactive Case</th>
+        {admin && isMonitoring ? <th></th> : null}
+      </tr>
+    </thead>
+    <tbody>
+      {visible.map(t => (
+        <tr key={t.id}>
+          <td><b>{t.ticket_number}</b></td>
+          <td>{t.profiles?.full_name || 'My ticket'}</td>
+          <td>{t.channel || '—'}</td>
+          <td>{t.account_name || '—'}</td>
+          <td>{t.classification || '—'}</td>
+          <td>{t.category || '—'}</td>
+          <td>{t.short_description || '—'}</td>
+          <td>{t.assignment_group || '—'}</td>
+          <td>{t.ticket_state}</td>
+          <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+          <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+          <td>{t.parent_ticket || '—'}</td>
+          <td>{t.response_time || '—'}</td>
+          <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
+          <td>{t.resolution_code || '—'}</td>
+          <td>{t.proactive_case || '—'}</td>
+          {admin && isMonitoring ? (
+            <td>
+              <button className="small-button" onClick={() => toggle(t.id, t.is_monitoring_invalid)}>
+                {t.is_monitoring_invalid ? 'Mark valid' : 'Mark invalid'}
+              </button>
+            </td>
+          ) : null}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
       }).filter(r=>r.profile_id&&r.ticket_number&&r.opened_at);
 
       if(!records.length){
