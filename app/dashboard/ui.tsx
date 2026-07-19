@@ -344,15 +344,17 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   }
   function toggleDay(day:number){setSelected(x=>x.includes(day)?x.filter(d=>d!==day):[...x,day])}
 
+  // Uses the single team-member selector at the top of the panel (`person`) instead of a
+  // second, easy-to-desync dropdown inside this form.
   async function saveManual(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const form=e.currentTarget;
     const f=new FormData(form);
-    const profile_id=String(f.get('profile_id')||'');
+    const profile_id=person;
     const work_date=String(f.get('work_date')||'');
     const timeIn=String(f.get('login_time')||'');
     const timeOut=String(f.get('logout_time')||'');
-    if(!profile_id||!work_date||!timeIn||!timeOut){setMessage('Select an employee and fill date, time in, and time out.');return}
+    if(!profile_id||!work_date||!timeIn||!timeOut){setMessage('Select a team member above, then fill in date, time in, and time out.');return}
     const login_at=new Date(`${work_date}T${timeIn}:00`).toISOString();
     const logout_at=new Date(`${work_date}T${timeOut}:00`).toISOString();
     const {error}=await createClient().from('attendance_logs').upsert({profile_id,work_date,login_at,logout_at,source_file:'manual'},{onConflict:'profile_id,work_date'});
@@ -462,16 +464,20 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       </div>
 
       {admin&&<div className="reliability-attendance-entry">
+        <p className="calendar-controls-title">Attendance</p>
         <form className="entry-form" onSubmit={saveManual} key={person}>
-          <select name="profile_id" defaultValue={person} required>
-            <option value="">Select team member</option>
-            {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
-          </select>
-          <input name="work_date" type="date" required/>
-          <input name="login_time" type="text" inputMode="numeric" placeholder="HH:MM" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-hour time, e.g. 14:30" required/>
-          <input name="logout_time" type="text" inputMode="numeric" placeholder="HH:MM" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-hour time, e.g. 14:30" required/>
-          <button className="primary compact">Save attendance</button>
+          <label className="field-label">Date
+            <input name="work_date" type="date" required/>
+          </label>
+          <label className="field-label">Time In
+            <input name="login_time" type="text" inputMode="numeric" placeholder="HH:MM" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-hour time, e.g. 14:30" required/>
+          </label>
+          <label className="field-label">Time Out
+            <input name="logout_time" type="text" inputMode="numeric" placeholder="HH:MM" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-hour time, e.g. 14:30" required/>
+          </label>
+          <button className="primary compact" disabled={!person}>Save attendance</button>
         </form>
+        {!person&&<p className="form-hint">Select a team member above to enable attendance entry.</p>}
         <div className="upload-attendance">
           <FileUp/>
           <div>
@@ -485,12 +491,17 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       {message&&<p className="form-message">{message}</p>}
 
       {admin&&<div className="reliability-calendar-controls">
-        <select value={code} onChange={e=>setCode(e.target.value)}>
-          <option value="SHIFT">Scheduled shift</option>
-          <optgroup label="No reliability impact">{excused.map(x=><option key={x}>{x}</option>)}</optgroup>
-          <optgroup label="Reliability affected">{affected.map(x=><option key={x}>{x}</option>)}</optgroup>
-        </select>
-        {code==='SHIFT'&&<select value={shift} onChange={e=>setShift(e.target.value)}>{shiftOptions.map(s=><option key={s}>{s}</option>)}</select>}
+        <p className="calendar-controls-title">Monthly Shift Scheduled</p>
+        <label className="field-label">Shift Type
+          <select value={code} onChange={e=>setCode(e.target.value)}>
+            <option value="SHIFT">Scheduled shift</option>
+            <optgroup label="No reliability impact">{excused.map(x=><option key={x}>{x}</option>)}</optgroup>
+            <optgroup label="Reliability affected">{affected.map(x=><option key={x}>{x}</option>)}</optgroup>
+          </select>
+        </label>
+        {code==='SHIFT'&&<label className="field-label">Shift time
+          <select value={shift} onChange={e=>setShift(e.target.value)}>{shiftOptions.map(s=><option key={s}>{s}</option>)}</select>
+        </label>}
         <button className="primary compact" onClick={applyCalendar}>Apply to {selected.length} date(s)</button>
       </div>}
 
