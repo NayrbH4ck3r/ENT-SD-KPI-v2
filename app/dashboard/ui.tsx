@@ -170,7 +170,11 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       }
 
       const toDate=(v:unknown)=>{
-        if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString();
+        if(v instanceof Date && !isNaN(v.getTime())){
+          const y=v.getFullYear(), mo=String(v.getMonth()+1).padStart(2,'0'), da=String(v.getDate()).padStart(2,'0');
+          const h=String(v.getHours()).padStart(2,'0'), mi=String(v.getMinutes()).padStart(2,'0'), se=String(v.getSeconds()).padStart(2,'0');
+          return new Date(`${y}-${mo}-${da}T${h}:${mi}:${se}Z`).toISOString();
+        }
         if(v==null||v==='') return null;
         const d=new Date(String(v));
         return isNaN(d.getTime())?null:d.toISOString();
@@ -379,7 +383,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       }
 
       const toDatePart=(v:unknown):string|null=>{
-        if(v instanceof Date && !isNaN(v.getTime())) return `${v.getUTCFullYear()}-${String(v.getUTCMonth()+1).padStart(2,'0')}-${String(v.getUTCDate()).padStart(2,'0')}`;
+        if(v instanceof Date && !isNaN(v.getTime())) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
         if(v==null||v==='') return null;
         const s=String(v).trim();
         const iso=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -389,15 +393,15 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         const d=new Date(s);
         return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       };
-      // Parses a time value with no timezone conversion anywhere. SheetJS encodes parsed
-      // Excel time-of-day cells as a UTC-based Date, so we read the UTC components straight
-      // off it — using getHours()/toISOString() inconsistently is what caused times to drift
-      // by the browser's UTC offset (e.g. 13:00 turning into 05:00 for a UTC+8 machine).
+      // SheetJS builds parsed Excel date/time cells using the browser's LOCAL time
+      // components (not UTC) — confirmed by manual attendance entry (pure string math,
+      // no Date object) rendering correctly while this Excel path did not. Reading local
+      // getters here reproduces the literal spreadsheet value regardless of timezone.
       const toTimeString=(v:unknown):string|null=>{
         if(v instanceof Date && !isNaN(v.getTime())){
-          const h=String(v.getUTCHours()).padStart(2,'0');
-          const m=String(v.getUTCMinutes()).padStart(2,'0');
-          const sec=String(v.getUTCSeconds()).padStart(2,'0');
+          const h=String(v.getHours()).padStart(2,'0');
+          const m=String(v.getMinutes()).padStart(2,'0');
+          const sec=String(v.getSeconds()).padStart(2,'0');
           return `${h}:${m}:${sec}`;
         }
         if(v==null||v==='') return null;
