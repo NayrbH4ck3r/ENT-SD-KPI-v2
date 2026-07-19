@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
 type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
-type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;is_monitoring_invalid:boolean;profiles?:{full_name:string}};
+type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;compliance_count?:string|null;is_monitoring_invalid:boolean;profiles?:{full_name:string}};
 type Exam={id:string;title:string;description?:string;is_published:boolean;created_at:string};
 type QaReview={id:string;profile_id:string;review_date:string;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;total_score:number;profiles?:{full_name:string}};
 type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
@@ -107,8 +107,22 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
-  const visible=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
-  const total=visible.length,invalid=visible.filter(t=>t.is_monitoring_invalid).length,missing=visible.filter(t=>!t.reported_at).length,monitoring=total?((total-invalid)/total)*100:0,reported=total?((total-missing)/total)*100:0;
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const isMonitoring=tab==='Ticket monitoring';
+
+  const ownScoped=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+  // Monitoring only ever applies to tickets still in one of these open states — closed/resolved
+  // tickets don't need (or get) a valid/invalid tag.
+  const monitorPool=monthScoped.filter(t=>ticketStates.includes(t.ticket_state));
+  const visible=isMonitoring?monitorPool:monthScoped;
+
+  const total=monthScoped.length;
+  const invalid=monitorPool.filter(t=>t.is_monitoring_invalid).length;
+  // Reported compliance: a blank "Compliance Count" cell means compliant; any value means non-compliant.
+  const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
+  const monitoring=monitorPool.length?((monitorPool.length-invalid)/monitorPool.length)*100:0;
+  const reported=total?((total-nonCompliant)/total)*100:0;
 
   async function upload(e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];
@@ -133,7 +147,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         return isNaN(d.getTime())?null:d.toISOString();
       };
 
-      let noMatch=0, noNumber=0, noDate=0;
+      let noMatch=0, noNumber=0, noDate=0, wrongMonth=0;
       const unmatchedNames=new Set<string>();
 
       const records=rows.map(r=>{
@@ -142,15 +156,18 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         const found=members.find(m=>matchesProfile(excelWords,m.full_name));
         const ticket_number=String(getField(r,'Number')||'').trim();
         const opened_at=toDate(getField(r,'Opened'));
+        const complianceRaw=getField(r,'Compliance Count');
         if(!found){noMatch++; if(name) unmatchedNames.add(name);}
         if(!ticket_number) noNumber++;
         if(!opened_at) noDate++;
+        else if(opened_at.slice(0,7)!==month) wrongMonth++;
         return {
           profile_id:found?.id,
           ticket_number,
           ticket_state:String(getField(r,'State')||'Opened'),
           opened_at,
           reported_at:toDate(getField(r,'Reported Time')),
+          compliance_count:complianceRaw==null||String(complianceRaw).trim()===''?null:String(complianceRaw).trim(),
           is_monitoring_invalid:false
         };
       }).filter(r=>r.profile_id&&r.ticket_number&&r.opened_at);
@@ -160,7 +177,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         setMessage(
           `No rows imported out of ${rows.length} read. `+
           `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, invalid/missing Opened date: ${noDate}. `+
-          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened", "Reported Time".`+
+          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened", "Reported Time", "Compliance Count".`+
           (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
         );
         setBusy(false);
@@ -173,7 +190,8 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       const skipped=rows.length-records.length;
       setMessage(
         `${records.length} of ${rows.length} ticket(s) imported successfully.`+
-        (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')
+        (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')+
+        (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')
       );
       router.refresh();
     }catch(err){
@@ -192,17 +210,20 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
 
   return <div className="content">
     <section className="ticket-kpis">
-      <Card title="Tickets created" value={String(total)} note="Imported / recorded tickets" tone="blue"/>
-      <Card title="Monitoring" value={pct(monitoring)} note={`${invalid} ticket(s) tagged invalid`} tone="purple"/>
-      <Card title="Reported" value={pct(reported)} note={`${missing} ticket(s) with no reported time`} tone="green"/>
+      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="Monitoring" value={pct(monitoring)} note={`${invalid} of ${monitorPool.length} open ticket(s) tagged invalid`} tone="purple"/>
+      <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
       <Card title="Ticket compliance" value={pct((monitoring+reported)/2)} note="Average of Monitoring and Reported" tone="orange"/>
     </section>
     {admin&&<section className="upload-attendance ticket-upload">
       <FileUp/>
       <div>
         <b>Upload Ticket Monitoring Excel</b>
-        <small>Mapped from: Created by, Number, State, Opened, Reported Time.</small>
+        <small>Mapped from: Created by, Number, State, Opened, Reported Time, Compliance Count.</small>
       </div>
+      <label className="month-select">Reporting month
+        <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
+      </label>
       <input type="file" accept=".xlsx,.xls" onChange={upload} disabled={busy}/>
     </section>}
     {message&&<p className="form-message">{message}</p>}
@@ -210,7 +231,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       <div className="panel-head">
         <div>
           <h3>{tab}</h3>
-          <p>{tab==='Ticket monitoring'?'Validate tickets that are still in an open monitoring state.':'Tickets without Reported Time affect reported compliance.'}</p>
+          <p>{isMonitoring?`Validate tickets still in an open state for ${month}.`:`Blank Compliance Count = compliant, for ${month}.`}</p>
         </div>
       </div>
       <div className="data-table">
@@ -219,10 +240,12 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
             <b>{t.ticket_number}</b>
             <span>{t.profiles?.full_name||'My ticket'}</span>
             <span>{t.ticket_state}</span>
-            <strong className={t.is_monitoring_invalid?'invalid':''}>{t.is_monitoring_invalid?'Invalid':'Valid'}</strong>
-            {admin&&<button className="small-button" onClick={()=>toggle(t.id,t.is_monitoring_invalid)}>{t.is_monitoring_invalid?'Mark valid':'Mark invalid'}</button>}
+            {isMonitoring
+              ? <strong className={t.is_monitoring_invalid?'invalid':''}>{t.is_monitoring_invalid?'Invalid':'Valid'}</strong>
+              : <strong className={t.compliance_count?'invalid':'published'}>{t.compliance_count?`Non-compliant (${t.compliance_count})`:'Compliant'}</strong>}
+            {admin&&isMonitoring&&<button className="small-button" onClick={()=>toggle(t.id,t.is_monitoring_invalid)}>{t.is_monitoring_invalid?'Mark valid':'Mark invalid'}</button>}
           </div>
-        ):<p className="empty">Upload a Ticket Monitoring workbook to begin.</p>}
+        ):<p className="empty">{isMonitoring?`No tickets in an open state for ${month}.`:`Upload a Ticket Monitoring workbook to begin.`}</p>}
       </div>
     </section>
   </div>
