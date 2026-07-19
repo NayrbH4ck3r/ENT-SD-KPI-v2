@@ -58,7 +58,7 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
     let hrs=(logoutAt.getTime()-loginAt.getTime())/3600000;
     if(s.start_time){
       const [sh,sm]=s.start_time.split(':').map(Number);
-      const lateMinutes=Math.max(0,(loginAt.getHours()*60+loginAt.getMinutes())-(sh*60+sm));
+      const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
       hrs-=lateMinutes/60;
     }
     workedHours+=Math.max(0,Math.min(8,hrs));
@@ -355,8 +355,8 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
     const timeIn=String(f.get('login_time')||'');
     const timeOut=String(f.get('logout_time')||'');
     if(!profile_id||!work_date||!timeIn||!timeOut){setMessage('Select a team member above, then fill in date, time in, and time out.');return}
-    const login_at=new Date(`${work_date}T${timeIn}:00`).toISOString();
-    const logout_at=new Date(`${work_date}T${timeOut}:00`).toISOString();
+    const login_at=new Date(`${work_date}T${timeIn}:00Z`).toISOString();
+    const logout_at=new Date(`${work_date}T${timeOut}:00Z`).toISOString();
     const {error}=await createClient().from('attendance_logs').upsert({profile_id,work_date,login_at,logout_at,source_file:'manual'},{onConflict:'profile_id,work_date'});
     setMessage(error?error.message:'Attendance log saved. Reliability will update automatically.');
     if(!error){form.reset();router.refresh()}
@@ -379,19 +379,40 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       }
 
       const toDatePart=(v:unknown):string|null=>{
-        if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0,10);
-        if(v==null||v==='') return null;
-        const d=new Date(String(v));
-        return isNaN(d.getTime())?null:d.toISOString().slice(0,10);
-      };
-      const toTimeString=(v:unknown):string|null=>{
-        if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(11,19);
+        if(v instanceof Date && !isNaN(v.getTime())) return `${v.getUTCFullYear()}-${String(v.getUTCMonth()+1).padStart(2,'0')}-${String(v.getUTCDate()).padStart(2,'0')}`;
         if(v==null||v==='') return null;
         const s=String(v).trim();
-        const d=new Date(`1970-01-01T00:00:00 ${s}`);
-        if(!isNaN(d.getTime())) return d.toISOString().slice(11,19);
-        const d2=new Date(s);
-        return isNaN(d2.getTime())?null:d2.toISOString().slice(11,19);
+        const iso=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if(iso) return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+        const mdy=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if(mdy) return `${mdy[3]}-${mdy[1].padStart(2,'0')}-${mdy[2].padStart(2,'0')}`;
+        const d=new Date(s);
+        return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      };
+      // Parses a time value with no timezone conversion anywhere. SheetJS encodes parsed
+      // Excel time-of-day cells as a UTC-based Date, so we read the UTC components straight
+      // off it — using getHours()/toISOString() inconsistently is what caused times to drift
+      // by the browser's UTC offset (e.g. 13:00 turning into 05:00 for a UTC+8 machine).
+      const toTimeString=(v:unknown):string|null=>{
+        if(v instanceof Date && !isNaN(v.getTime())){
+          const h=String(v.getUTCHours()).padStart(2,'0');
+          const m=String(v.getUTCMinutes()).padStart(2,'0');
+          const sec=String(v.getUTCSeconds()).padStart(2,'0');
+          return `${h}:${m}:${sec}`;
+        }
+        if(v==null||v==='') return null;
+        const s=String(v).trim();
+        const match=s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/);
+        if(match){
+          let h=Number(match[1]);
+          const m=Number(match[2]);
+          const sec=Number(match[3]||0);
+          const suffix=match[4]?.toLowerCase();
+          if(suffix==='pm'&&h<12) h+=12;
+          if(suffix==='am'&&h===12) h=0;
+          return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+        }
+        return null;
       };
 
       let noMatch=0, noDate=0, noTime=0;
@@ -410,8 +431,8 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         return {
           profile_id:found?.id,
           work_date,
-          login_at: work_date&&inTime?new Date(`${work_date}T${inTime}`).toISOString():null,
-          logout_at: work_date&&outTime?new Date(`${work_date}T${outTime}`).toISOString():null,
+          login_at: work_date&&inTime?new Date(`${work_date}T${inTime}Z`).toISOString():null,
+          logout_at: work_date&&outTime?new Date(`${work_date}T${outTime}Z`).toISOString():null,
           source_file:file.name
         };
       }).filter(r=>r.profile_id&&r.work_date&&r.login_at&&r.logout_at);
@@ -541,7 +562,7 @@ function EnhancedTemplate({admin,user,members,qaReviews,coachingLogs}:{admin:boo
 function CoachingAwareTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const latest=p.qaReviews[0];return <><EnhancedTemplate {...p}/><div className="content auto-coach-wrap"><section className="coaching-paper auto-coach"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div>{latest?<><div className="coach-meta"><b>Employee Name</b><span>{latest.profiles?.full_name||'Employee'}</span><b>Coach</b><span>{p.user?.full_name||'Administrator'}</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>{latest.review_date}</span></div><div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>Communication QA — {latest.total_score.toFixed(2)}% ({latest.total_score>=90?'Pass':'For coaching'})</span><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea defaultValue={latest.remarks||''} placeholder="QA remarks automatically carried from the employee review. Add coaching observation here."/></div><div className="coach-columns"><label><b>Reality</b><textarea placeholder="Current QA performance facts and impact."/></label><label><b>Goal (S.M.A.R.T)</b><textarea placeholder="Specific, measurable improvement goal."/></label><label><b>Action Plan</b><textarea placeholder="Actions, owner, support, and due date."/></label><label><b>Wrap</b><textarea placeholder="Summary, follow-up, and commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>{latest.profiles?.full_name||'EMPLOYEE'}<br/>SIGNATURE / PRINTED NAME</span><span>{p.user?.full_name||'COACH'}<br/>COACH</span><span>HEAD</span></div></>:<p className="empty">Complete a Communication QA review first. The employee name and date will then appear here automatically.</p>}</section></div></>}
 function WeeklyRoster({user,members,schedules}:{user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const [date,setDate]=useState(new Date().toISOString().slice(0,10));const seed=new Date(`${date}T00:00:00`);const monday=new Date(seed);monday.setDate(seed.getDate()-(seed.getDay()+6)%7);const week=Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);return d});const iso=(d:Date)=>d.toISOString().slice(0,10);const people=user?.role==='admin'?members:members.filter(m=>m.id===user?.id);const agent=people.filter(p=>p.job_title==='Service Desk Agent'||p.job_title==='Sr. Service Desk Agent'),support=people.filter(p=>!agent.includes(p));const cell=(p:Exclude<Profile,null>,d:Date)=>schedules.find(s=>s.profile_id===p.id&&s.shift_date===iso(d));const codes=['RD','VL','SL','EL','ABS','HO'];const summary=[...shiftOptions,'RD','VL','SL','EL','ABS','HO'].map(label=>({label,counts:week.map(d=>people.filter(p=>{const x=cell(p,d);return label.includes('—')?x?.shift_name===label:x?.attendance_code===label}).length)}));return <div className="content roster-page"><section className="roster-title"><div><p className="eyebrow">WORKFORCE PLANNING</p><h2>Weekly ServiceDesk Schedule</h2><p>View staffing allocation, rest days, leave codes, and daily shift coverage.</p></div><input type="date" value={date} onChange={e=>setDate(e.target.value)}/></section><section className="roster-sheet"><div className="roster-header"><span>SUP/OIC</span><span>AGENT</span>{week.map(d=><span key={iso(d)}>{d.toLocaleDateString('en-PH',{day:'numeric',month:'short'})}<small>{d.toLocaleDateString('en-PH',{weekday:'long'})}</small></span>)}<span>Count on RD</span></div><RosterGroup title="SERVICE DESK" people={agent} week={week} cell={cell}/><RosterGroup title="SUPPORT / LEADERSHIP" people={support} week={week} cell={cell}/><div className="roster-summary"><div className="summary-header">SHIFT COVERAGE</div>{summary.map(s=><div className="summary-row" key={s.label}><b>{s.label}</b>{s.counts.map((n,i)=><span key={i}>{n}</span>)}</div>)}<div className="summary-row total"><b>SCHEDULED / ON DUTY</b>{week.map((_,i)=><span key={i}>{people.length-summary.find(s=>s.label==='RD')!.counts[i]-summary.find(s=>s.label==='VL')!.counts[i]-summary.find(s=>s.label==='HO')!.counts[i]}</span>)}</div><div className="summary-row total"><b>HEADCOUNT</b>{week.map((_,i)=><span key={i}>{people.length}</span>)}</div></div></section></div>}
 function RosterGroup({title,people,week,cell}:{title:string;people:Exclude<Profile,null>[];week:Date[];cell:(p:Exclude<Profile,null>,d:Date)=>Schedule|undefined}){return <><div className="roster-group">{title}</div>{people.length?people.map(p=>{const rest=week.filter(d=>cell(p,d)?.attendance_code==='RD').length;return <div className="roster-row" key={p.id}><span>{p.job_title==='Shift Supervisor'||p.job_title==='Head'?p.full_name:'—'}</span><b>{p.full_name}</b>{week.map(d=>{const x=cell(p,d),v=x?.attendance_code||x?.shift_name||'—';return <span className={`roster-cell ${x?.attendance_code?.toLowerCase()||x?'shift':''}`} key={d.toISOString()}>{v}</span>})}<span>{rest}</span></div>}):<div className="roster-empty">No team members available.</div>}</>}
-function formatClock(iso:string):string{return new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})}
+function formatClock(iso:string):string{const d=new Date(iso);return `${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`}
 function CoachingConnectedTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){return <><EnhancedTemplate {...p}/>{p.admin&&<CoachingLogForm user={p.user} members={p.members} qaReviews={p.qaReviews}/>}</>}
 function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[]}){const router=useRouter();const [message,setMessage]=useState('');const coaches=members.filter(m=>m.job_title==='Shift Supervisor'||m.job_title==='Head');async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const review=qaReviews.find(q=>q.id===f.get('qa_review_id'));const {error}=await createClient().from('coaching_logs').insert({qa_review_id:f.get('qa_review_id'),employee_id:review?.profile_id,coach_id:f.get('coach_id'),head_id:f.get('head_id')||null,coaching_date:f.get('coaching_date'),performance_category:'Communication QA',incident_observation:f.get('incident_observation')||null,reality:f.get('reality')||null,smart_goal:f.get('smart_goal')||null,action_plan:f.get('action_plan')||null,wrap_up:f.get('wrap_up')||null});setMessage(error?error.message:'Coaching Log saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content coach-save-wrap"><form className="coaching-paper auto-coach" onSubmit={save}><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><div className="coach-meta"><label>Communication QA review<select name="qa_review_id" required><option value="">Select completed QA</option>{qaReviews.map(q=><option key={q.id} value={q.id}>{q.profiles?.full_name||'Employee'} — {q.review_date} ({q.total_score.toFixed(2)}%)</option>)}</select></label><label>Coach<select name="coach_id" required defaultValue={user?.id}><option value="">Select Shift Supervisor / Head</option>{coaches.map(c=><option key={c.id} value={c.id}>{c.full_name} — {c.job_title}</option>)}</select></label><label>Head<select name="head_id"><option value="">Select Head (optional)</option>{members.filter(m=>m.job_title==='Head').map(h=><option key={h.id} value={h.id}>{h.full_name} — Head</option>)}</select></label><label>Date<input name="coaching_date" type="date" required/></label></div><div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" placeholder="Describe the incident, QA findings, and supporting evidence."/></div><div className="coach-columns"><label><b>Reality</b><textarea name="reality" placeholder="Current performance facts and impact."/></label><label><b>Goal (S.M.A.R.T)</b><textarea name="smart_goal" placeholder="Specific, measurable improvement goal."/></label><label><b>Action Plan</b><textarea name="action_plan" placeholder="Actions, owner, support required, and due date."/></label><label><b>Wrap</b><textarea name="wrap_up" placeholder="Summary, follow-up, and employee commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>EMPLOYEE SIGNATURE / PRINTED NAME</span><span>COACH</span><span>HEAD</span></div><button className="primary qa-save">Save Coaching Log</button>{message&&<p className="form-message">{message}</p>}</form></div>}
 function Rubric({name,weight,field,text}:{name:string;weight:string;field:string;text:string}){return <div className="rubric-row"><b>{name}</b><p><strong>{name==='Documentation'?'Clear and complete ticket details':name}</strong><br/>{text}</p><span>{weight}</span><input name={field} type="number" min="0" max="100" placeholder="0–100" required/><span className="rubric-note">Rate this category</span></div>}
