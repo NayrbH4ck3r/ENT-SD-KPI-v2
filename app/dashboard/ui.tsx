@@ -283,6 +283,137 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
   </div>
 }
 /* ---------- END FIXED SECTION ---------- */
+function AttendanceEntry({admin,members}:{admin:boolean;members:Exclude<Profile,null>[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  if(!admin) return null;
+
+  async function saveManual(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const form=e.currentTarget;
+    const f=new FormData(form);
+    const profile_id=String(f.get('profile_id')||'');
+    const work_date=String(f.get('work_date')||'');
+    const timeIn=String(f.get('login_time')||'');
+    const timeOut=String(f.get('logout_time')||'');
+    if(!profile_id||!work_date||!timeIn||!timeOut){setMessage('Select an employee and fill date, time in, and time out.');return}
+    const login_at=new Date(`${work_date}T${timeIn}:00`).toISOString();
+    const logout_at=new Date(`${work_date}T${timeOut}:00`).toISOString();
+    const {error}=await createClient().from('attendance_logs').upsert({profile_id,work_date,login_at,logout_at,source_file:'manual'},{onConflict:'profile_id,work_date'});
+    setMessage(error?error.message:'Attendance log saved. Reliability will update automatically.');
+    if(!error){form.reset();router.refresh()}
+  }
+
+  async function uploadExcel(e:React.ChangeEvent<HTMLInputElement>){
+    const file=e.target.files?.[0];
+    if(!file)return;
+    setBusy(true);
+    setMessage('Reading workbook…');
+    try{
+      const XLSX=await import('xlsx');
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+      const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(wb.Sheets[wb.SheetNames[0]],{defval:null});
+
+      if(!rows.length){
+        setMessage('The workbook has no data rows. Check that the first sheet contains your attendance data with a header row.');
+        setBusy(false);
+        return;
+      }
+
+      const toDatePart=(v:unknown):string|null=>{
+        if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0,10);
+        if(v==null||v==='') return null;
+        const d=new Date(String(v));
+        return isNaN(d.getTime())?null:d.toISOString().slice(0,10);
+      };
+      const toTimeString=(v:unknown):string|null=>{
+        if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(11,19);
+        if(v==null||v==='') return null;
+        const s=String(v).trim();
+        const d=new Date(`1970-01-01T00:00:00 ${s}`);
+        if(!isNaN(d.getTime())) return d.toISOString().slice(11,19);
+        const d2=new Date(s);
+        return isNaN(d2.getTime())?null:d2.toISOString().slice(11,19);
+      };
+
+      let noMatch=0, noDate=0, noTime=0;
+      const unmatchedNames=new Set<string>();
+
+      const records=rows.map(r=>{
+        const name=String(getField(r,'Employee')||getField(r,'Name')||getField(r,'Created by')||'');
+        const excelWords=name?excelNameToWords(name):[];
+        const found=members.find(m=>matchesProfile(excelWords,m.full_name));
+        const work_date=toDatePart(getField(r,'Date')||getField(r,'Work Date'));
+        const inTime=toTimeString(getField(r,'Time In')||getField(r,'Login')||getField(r,'Time-In'));
+        const outTime=toTimeString(getField(r,'Time Out')||getField(r,'Logout')||getField(r,'Time-Out'));
+        if(!found){noMatch++; if(name) unmatchedNames.add(name);}
+        if(!work_date) noDate++;
+        if(!inTime||!outTime) noTime++;
+        return {
+          profile_id:found?.id,
+          work_date,
+          login_at: work_date&&inTime?new Date(`${work_date}T${inTime}`).toISOString():null,
+          logout_at: work_date&&outTime?new Date(`${work_date}T${outTime}`).toISOString():null,
+          source_file:file.name
+        };
+      }).filter(r=>r.profile_id&&r.work_date&&r.login_at&&r.logout_at);
+
+      if(!records.length){
+        const sampleNames=[...unmatchedNames].slice(0,3).join(', ');
+        setMessage(
+          `No rows imported out of ${rows.length} read. `+
+          `Unmatched employee: ${noMatch}, missing/invalid date: ${noDate}, missing/invalid time: ${noTime}. `+
+          `Make sure the sheet has columns named "Employee", "Date", "Time In", "Time Out".`+
+          (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
+        );
+        setBusy(false);
+        return;
+      }
+
+      const {error}=await createClient().from('attendance_logs').upsert(records,{onConflict:'profile_id,work_date'});
+      if(error)throw error;
+
+      const skipped=rows.length-records.length;
+      setMessage(
+        `${records.length} of ${rows.length} attendance log(s) imported successfully.`+
+        (skipped?` ${skipped} row(s) skipped (unmatched employee, missing date, or missing time).`:'')+
+        ' Reliability will update automatically.'
+      );
+      router.refresh();
+    }catch(err){
+      setMessage(`Import failed: ${extractErrorMessage(err)}`);
+    }finally{
+      setBusy(false);
+      e.target.value='';
+    }
+  }
+
+  return <section className="panel">
+    <div className="panel-head">
+      <div><h3>Attendance — time in / time out</h3><p>Add a single day manually, or upload a workbook to import many at once. Reliability recalculates automatically.</p></div>
+    </div>
+    <form className="entry-form" onSubmit={saveManual}>
+      <select name="profile_id" required>
+        <option value="">Select team member</option>
+        {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+      </select>
+      <input name="work_date" type="date" required/>
+      <input name="login_time" type="time" required/>
+      <input name="logout_time" type="time" required/>
+      <button className="primary compact">Save attendance</button>
+    </form>
+    <section className="upload-attendance">
+      <FileUp/>
+      <div>
+        <b>Upload Time In / Time Out Excel</b>
+        <small>Mapped from: Employee (or Name), Date, Time In, Time Out.</small>
+      </div>
+      <input type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
+    </section>
+    {message&&<p className="form-message">{message}</p>}
+  </section>
+}
 
 function Tickets({admin,user,members,tickets,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[];tab:string}){return <TicketCompliance admin={admin} user={user} members={members} tickets={tickets} tab={tab}/>}
 function Exams({admin,exams,user}:{admin:boolean;exams:Exam[];user:Profile}){const router=useRouter();const [message,setMessage]=useState('');async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await createClient().from('knowledge_exams').insert({title:f.get('title'),description:f.get('description')||null,is_published:f.get('is_published')==='on',created_by:user?.id});setMessage(error?error.message:'Knowledge exam created.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Knowledge checks</h3><p>{admin?'Create assessments and publish them to the team.':'Published learning assessments.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><input name="title" placeholder="Exam title" required/><input name="description" placeholder="Short description"/><label className="check"><input type="checkbox" name="is_published"/>Publish now</label><button className="primary compact">Create exam</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{exams.length?exams.map(x=><div className="data-row" key={x.id}><b>{x.title}</b><span>{x.description||'No description'}</span><strong className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</strong></div>):<p className="empty">No knowledge exams yet.</p>}</div></section></div>}
