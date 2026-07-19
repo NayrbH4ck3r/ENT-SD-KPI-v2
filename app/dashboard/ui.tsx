@@ -4,12 +4,14 @@ import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileUp, LayoutDashboa
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
-type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string|null;points:number};
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
 type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
 type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;compliance_count?:string|null;is_monitoring_invalid:boolean;profiles?:{full_name:string}};
 type Exam={id:string;title:string;description?:string;is_published:boolean;created_at:string};
+type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string;points:number};
+type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
+type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:number;total_points:number;score_percentage:number;answers:Record<string,string>;completed_at:string;profiles?:{full_name:string}};
 type QaReview={id:string;profile_id:string;review_date:string;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;total_score:number;profiles?:{full_name:string}};
 type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
@@ -24,9 +26,6 @@ const JOB_METRIC_CONFIG: Record<string,[string,string,string][]> = {
 };
 function metricValue(row:Record<string,unknown>|undefined, field:string):number{return Number((row as Record<string,unknown>|undefined)?.[field] ?? 0)}
 type RankRow={id:string;profile_id:string;full_name:string;job_title:string;kpi_score:number;score_month:string};
-// Unifies Service Desk Agent scores (kpi_scores) with every other job title's scores
-// (job_kpi_scores) into one flat, sortable list. Pass `month` (YYYY-MM) to filter to a
-// single reporting month, or omit it to combine every month on record.
 function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):RankRow[]{
   const filt=<T extends {score_month:string}>(arr:T[])=>month?arr.filter(s=>s.score_month?.slice(0,7)===month):arr;
   const sd=filt(scores).map(s=>({id:s.id,profile_id:s.profile_id,full_name:s.profiles?.full_name||'Unassigned',job_title:s.profiles?.job_title||'Service Desk Agent',kpi_score:Number(s.kpi_score)||0,score_month:s.score_month}));
@@ -38,9 +37,6 @@ const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',T
 const ticketStates=['Opened','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
-// Mirrors refresh_monthly_reliability() from the SQL migrations, so the Reliability tab can show
-// a live number the instant a time in/out is saved — without waiting on a full page refresh.
-// The database trigger remains the source of truth for kpi_scores.reliability; this is a preview.
 function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
   const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
   const affected=['SL','EL','ABS'];
@@ -52,9 +48,9 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
     scheduledHours += excused.includes(code) ? 8 : code==='HD EL' ? 4 : 8;
     if(excused.includes(code)){ workedHours+=8; continue }
     if(code==='HD EL'){ workedHours+=4; continue }
-    if(affected.includes(code)){ continue } // 0 worked hours, still 8 scheduled — drags the score down
+    if(affected.includes(code)){ continue }
     const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
-    if(!att?.login_at||!att?.logout_at) continue; // no punch recorded yet = 0 worked
+    if(!att?.login_at||!att?.logout_at) continue;
     const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
     let hrs=(logoutAt.getTime()-loginAt.getTime())/3600000;
     if(s.start_time){
@@ -67,11 +63,48 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
 }
 
-export default function Dashboard({user,scores,jobScores,members,schedules,tickets,exams,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) {
+export default function Dashboard({user,scores,jobScores,members,schedules,tickets,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) {
  const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
+ const [takeExamId,setTakeExamId]=useState<string|null>(null);
+ const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
+ // Notification source: any published exam this agent hasn't completed yet.
+ const pendingExams=useMemo(()=>{
+   if(isAdmin) return [];
+   const attempted=new Set(examAttempts.filter(a=>a.profile_id===user?.id).map(a=>a.exam_id));
+   return exams.filter(x=>x.is_published && !attempted.has(x.id));
+ },[exams,examAttempts,isAdmin,user]);
+ const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
- return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span> ENT <i>KPI</i></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav>{isAdmin&&<><p className="nav-label">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')}><ClipboardCheck size={18}/>All KPI Scorecards</button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')}><UserPlus size={18}/>Add team members</button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')}><Users size={18}/>Team accounts</button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')}><FileUp size={18}/>Import KPI data</button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><button className="bell"><Bell size={19}/><i/></button><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} tickets={tickets} exams={exams} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance}/>}</main></div>
+ return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span> ENT <i>KPI</i></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav>{isAdmin&&<><p className="nav-label">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')}><ClipboardCheck size={18}/>All KPI Scorecards</button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')}><UserPlus size={18}/>Add team members</button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')}><Users size={18}/>Team accounts</button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')}><FileUp size={18}/>Import KPI data</button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} tickets={tickets} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
 }
+
+// Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
+// "Take exam" jumps straight to the Knowledge Check tab and opens that exam. "Later"
+// just dismisses it for this browser session — it reappears next time they sign in,
+// since it's still genuinely pending.
+function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:string)=>void;onLater:(id:string)=>void}){
+  const [open,setOpen]=useState(false);
+  return <div style={{position:'relative'}}>
+    <button className="bell" onClick={()=>setOpen(o=>!o)}>
+      <Bell size={19}/>
+      {pendingExams.length>0&&<i/>}
+    </button>
+    {open&&<div className="panel" style={{position:'absolute',right:0,top:38,width:300,zIndex:20,padding:14,boxShadow:'0 10px 30px #14244a22'}}>
+      <b style={{fontSize:12,color:'#8c98aa',textTransform:'uppercase'}}>Knowledge checks</b>
+      {pendingExams.length?pendingExams.map(x=>
+        <div key={x.id} style={{borderTop:'1px solid #eef2f7',padding:'10px 0'}}>
+          <b style={{display:'block',fontSize:13}}>{x.title}</b>
+          <p style={{margin:'4px 0 8px',fontSize:12,color:'#77849a'}}>{x.description||'A new knowledge check has been published.'}</p>
+          <div style={{display:'flex',gap:8}}>
+            <button className="small-button" style={{color:'#2564bf',borderColor:'#a8c7ff',background:'#eaf2ff'}} onClick={()=>{onTake(x.id);setOpen(false)}}>Take exam</button>
+            <button className="small-button" onClick={()=>onLater(x.id)}>Later</button>
+          </div>
+        </div>
+      ):<p style={{fontSize:12,color:'#9aa5b5',padding:'10px 0'}}>No pending knowledge checks.</p>}
+    </div>}
+  </div>
+}
+
 function Overview({user,scores,jobScores,month,setMonth}:{user:Profile;scores:Score[];jobScores:JobScore[];month:string;setMonth:(x:string)=>void}){
   const combined=combinedRanking(scores,jobScores,month);
   const own=user?.role==='admin'?combined:combined.filter(s=>s.profile_id===user?.id);
@@ -86,7 +119,7 @@ function Overview({user,scores,jobScores,month,setMonth}:{user:Profile;scores:Sc
   const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(currentRaw,field),w] as [string,number,string]);
   return <div className="content"><div className="welcome"><div><p className="eyebrow">{user?.role==='admin'?'TEAM PERFORMANCE':'PERSONAL PERFORMANCE'}</p><h2>{user?.role==='admin'?'ServiceDesk KPI command center':'Your monthly KPI scorecard'}</h2><p>Monitor performance, identify risks, and take action.</p></div><label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label></div><section className="summary-grid"><Card title="KPI score" value={pct(current?.kpi_score??0)} note="Overall weighted score" tone="blue"/><Card title={user?.role==='admin'?'Team average':'Current rank'} value={user?.role==='admin'?pct(average):`#${Math.max(1,combined.findIndex(s=>s.profile_id===user?.id)+1)}`} note="Current reporting month" tone="purple"/><Card title="Top performer" value={top[0]?.full_name?.split(' ')[0]||'—'} note={top[0]?pct(top[0].kpi_score):'No scores yet'} tone="green"/><Card title="Needs review" value={combined.filter(s=>s.kpi_score<90).length.toString()} note="Scores below 90%" tone="orange"/></section><section className="grid-two"><article className="panel"><div className="panel-head"><div><h3>KPI scorecard</h3><p>{currentJobTitle} — monthly measure breakdown</p></div><span className="status good">On track</span></div><div className="metric-list">{metrics.map(([l,v,w])=><div className="metric" key={String(l)}><div><b>{l}</b><small>{w}</small></div><div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div><strong>{pct(Number(v??0))}</strong></div>)}</div></article><article className="panel ai-panel"><div className="ai-badge">AI</div><p className="eyebrow">INTELLIGENCE BRIEF</p><h3>Performance summary</h3><p>{Number(current?.kpi_score??0)>=90?'Performance is steady. Continue protecting response-time and reliability standards.':'Record KPI data to generate tailored performance insights.'}</p><ul><li>Review open ticket aging weekly.</li><li>Protect attendance and shift compliance.</li><li>Keep first response below target.</li></ul></article></section><Ranking scores={top}/></div>}
 function Ranking({scores}:{scores:RankRow[]}){return <section className="panel ranking"><div className="panel-head"><div><h3>Team ranking</h3><p>Ranked by weighted KPI score</p></div></div><div className="rank-table"><div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>{scores.length?scores.map((s,i)=><div className="table-row" key={s.id}><b>0{i+1}</b><span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span><span>{s.job_title||'ServiceDesk Agent'}</span><b>{pct(s.kpi_score)}</b><span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span></div>):<p className="empty">No KPI scores recorded for this period.</p>}</div></section>}
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <div className="content"><Ranking scores={combinedRanking(p.scores,p.jobScores)}/></div>;if(p.tab==='Quarterly KPI')return <Quarterly scores={combinedRanking(p.scores,p.jobScores)}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring'||p.tab==='Ticket reported')return <TicketCompliance {...p}/>;if(p.tab==='Knowledge check')return <Exams {...p}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <div className="content"><Ranking scores={combinedRanking(p.scores,p.jobScores)}/></div>;if(p.tab==='Quarterly KPI')return <Quarterly scores={combinedRanking(p.scores,p.jobScores)}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring'||p.tab==='Ticket reported')return <TicketCompliance {...p}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>}
 function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
 
@@ -97,8 +130,6 @@ function getField(row:Record<string,unknown>, name:string){
   const key=Object.keys(row).find(k=>normalizeHeader(k)===target);
   return key?row[key]:null;
 }
-// Supabase/Postgres errors aren't JS Error instances, so `instanceof Error` misses them —
-// this pulls a usable message out of whatever shape the thrown value actually has.
 function extractErrorMessage(err:unknown):string{
   if(err instanceof Error) return err.message;
   if(err && typeof err==='object'){
@@ -109,16 +140,14 @@ function extractErrorMessage(err:unknown):string{
   }
   return String(err);
 }
-// Splits into lowercase word tokens, letters only (handles accents like ñ by stripping them too).
 function nameWords(s:string):string[]{
   return s
-    .normalize('NFD').replace(/[\u0300-\u036f]/g,'') // strip accents: ñ -> n, á -> a, etc.
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .toLowerCase()
     .replace(/[^a-z\s]/g,' ')
     .split(/\s+/)
     .filter(Boolean);
 }
-// Excel "Created by" values are formatted "Lastname, Firstname M." — reorder before comparing.
 function excelNameToWords(raw:string):string[]{
   if(raw.includes(',')){
     const [last,first]=raw.split(',').map(s=>s.trim());
@@ -126,8 +155,6 @@ function excelNameToWords(raw:string):string[]{
   }
   return nameWords(raw);
 }
-// A profile matches if every word in its full_name appears among the excel name's words
-// (order-independent, tolerant of extra middle names/suffixes on the excel side).
 function matchesProfile(excelWords:string[], profileFullName:string):boolean{
   const profileWords=nameWords(profileFullName);
   if(!profileWords.length) return false;
@@ -142,14 +169,11 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
 
   const ownScoped=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-  // Monitoring only ever applies to tickets still in one of these open states — closed/resolved
-  // tickets don't need (or get) a valid/invalid tag.
   const monitorPool=monthScoped.filter(t=>ticketStates.includes(t.ticket_state));
   const visible=isMonitoring?monitorPool:monthScoped;
 
   const total=monthScoped.length;
   const invalid=monitorPool.filter(t=>t.is_monitoring_invalid).length;
-  // Reported compliance: a blank "Compliance Count" cell means compliant; any value means non-compliant.
   const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
   const monitoring=monitorPool.length?((monitorPool.length-invalid)/monitorPool.length)*100:0;
   const reported=total?((total-nonCompliant)/total)*100:0;
@@ -318,7 +342,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
 }
 /* ---------- END FIXED SECTION ---------- */
 
-/* ---------- MERGED RELIABILITY PANEL (attendance entry + shift calendar, one shared control set) ---------- */
+/* ---------- MERGED RELIABILITY PANEL ---------- */
 function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[];attendance:Attendance[]}){
   const router=useRouter();
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
@@ -349,8 +373,6 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   }
   function toggleDay(day:number){setSelected(x=>x.includes(day)?x.filter(d=>d!==day):[...x,day])}
 
-  // Uses the single team-member selector at the top of the panel (`person`) instead of a
-  // second, easy-to-desync dropdown inside this form.
   async function saveManual(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const form=e.currentTarget;
@@ -394,10 +416,6 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         const d=new Date(s);
         return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       };
-      // SheetJS builds parsed Excel date/time cells using the browser's LOCAL time
-      // components (not UTC) — confirmed by manual attendance entry (pure string math,
-      // no Date object) rendering correctly while this Excel path did not. Reading local
-      // getters here reproduces the literal spreadsheet value regardless of timezone.
       const toTimeString=(v:unknown):string|null=>{
         if(v instanceof Date && !isNaN(v.getTime())){
           const h=String(v.getHours()).padStart(2,'0');
@@ -561,7 +579,15 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
 /* ---------- END MERGED RELIABILITY PANEL ---------- */
 
 function Tickets({admin,user,members,tickets,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[];tab:string}){return <TicketCompliance admin={admin} user={user} members={members} tickets={tickets} tab={tab}/>}
-function Exams({admin,exams,examQuestions,user}:{admin:boolean;exams:Exam[];examQuestions:ExamQuestion[];user:Profile}){
+
+/* ---------- KNOWLEDGE CHECK: builder (admin) + take-exam flow (agents) ---------- */
+function Exams({admin,user,exams,examQuestions,examQuestionsPublic,examAttempts,takeExamId,setTakeExamId}:{admin:boolean;user:Profile;exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+  return admin
+    ? <AdminExams exams={exams} examQuestions={examQuestions} examAttempts={examAttempts} user={user}/>
+    : <AgentExams exams={exams} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} user={user} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>;
+}
+
+function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQuestions:ExamQuestion[];examAttempts:ExamAttempt[];user:Profile}){
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [activeExamId,setActiveExamId]=useState<string|null>(null);
@@ -578,38 +604,49 @@ function Exams({admin,exams,examQuestions,user}:{admin:boolean;exams:Exam[];exam
     }
   }
 
+  async function togglePublish(examId:string,current:boolean){
+    const {error}=await createClient().from('knowledge_exams').update({is_published:!current}).eq('id',examId);
+    setMessage(error?error.message:`Exam ${!current?'published':'unpublished'}. Agents will ${!current?'now':'no longer'} see it in their notifications.`);
+    if(!error)router.refresh();
+  }
+
   const activeExam=exams.find(x=>x.id===activeExamId);
   const activeQuestions=examQuestions.filter(q=>q.exam_id===activeExamId);
+  const activeAttempts=examAttempts.filter(a=>a.exam_id===activeExamId);
 
   return <div className="content">
     <section className="panel">
-      <div className="panel-head"><div><h3>Knowledge checks</h3><p>{admin?'Create assessments and publish them to the team.':'Published learning assessments.'}</p></div></div>
-      {admin&&<form className="entry-form" onSubmit={add}>
+      <div className="panel-head"><div><h3>Knowledge checks</h3><p>Create assessments and publish them to the team.</p></div></div>
+      <form className="entry-form" onSubmit={add}>
         <input name="title" placeholder="Exam title" required/>
         <input name="description" placeholder="Short description"/>
         <label className="check"><input type="checkbox" name="is_published"/>Publish now</label>
         <button className="primary compact">Create exam</button>
-      </form>}
+      </form>
       {message&&<p className="form-message">{message}</p>}
       <div className="data-table">
         {exams.length?exams.map(x=>{
           const qs=examQuestions.filter(q=>q.exam_id===x.id);
           const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
+          const attempts=examAttempts.filter(a=>a.exam_id===x.id);
           return <div className="data-row ticket-row" key={x.id}>
             <b>{x.title}</b>
+            <span>{qs.length} question(s), {totalPoints} pt(s) · {attempts.length} agent(s) completed</span>
             <span>{x.description||'No description'}</span>
-            <span>{qs.length} question(s), {totalPoints} pt(s)</span>
             <strong className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</strong>
-            {admin&&<button className="small-button" onClick={()=>setActiveExamId(x.id===activeExamId?null:x.id)}>{x.id===activeExamId?'Close builder':'Manage questions'}</button>}
+            <div style={{display:'flex',gap:6}}>
+              <button className="small-button" onClick={()=>setActiveExamId(x.id===activeExamId?null:x.id)}>{x.id===activeExamId?'Close':'Manage questions'}</button>
+              <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
+            </div>
           </div>
         }):<p className="empty">No knowledge exams yet.</p>}
       </div>
     </section>
-    {admin&&activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions}/>}
+    {activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions} attempts={activeAttempts}/>}
   </div>
 }
 
-function ExamBuilder({exam,questions}:{exam:Exam;questions:ExamQuestion[]}){
+function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion[];attempts:ExamAttempt[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
   const totalPoints=questions.reduce((s,q)=>s+(Number(q.points)||0),0);
@@ -670,8 +707,98 @@ function ExamBuilder({exam,questions}:{exam:Exam;questions:ExamQuestion[]}){
       ):<p className="empty">No questions yet. Add the first one above.</p>}
     </div>
     <p className="form-hint">Exam Results Points — maximum score a team member can earn: {totalPoints}.</p>
+    {attempts.length>0&&<div className="data-table" style={{marginTop:14}}>
+      <p className="calendar-controls-title">Agent results</p>
+      {attempts.map(a=><div className="data-row" key={a.id}><b>{a.profiles?.full_name||'Agent'}</b><span>{new Date(a.completed_at).toLocaleString()}</span><strong className={a.score_percentage>=90?'published':'invalid'}>{a.score_percentage}% ({a.earned_points}/{a.total_points})</strong></div>)}
+    </div>}
   </section>
 }
+
+// Agent-facing list: shows every published exam, whether it's been completed, and lets
+// the agent open the exam-taking form. Pairs with the bell notification in the header.
+function AgentExams({exams,examQuestionsPublic,examAttempts,user,takeExamId,setTakeExamId}:{exams:Exam[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];user:Profile;takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+  const published=exams.filter(x=>x.is_published);
+  const myAttempts=examAttempts.filter(a=>a.profile_id===user?.id);
+  const activeExam=published.find(x=>x.id===takeExamId);
+  const activeQuestions=examQuestionsPublic.filter(q=>q.exam_id===takeExamId);
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head"><div><h3>Knowledge checks</h3><p>Published learning assessments.</p></div></div>
+      <div className="data-table">
+        {published.length?published.map(x=>{
+          const attempt=myAttempts.find(a=>a.exam_id===x.id);
+          return <div className="data-row ticket-row" key={x.id}>
+            <b>{x.title}</b>
+            <span>{x.description||'No description'}</span>
+            <span>{attempt?`Completed — ${attempt.score_percentage}% (${attempt.earned_points}/${attempt.total_points} pts)`:'Not yet taken'}</span>
+            <strong className={attempt?'published':'draft'}>{attempt?'Done':'Pending'}</strong>
+            <button className="small-button" onClick={()=>setTakeExamId(x.id===takeExamId?null:x.id)}>{x.id===takeExamId?'Close':attempt?'Retake':'Take exam'}</button>
+          </div>
+        }):<p className="empty">No published knowledge checks yet.</p>}
+      </div>
+    </section>
+    {activeExam&&<ExamTaker exam={activeExam} questions={activeQuestions} onDone={()=>setTakeExamId(null)}/>}
+  </div>
+}
+
+function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPublic[];onDone:()=>void}){
+  const router=useRouter();
+  const [answers,setAnswers]=useState<Record<string,string>>({});
+  const [submitting,setSubmitting]=useState(false);
+  const [message,setMessage]=useState('');
+  const [result,setResult]=useState<{earned_points:number;total_points:number;score_percentage:number}|null>(null);
+
+  async function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(Object.keys(answers).length<questions.length){setMessage('Answer every question before submitting.');return}
+    setSubmitting(true);setMessage('');
+    const {data,error}=await createClient().rpc('submit_exam_attempt',{p_exam_id:exam.id,p_answers:answers});
+    setSubmitting(false);
+    if(error){setMessage(error.message);return}
+    setResult(data);
+    setMessage('Exam submitted.');
+    router.refresh();
+  }
+
+  if(result){
+    return <section className="panel exam-builder">
+      <div className="panel-head"><div><h3>{exam.title} — Results</h3><p>Your submitted attempt has been recorded.</p></div></div>
+      <div className="score-result">
+        <div><small>SCORE</small><strong>{result.score_percentage}%</strong></div>
+        <div><small>POINTS EARNED</small><strong>{result.earned_points} / {result.total_points}</strong></div>
+        <div className={result.score_percentage>=90?'pass':'fail'}><small>RESULT</small><strong>{result.score_percentage>=90?'PASS':'FOR REVIEW'}</strong></div>
+      </div>
+      <button className="primary compact" onClick={onDone}>Close</button>
+    </section>
+  }
+
+  return <section className="panel exam-builder">
+    <div className="panel-head"><div><h3>Taking: {exam.title}</h3><p>{exam.description||'Answer every question, then submit.'}</p></div></div>
+    <form onSubmit={submit}>
+      {questions.length?questions.map((q,i)=>
+        <div className="rubric-row" key={q.id} style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
+          <b>Q{i+1}. {q.question} <small style={{fontWeight:400,color:'#8c98aa'}}>({q.points} pt{q.points===1?'':'s'})</small></b>
+          <div style={{display:'grid',gap:6}}>
+            {q.choices.map((c,ci)=>
+              <label key={ci} className="check">
+                <input type="radio" name={`q_${q.id}`} value={c} checked={answers[q.id]===c} onChange={()=>setAnswers(a=>({...a,[q.id]:c}))}/>
+                {String.fromCharCode(65+ci)}. {c}
+              </label>
+            )}
+          </div>
+        </div>
+      ):<p className="empty">This exam has no questions yet.</p>}
+      {message&&<p className="form-message">{message}</p>}
+      <div style={{display:'flex',gap:10,marginTop:14}}>
+        <button className="primary compact" disabled={submitting||!questions.length}>{submitting?'Submitting…':'Submit exam'}</button>
+        <button type="button" className="secondary" onClick={onDone}>Take later</button>
+      </div>
+    </form>
+  </section>
+}
+/* ---------- END KNOWLEDGE CHECK ---------- */
+
 function CommunicationTemplate({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const router=useRouter();const [message,setMessage]=useState('');async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget),n=(x:string)=>Number(f.get(x));const {error}=await createClient().from('communication_qa_reviews').insert({profile_id:f.get('profile_id'),reviewed_by:user?.id,review_date:f.get('review_date'),channel:f.get('channel'),reference_number:f.get('reference_number')||null,documentation:n('documentation'),resolution:n('resolution'),ticket_state:n('ticket_state'),data_privacy:n('data_privacy'),courtesy:n('courtesy'),remarks:f.get('remarks')||null});setMessage(error?error.message:'QA form saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div>{admin?<form className="qa-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta"><label>Employee<select name="profile_id" required><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>Date<input name="review_date" type="date" required/></label><label>Channel<select name="channel"><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input name="reference_number"/></label></div><div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria & Description</b><b>Weight</b><b>Score<br/><small>Passing: 90%</small></b><b>Remarks</b></div><Rubric name="Documentation" weight="50%" field="documentation" text="Clear and complete ticket details: accurate concern probing, case details, investigation, work notes, action taken, reference number, and correct format."/><Rubric name="Resolution" weight="20%" field="resolution" text="Effective troubleshooting, action, and recommendation based on the investigation and support feedback."/><Rubric name="Ticket State" weight="10%" field="ticket_state" text="Accurate status updates, proper categorization, correct escalation, and complete ticket information up to closing."/><Rubric name="Data Privacy" weight="10%" field="data_privacy" text="Compliance with security and privacy guidelines. No sensitive customer, node, address, or system data disclosed."/><Rubric name="Courtesy" weight="10%" field="courtesy" text="Courteous, accommodating, and professional communication. No rude language, sarcasm, or call avoidance."/></div><div className="qa-remarks"><label>Overall remarks<textarea name="remarks" placeholder="Document the QA findings, strengths, and improvement opportunities."/></label><div className="rating"><b>Rating scale</b><span>1 Exceptional — 100</span><span>2 Exceeds Expectation — 95</span><span>3 Meets Expectation — 90</span><span>4 Needs Improvement — 85</span><span>5 Unsatisfactory — below 85</span></div></div><button className="primary qa-save">Save QA form</button></form>:<QAResults qaReviews={qaReviews.filter(q=>q.profile_id===user?.id)}/>}<section className="panel qa-history"><h3>Completed QA reviews</h3><QAResults qaReviews={admin?qaReviews:qaReviews.filter(q=>q.profile_id===user?.id)}/></section><section className="coaching-paper"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><p>This workspace uses the same coaching structure from your template: Reality, SMART Goal, Action Plan, Wrap, and Agreements.</p><div className="coach-history">{coachingLogs.map(c=><div key={c.id}><b>{c.profiles?.full_name||'Employee'}</b><span>{c.coaching_date}</span><p><strong>Goal:</strong> {c.smart_goal||'Not recorded'}</p></div>)}{!coachingLogs.length&&<p>No coaching logs yet. Coaching records can be added in the standard workflow.</p>}</div></section>{message&&<p className="form-message">{message}</p>}</div>}
 function EnhancedTemplate({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const router=useRouter();const [v,setV]=useState([0,0,0,0,0]);const [message,setMessage]=useState('');const total=v.reduce((s,x,i)=>s+x*[.5,.2,.1,.1,.1][i],0);const rating=total>=100?['1','Exceptional']:total>=95?['2','Exceeds Expectation']:total>=90?['3','Meets Expectation']:total>=85?['4','Needs Improvement']:['5','Unsatisfactory'];const fields=[['Documentation','Clear and complete ticket details, investigation, work notes, action taken, and correct format.','50%'],['Resolution','Effective troubleshooting, action, and resolution recommendation.','20%'],['Ticket State','Accurate status updates, categorization, escalation, and closing details.','10%'],['Data Privacy','Security and privacy compliance; no sensitive information disclosed.','10%'],['Courtesy','Courteous, professional communication without call avoidance.','10%']];async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await createClient().from('communication_qa_reviews').insert({profile_id:f.get('profile_id'),reviewed_by:user?.id,review_date:f.get('review_date'),channel:f.get('channel'),reference_number:f.get('reference_number')||null,documentation:v[0],resolution:v[1],ticket_state:v[2],data_privacy:v[3],courtesy:v[4],remarks:f.get('remarks')||null});setMessage(error?error.message:'QA form saved.');if(!error)router.refresh()}return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA & Coaching Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div>{admin&&<form className="qa-paper enhanced-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta"><label>Employee<select name="profile_id" required><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>Date<input name="review_date" type="date" required/></label><label>Channel<select name="channel"><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input name="reference_number"/></label></div><div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria & Description</b><b>Weight</b><b>Score</b><b>Remarks</b></div>{fields.map(([name,text,weight],i)=><div className="rubric-row" key={name}><b>{name}</b><p>{text}</p><span>{weight}</span><input type="number" min="0" max="100" value={v[i]||''} onChange={e=>setV(v.map((x,n)=>n===i?Number(e.target.value):x))} placeholder="0–100" required/><textarea name={`${name}_remarks`} placeholder="Remarks / observations"/></div>)}</div><div className="score-result"><div><small>TOTAL SCORE</small><strong>{total.toFixed(2)}%</strong></div><div><small>ACTUAL RATING SCORE</small><strong>{rating[0]} — {rating[1]}</strong></div><div className={total>=90?'pass':'fail'}><small>RESULT</small><strong>{total>=90?'PASS':'FOR COACHING'}</strong></div></div><label className="overall-remarks">Overall QA remarks<textarea name="remarks" placeholder="Summarize strengths, opportunities, and specific feedback."/></label><button className="primary qa-save">Save QA form</button></form>}<section className="coaching-paper complete-coaching"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><div className="coach-meta"><b>Employee Name</b><span>________________________</span><b>Coach</b><span>________________________</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>________________</span></div><div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>Communication QA</span><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea placeholder="Attach or describe relevant ticket, call, chat, or supporting evidence."/></div><div className="coach-columns"><label><b>Reality</b><textarea placeholder="What is currently happening? Include facts, impact, and root cause."/></label><label><b>Goal (S.M.A.R.T)</b><textarea placeholder="Specific, measurable, achievable, relevant, time-bound goal."/></label><label><b>Action Plan</b><textarea placeholder="Actions, owner, support needed, and due date."/></label><label><b>Wrap</b><textarea placeholder="Summary, follow-up, and employee commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>EMPLOYEE SIGNATURE / PRINTED NAME</span><span>COACH</span><span>HEAD</span></div></section><section className="panel qa-history"><h3>Completed QA reviews</h3><QAResults qaReviews={admin?qaReviews:qaReviews.filter(q=>q.profile_id===user?.id)}/></section>{message&&<p className="form-message">{message}</p>}</div>}
 function CoachingAwareTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const latest=p.qaReviews[0];return <><EnhancedTemplate {...p}/><div className="content auto-coach-wrap"><section className="coaching-paper auto-coach"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div>{latest?<><div className="coach-meta"><b>Employee Name</b><span>{latest.profiles?.full_name||'Employee'}</span><b>Coach</b><span>{p.user?.full_name||'Administrator'}</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>{latest.review_date}</span></div><div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>Communication QA — {latest.total_score.toFixed(2)}% ({latest.total_score>=90?'Pass':'For coaching'})</span><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea defaultValue={latest.remarks||''} placeholder="QA remarks automatically carried from the employee review. Add coaching observation here."/></div><div className="coach-columns"><label><b>Reality</b><textarea placeholder="Current QA performance facts and impact."/></label><label><b>Goal (S.M.A.R.T)</b><textarea placeholder="Specific, measurable improvement goal."/></label><label><b>Action Plan</b><textarea placeholder="Actions, owner, support, and due date."/></label><label><b>Wrap</b><textarea placeholder="Summary, follow-up, and commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>{latest.profiles?.full_name||'EMPLOYEE'}<br/>SIGNATURE / PRINTED NAME</span><span>{p.user?.full_name||'COACH'}<br/>COACH</span><span>HEAD</span></div></>:<p className="empty">Complete a Communication QA review first. The employee name and date will then appear here automatically.</p>}</section></div></>}
