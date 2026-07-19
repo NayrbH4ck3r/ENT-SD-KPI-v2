@@ -250,6 +250,38 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
     </section>
   </div>
 }
+        function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const rows=useMemo(()=>combinedRanking(scores,jobScores,month),[scores,jobScores,month]);
+  return <div className="content">
+    <div className="roster-title">
+      <div><p className="eyebrow">ADMIN VIEW</p><h2>All team KPI scorecards</h2><p>Full metric breakdown for every team member, by reporting month.</p></div>
+      <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+    </div>
+    <section className="scorecards-grid">
+      {members.map(m=>{
+        const row=rows.find(r=>r.profile_id===m.id);
+        const jobTitle=m.job_title;
+        const raw:Record<string,unknown>|undefined = jobTitle==='Service Desk Agent'
+          ? scores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month)
+          : jobScores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month);
+        const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+        const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(raw,field),w] as [string,number,string]);
+        const kpi=Number(row?.kpi_score??0);
+        return <article className="panel" key={m.id}>
+          <div className="panel-head">
+            <div><h3>{m.full_name}</h3><p>{jobTitle}</p></div>
+            <span className={raw&&kpi>=90?'status good':raw?'status risk':''}>{raw?pct(kpi):'No score'}</span>
+          </div>
+          <div className="metric-list">
+            {raw?metrics.map(([l,v,w])=><div className="metric" key={String(l)}><div><b>{l}</b><small>{w}</small></div><div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div><strong>{pct(Number(v??0))}</strong></div>):<p className="empty">No KPI scorecard recorded for {month}.</p>}
+          </div>
+        </article>
+      })}
+      {!members.length&&<p className="empty">No team members yet.</p>}
+    </section>
+  </div>
+}
 /* ---------- END FIXED SECTION ---------- */
 
 function Tickets({admin,user,members,tickets,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[];tab:string}){return <TicketCompliance admin={admin} user={user} members={members} tickets={tickets} tab={tab}/>}
