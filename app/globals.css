@@ -22,3 +22,12 @@
 .field-label input,.field-label select{font:13px 'DM Sans',sans-serif;border:1px solid #dce3ed;border-radius:6px;padding:10px;background:#fff;color:#26344c}
 .calendar-controls-title{width:100%;margin:0 0 4px;font-size:11px;font-weight:700;text-transform:uppercase;color:#7d899d}
 .form-hint{font-size:12px;color:#9aa5b5;margin:-6px 0 10px}
+.exam-question-form{display:grid;grid-template-columns:1fr;gap:14px;padding:14px 0 20px;max-width:640px}
+.exam-question-form textarea{min-height:80px;resize:vertical;border:1px solid #dce3ed;border-radius:6px;padding:10px;font:13px 'DM Sans',sans-serif;color:#26344c}
+.exam-question-form input,.exam-question-form select{border:1px solid #dce3ed;border-radius:6px;padding:10px;background:#fff;color:#26344c;font:13px 'DM Sans',sans-serif}
+.exam-points-field{max-width:140px}
+.exam-choices-block{display:grid;gap:8px}
+.exam-choices-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.exam-correct-answer{max-width:220px}
+.exam-add-question-btn{width:max-content;padding:11px 20px}
+@media(max-width:700px){.exam-choices-grid{grid-template-columns:1fr}.exam-points-field,.exam-correct-answer{max-width:none}}
