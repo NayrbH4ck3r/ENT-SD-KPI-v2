@@ -646,12 +646,19 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
   </div>
 }
 
+type DraftQuestion = { question: string; choices: string[]; correct_answer: string; points: number };
+
 function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion[];attempts:ExamAttempt[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
+  const [draft,setDraft]=useState<DraftQuestion[]>([]);
+  const [saving,setSaving]=useState(false);
   const totalPoints=questions.reduce((s,q)=>s+(Number(q.points)||0),0);
+  const draftPoints=draft.reduce((s,q)=>s+(Number(q.points)||0),0);
 
-  async function addQuestion(e:FormEvent<HTMLFormElement>){
+  // Adds the question to the local draft list only — nothing is saved to the
+  // database yet. The form clears so the next question can be entered right away.
+  function addQuestion(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const f=new FormData(e.currentTarget);
     const choices=['choice_a','choice_b','choice_c','choice_d'].map(k=>String(f.get(k)||'').trim()).filter(Boolean);
@@ -660,15 +667,25 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
     const letterIndex=({A:0,B:1,C:2,D:3} as Record<string,number>)[correctLetter];
     const correct_answer=letterIndex!=null?choices[letterIndex]:null;
     if(!correct_answer){setMessage('Pick a correct answer that matches a filled-in choice.');return}
-    const {error}=await createClient().from('exam_questions').insert({
-      exam_id:exam.id,
-      question:f.get('question'),
-      choices,
-      correct_answer,
-      points:Number(f.get('points')||1)
-    });
-    setMessage(error?error.message:'Question added.');
-    if(!error){e.currentTarget.reset();router.refresh()}
+    setDraft(d=>[...d,{question:String(f.get('question')||''),choices,correct_answer,points:Number(f.get('points')||1)}]);
+    setMessage('Added to draft below. Keep adding, then click "Save Questions" when done.');
+    e.currentTarget.reset();
+  }
+
+  function removeDraft(index:number){
+    setDraft(d=>d.filter((_,i)=>i!==index));
+  }
+
+  // Batch-saves every drafted question to the database in one insert call.
+  async function saveQuestions(){
+    if(!draft.length) return;
+    setSaving(true);
+    const {error}=await createClient().from('exam_questions').insert(
+      draft.map(d=>({exam_id:exam.id,question:d.question,choices:d.choices,correct_answer:d.correct_answer,points:d.points}))
+    );
+    setSaving(false);
+    setMessage(error?error.message:`${draft.length} question(s) saved.`);
+    if(!error){setDraft([]);router.refresh()}
   }
 
   async function removeQuestion(id:string){
@@ -725,7 +742,23 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
 
     {message&&<p className="form-message">{message}</p>}
 
-    <div className="data-table">
+    {draft.length>0&&<div className="data-table" style={{marginTop:14}}>
+      <p className="calendar-controls-title">Drafted questions — not yet saved ({draftPoints} pt(s))</p>
+      {draft.map((q,i)=>
+        <div className="data-row" key={i}>
+          <b>Draft {i+1}. {q.question}</b>
+          <span>{q.choices.map((c,ci)=>`${String.fromCharCode(65+ci)}. ${c}${c===q.correct_answer?' ✓':''}`).join('  ')}</span>
+          <strong>{q.points} pt(s)</strong>
+          <button className="small-button" onClick={()=>removeDraft(i)}>Remove</button>
+        </div>
+      )}
+      <button className="primary compact" style={{marginTop:10}} onClick={saveQuestions} disabled={saving}>
+        {saving?'Saving…':`Save Questions (${draft.length})`}
+      </button>
+    </div>}
+
+    <div className="data-table" style={{marginTop:14}}>
+      <p className="calendar-controls-title">Saved questions</p>
       {questions.length?questions.map((q,i)=>
         <div className="data-row" key={q.id}>
           <b>Q{i+1}. {q.question}</b>
@@ -733,7 +766,7 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
           <strong>{q.points} pt(s)</strong>
           <button className="small-button" onClick={()=>removeQuestion(q.id)}>Remove</button>
         </div>
-      ):<p className="empty">No questions yet. Add the first one above.</p>}
+      ):<p className="empty">No questions saved yet. Add some above, then click "Save Questions".</p>}
     </div>
     <p className="form-hint">Exam Results Points — maximum score a team member can earn: {totalPoints}.</p>
     {attempts.length>0&&<div className="data-table" style={{marginTop:14}}>
