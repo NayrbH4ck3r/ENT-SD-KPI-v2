@@ -653,11 +653,14 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
   const [message,setMessage]=useState('');
   const [draft,setDraft]=useState<DraftQuestion[]>([]);
   const [saving,setSaving]=useState(false);
-  const totalPoints=questions.reduce((s,q)=>s+(Number(q.points)||0),0);
+  const [justSaved,setJustSaved]=useState<ExamQuestion[]>([]); // optimistic, until parent props catch up
+
+  // Merge server-confirmed questions with anything we just saved that the parent
+  // hasn't refreshed into props yet (deduped by id once it does).
+  const allQuestions = [...questions, ...justSaved.filter(js=>!questions.some(q=>q.id===js.id))];
+  const totalPoints=allQuestions.reduce((s,q)=>s+(Number(q.points)||0),0);
   const draftPoints=draft.reduce((s,q)=>s+(Number(q.points)||0),0);
 
-  // Adds the question to the local draft list only — nothing is saved to the
-  // database yet. The form clears so the next question can be entered right away.
   function addQuestion(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const f=new FormData(e.currentTarget);
@@ -676,22 +679,32 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
     setDraft(d=>d.filter((_,i)=>i!==index));
   }
 
-  // Batch-saves every drafted question to the database in one insert call.
+  // Batch-saves every drafted question, then shows the confirmed rows immediately
+  // (rather than waiting on router.refresh() to update this component's props).
   async function saveQuestions(){
     if(!draft.length) return;
     setSaving(true);
-    const {error}=await createClient().from('exam_questions').insert(
+    const {data,error}=await createClient().from('exam_questions').insert(
       draft.map(d=>({exam_id:exam.id,question:d.question,choices:d.choices,correct_answer:d.correct_answer,points:d.points}))
-    );
+    ).select();
     setSaving(false);
-    setMessage(error?error.message:`${draft.length} question(s) saved.`);
-    if(!error){setDraft([]);router.refresh()}
+    if(error){
+      setMessage(error.message);
+      return;
+    }
+    setMessage(`${data?.length ?? draft.length} question(s) saved.`);
+    setJustSaved(j=>[...j,...(data as ExamQuestion[] ?? [])]);
+    setDraft([]);
+    router.refresh();
   }
 
   async function removeQuestion(id:string){
     const {error}=await createClient().from('exam_questions').delete().eq('id',id);
     setMessage(error?error.message:'Question removed.');
-    if(!error)router.refresh();
+    if(!error){
+      setJustSaved(j=>j.filter(q=>q.id!==id));
+      router.refresh();
+    }
   }
 
   return <section className="panel exam-builder">
@@ -704,39 +717,24 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
       <label className="field-label">Questions
         <textarea name="question" placeholder="Enter question text" required/>
       </label>
-
       <label className="field-label exam-points-field">Points
         <input name="points" type="number" min="1" placeholder="1" defaultValue={1} required/>
       </label>
-
       <div className="exam-choices-block">
         <p className="calendar-controls-title">Choices</p>
         <div className="exam-choices-grid">
-          <label className="field-label">A.
-            <input name="choice_a" placeholder="Choice A" required/>
-          </label>
-          <label className="field-label">B.
-            <input name="choice_b" placeholder="Choice B" required/>
-          </label>
-          <label className="field-label">C.
-            <input name="choice_c" placeholder="Choice C"/>
-          </label>
-          <label className="field-label">D.
-            <input name="choice_d" placeholder="Choice D"/>
-          </label>
+          <label className="field-label">A.<input name="choice_a" placeholder="Choice A" required/></label>
+          <label className="field-label">B.<input name="choice_b" placeholder="Choice B" required/></label>
+          <label className="field-label">C.<input name="choice_c" placeholder="Choice C"/></label>
+          <label className="field-label">D.<input name="choice_d" placeholder="Choice D"/></label>
         </div>
       </div>
-
       <label className="field-label exam-correct-answer">Correct Answer
         <select name="correct_answer" required defaultValue="">
           <option value="" disabled>Select correct answer</option>
-          <option value="A">A</option>
-          <option value="B">B</option>
-          <option value="C">C</option>
-          <option value="D">D</option>
+          <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
         </select>
       </label>
-
       <button className="primary compact exam-add-question-btn">Add New Question</button>
     </form>
 
@@ -759,7 +757,7 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
 
     <div className="data-table" style={{marginTop:14}}>
       <p className="calendar-controls-title">Saved questions</p>
-      {questions.length?questions.map((q,i)=>
+      {allQuestions.length?allQuestions.map((q,i)=>
         <div className="data-row" key={q.id}>
           <b>Q{i+1}. {q.question}</b>
           <span>{q.choices.map((c,ci)=>`${String.fromCharCode(65+ci)}. ${c}${c===q.correct_answer?' ✓':''}`).join('  ')}</span>
