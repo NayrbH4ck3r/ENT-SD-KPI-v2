@@ -682,20 +682,49 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
       <div><h3>Exam builder — {exam.title}</h3><p>Add multiple-choice questions, assign points, and mark the correct answer.</p></div>
       <span className="status good">Exam total: {totalPoints} pt(s)</span>
     </div>
-    <form className="coaching-form" onSubmit={addQuestion}>
-      <textarea name="question" placeholder="Question text" required style={{gridColumn:'span 2'}}/>
-      <input name="points" type="number" min="1" placeholder="Points" defaultValue={1} required/>
-      <input name="choice_a" placeholder="Choice A" required/>
-      <input name="choice_b" placeholder="Choice B" required/>
-      <input name="choice_c" placeholder="Choice C"/>
-      <input name="choice_d" placeholder="Choice D"/>
-      <select name="correct_answer" required defaultValue="">
-        <option value="" disabled>Correct answer</option>
-        <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
-      </select>
-      <button className="primary compact">Add question</button>
+
+    <form onSubmit={addQuestion} className="exam-question-form">
+      <label className="field-label">Questions
+        <textarea name="question" placeholder="Enter question text" required/>
+      </label>
+
+      <label className="field-label exam-points-field">Points
+        <input name="points" type="number" min="1" placeholder="1" defaultValue={1} required/>
+      </label>
+
+      <div className="exam-choices-block">
+        <p className="calendar-controls-title">Choices</p>
+        <div className="exam-choices-grid">
+          <label className="field-label">A.
+            <input name="choice_a" placeholder="Choice A" required/>
+          </label>
+          <label className="field-label">B.
+            <input name="choice_b" placeholder="Choice B" required/>
+          </label>
+          <label className="field-label">C.
+            <input name="choice_c" placeholder="Choice C"/>
+          </label>
+          <label className="field-label">D.
+            <input name="choice_d" placeholder="Choice D"/>
+          </label>
+        </div>
+      </div>
+
+      <label className="field-label exam-correct-answer">Correct Answer
+        <select name="correct_answer" required defaultValue="">
+          <option value="" disabled>Select correct answer</option>
+          <option value="A">A</option>
+          <option value="B">B</option>
+          <option value="C">C</option>
+          <option value="D">D</option>
+        </select>
+      </label>
+
+      <button className="primary compact exam-add-question-btn">Add New Question</button>
     </form>
+
     {message&&<p className="form-message">{message}</p>}
+
     <div className="data-table">
       {questions.length?questions.map((q,i)=>
         <div className="data-row" key={q.id}>
