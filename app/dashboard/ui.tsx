@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
 type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;kpi_grade:number|null;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
-type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;compliance_count?:string|null;is_monitoring_invalid:boolean;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
+type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;compliance_count?:string|null;remarks:string;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
 type Exam={id:string;title:string;description?:string;is_published:boolean;created_at:string};
 type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string;points:number};
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
@@ -211,9 +211,9 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
   const visible=isMonitoring?monitorPool:monthScoped;
 
   const total=monthScoped.length;
-  const invalid=monitorPool.filter(t=>t.is_monitoring_invalid).length;
   const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
-  const monitoring=monitorPool.length?((monitorPool.length-invalid)/monitorPool.length)*100:0;
+  const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
+  const monitoring=total?(invalidTagged/total)*100:0;
   const reported=total?((total-nonCompliant)/total)*100:0;
 
   async function upload(e:React.ChangeEvent<HTMLInputElement>){
@@ -287,7 +287,6 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
           opened_at,
           reported_at,
           compliance_count,
-          is_monitoring_invalid:false,
           channel:str(getField(r,'Channels')),
           configuration_item:str(getField(r,'Configuration item')),
           account_name:str(getField(r,'Account')),
@@ -332,17 +331,16 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       e.target.value='';
     }
   }
-
-  async function toggle(id:string,current:boolean){
-    const {error}=await createClient().from('ticket_records').update({is_monitoring_invalid:!current}).eq('id',id);
-    setMessage(error?error.message:`Ticket marked ${!current?'invalid':'valid'}.`);
-    if(!error)router.refresh();
-  }
+  async function updateRemarks(id:string,value:string){
+     const {error}=await createClient().from('ticket_records').update({remarks:value}).eq('id',id);
+     setMessage(error?error.message:`Remarks updated to "${value}".`);
+     if(!error)router.refresh();
+   }
 
   return <div className="content">
     <section className="ticket-kpis">
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Monitoring" value={pct(monitoring)} note={`${invalid} of ${monitorPool.length} open ticket(s) tagged invalid`} tone="purple"/>
+      <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
       <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
       <Card title="Ticket compliance" value={pct((monitoring+reported)/2)} note="Average of Monitoring and Reported" tone="orange"/>
     </section>
@@ -386,7 +384,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
                 <th>Compliance Count</th>
                 <th>Resolution Code</th>
                 <th>Proactive Case</th>
-                {admin && isMonitoring ? <th></th> : null}
+                <th>Remarks</th>
               </tr>
             </thead>
             <tbody>
@@ -408,13 +406,17 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
                   <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
                   <td>{t.resolution_code || '—'}</td>
                   <td>{t.proactive_case || '—'}</td>
-                  {admin && isMonitoring ? (
-                    <td>
-                      <button className="small-button" onClick={() => toggle(t.id, t.is_monitoring_invalid)}>
-                        {t.is_monitoring_invalid ? 'Mark valid' : 'Mark invalid'}
-                      </button>
-                    </td>
-                  ) : null}
+                  <td>
+                    {admin ? (
+                      <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
+                        <option value="For Validation">For Validation</option>
+                        <option value="Valid">Valid</option>
+                        <option value="Invalid">Invalid</option>
+                      </select>
+                    ) : (
+                      t.remarks
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
