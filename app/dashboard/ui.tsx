@@ -204,8 +204,17 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         const d=new Date(String(v));
         return isNaN(d.getTime())?null:d.toISOString();
       };
-      const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
-
+    const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
+    const formatDuration=(v:unknown):string|null=>{
+      if(v instanceof Date && !isNaN(v.getTime())){
+        const h=v.getUTCHours();
+        const m=String(v.getUTCMinutes()).padStart(2,'0');
+        const s=String(v.getUTCSeconds()).padStart(2,'0');
+        return `${h}:${m}:${s}`;
+      }
+      if(v==null||v==='') return null;
+      return String(v).trim();
+    };
       let noMatch=0, noNumber=0, noDate=0, wrongMonth=0, formulaIgnored=0;
       const unmatchedNames=new Set<string>();
 
@@ -249,7 +258,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
           short_description:str(getField(r,'Short description')),
           assignment_group:str(getField(r,'Assignment group')),
           parent_ticket:str(getField(r,'Parent')),
-          response_time:str(getField(r,'Response Time')),
+          response_time:formatDuration(getField(r,'Response Time')),
           resolution_code:str(getField(r,'Resolution code')),
           proactive_case:str(getField(r,'Proactive Case'))
         };
