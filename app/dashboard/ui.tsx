@@ -204,8 +204,9 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         const d=new Date(String(v));
         return isNaN(d.getTime())?null:d.toISOString();
       };
+      const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
 
-      let noMatch=0, noNumber=0, noDate=0, wrongMonth=0;
+      let noMatch=0, noNumber=0, noDate=0, wrongMonth=0, formulaIgnored=0;
       const unmatchedNames=new Set<string>();
 
       const records=rows.map(r=>{
@@ -214,19 +215,31 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         const found=members.find(m=>matchesProfile(excelWords,m.full_name));
         const ticket_number=String(getField(r,'Number')||'').trim();
         const opened_at=toDate(getField(r,'Opened'));
+        const reported_at=toDate(getField(r,'Reported Time'));
         const complianceRaw=getField(r,'Compliance Count');
+        const complianceDate=toDate(complianceRaw);
+
+        // Some ServiceNow-style exports carry a formula in "Compliance Count" that just
+        // copies "Reported Time" into every row (e.g. =M2), so the cell is never truly
+        // blank even when nothing is actually non-compliant. Treat that pattern — a
+        // Compliance Count value that's identical to Reported Time — as blank/compliant,
+        // so uploading the raw export doesn't flag every ticket as non-compliant.
+        const isFormulaArtifact = complianceDate!==null && reported_at!==null && complianceDate===reported_at;
+        if(isFormulaArtifact) formulaIgnored++;
+        const compliance_count = (str(complianceRaw)===null || isFormulaArtifact) ? null : str(complianceRaw);
+
         if(!found){noMatch++; if(name) unmatchedNames.add(name);}
         if(!ticket_number) noNumber++;
         if(!opened_at) noDate++;
         else if(opened_at.slice(0,7)!==month) wrongMonth++;
-      const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
+
         return {
           profile_id:found?.id,
           ticket_number,
           ticket_state:String(getField(r,'State')||'Opened'),
           opened_at,
-          reported_at:toDate(getField(r,'Reported Time')),
-          compliance_count:complianceRaw==null||String(complianceRaw).trim()===''?null:String(complianceRaw).trim(),
+          reported_at,
+          compliance_count,
           is_monitoring_invalid:false,
           channel:str(getField(r,'Channels')),
           configuration_item:str(getField(r,'Configuration item')),
@@ -240,60 +253,6 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
           resolution_code:str(getField(r,'Resolution code')),
           proactive_case:str(getField(r,'Proactive Case'))
         };
-        <div className="ticket-table-wrap">
-  <table className="ticket-table">
-    <thead>
-      <tr>
-        <th>Ticket #</th>
-        <th>Agent</th>
-        <th>Channel</th>
-        <th>Account</th>
-        <th>Classification</th>
-        <th>Category</th>
-        <th>Short Description</th>
-        <th>Assignment Group</th>
-        <th>State</th>
-        <th>Opened</th>
-        <th>Reported Time</th>
-        <th>Parent</th>
-        <th>Response Time</th>
-        <th>Compliance Count</th>
-        <th>Resolution Code</th>
-        <th>Proactive Case</th>
-        {admin && isMonitoring ? <th></th> : null}
-      </tr>
-    </thead>
-    <tbody>
-      {visible.map(t => (
-        <tr key={t.id}>
-          <td><b>{t.ticket_number}</b></td>
-          <td>{t.profiles?.full_name || 'My ticket'}</td>
-          <td>{t.channel || '—'}</td>
-          <td>{t.account_name || '—'}</td>
-          <td>{t.classification || '—'}</td>
-          <td>{t.category || '—'}</td>
-          <td>{t.short_description || '—'}</td>
-          <td>{t.assignment_group || '—'}</td>
-          <td>{t.ticket_state}</td>
-          <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
-          <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
-          <td>{t.parent_ticket || '—'}</td>
-          <td>{t.response_time || '—'}</td>
-          <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
-          <td>{t.resolution_code || '—'}</td>
-          <td>{t.proactive_case || '—'}</td>
-          {admin && isMonitoring ? (
-            <td>
-              <button className="small-button" onClick={() => toggle(t.id, t.is_monitoring_invalid)}>
-                {t.is_monitoring_invalid ? 'Mark valid' : 'Mark invalid'}
-              </button>
-            </td>
-          ) : null}
-        </tr>
-      ))}
-    </tbody>
-  </table>
-</div>
       }).filter(r=>r.profile_id&&r.ticket_number&&r.opened_at);
 
       if(!records.length){
@@ -315,7 +274,8 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       setMessage(
         `${records.length} of ${rows.length} ticket(s) imported successfully.`+
         (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')+
-        (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')
+        (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')+
+        (formulaIgnored?` ${formulaIgnored} row(s) had a Compliance Count identical to Reported Time (a formula artifact) and were treated as compliant.`:'')
       );
       router.refresh();
     }catch(err){
@@ -343,7 +303,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       <FileUp/>
       <div>
         <b>Upload Ticket Monitoring Excel</b>
-        <small>Mapped from: Created by, Number, State, Opened, Reported Time, Compliance Count.</small>
+        <small>All columns are captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, State, Opened, Reported Time, Parent, Response Time, Compliance Count, Resolution code, Proactive Case.</small>
       </div>
       <label className="month-select">Reporting month
         <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
@@ -358,19 +318,64 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
           <p>{isMonitoring?`Validate tickets still in an open state for ${month}.`:`Blank Compliance Count = compliant, for ${month}.`}</p>
         </div>
       </div>
-      <div className="data-table">
-        {visible.length?visible.map(t=>
-          <div className="data-row ticket-row" key={t.id}>
-            <b>{t.ticket_number}</b>
-            <span>{t.profiles?.full_name||'My ticket'}</span>
-            <span>{t.ticket_state}</span>
-            {isMonitoring
-              ? <strong className={t.is_monitoring_invalid?'invalid':''}>{t.is_monitoring_invalid?'Invalid':'Valid'}</strong>
-              : <strong className={t.compliance_count?'invalid':'published'}>{t.compliance_count?`Non-compliant (${t.compliance_count})`:'Compliant'}</strong>}
-            {admin&&isMonitoring&&<button className="small-button" onClick={()=>toggle(t.id,t.is_monitoring_invalid)}>{t.is_monitoring_invalid?'Mark valid':'Mark invalid'}</button>}
-          </div>
-        ):<p className="empty">{isMonitoring?`No tickets in an open state for ${month}.`:`Upload a Ticket Monitoring workbook to begin.`}</p>}
-      </div>
+      {visible.length ? (
+        <div className="ticket-table-wrap">
+          <table className="ticket-table">
+            <thead>
+              <tr>
+                <th>Ticket #</th>
+                <th>Agent</th>
+                <th>Channel</th>
+                <th>Account</th>
+                <th>Classification</th>
+                <th>Category</th>
+                <th>Short Description</th>
+                <th>Assignment Group</th>
+                <th>State</th>
+                <th>Opened</th>
+                <th>Reported Time</th>
+                <th>Parent</th>
+                <th>Response Time</th>
+                <th>Compliance Count</th>
+                <th>Resolution Code</th>
+                <th>Proactive Case</th>
+                {admin && isMonitoring ? <th></th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map(t => (
+                <tr key={t.id}>
+                  <td><b>{t.ticket_number}</b></td>
+                  <td>{t.profiles?.full_name || 'My ticket'}</td>
+                  <td>{t.channel || '—'}</td>
+                  <td>{t.account_name || '—'}</td>
+                  <td>{t.classification || '—'}</td>
+                  <td>{t.category || '—'}</td>
+                  <td>{t.short_description || '—'}</td>
+                  <td>{t.assignment_group || '—'}</td>
+                  <td>{t.ticket_state}</td>
+                  <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+                  <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+                  <td>{t.parent_ticket || '—'}</td>
+                  <td>{t.response_time || '—'}</td>
+                  <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
+                  <td>{t.resolution_code || '—'}</td>
+                  <td>{t.proactive_case || '—'}</td>
+                  {admin && isMonitoring ? (
+                    <td>
+                      <button className="small-button" onClick={() => toggle(t.id, t.is_monitoring_invalid)}>
+                        {t.is_monitoring_invalid ? 'Mark valid' : 'Mark invalid'}
+                      </button>
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">{isMonitoring ? `No tickets in an open state for ${month}.` : `Upload a Ticket Monitoring workbook to begin.`}</p>
+      )}
     </section>
   </div>
 }
@@ -871,6 +876,7 @@ function AgentExams({exams,examQuestionsPublic,examAttempts,user,takeExamId,setT
 function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPublic[];onDone:()=>void}){
   const router=useRouter();
   const [answers,setAnswers]=useState<Record<string,string>>({});
+  const [selectedIndex,setSelectedIndex]=useState<Record<string,number>>({});
   const [submitting,setSubmitting]=useState(false);
   const [message,setMessage]=useState('');
   const [result,setResult]=useState<{earned_points:number;total_points:number;score_percentage:number}|null>(null);
@@ -908,7 +914,16 @@ function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPubl
           <div style={{display:'grid',gap:6}}>
             {q.choices.map((c,ci)=>
               <label key={ci} className="check">
-                <input type="radio" name={`q_${q.id}`} value={c} checked={answers[q.id]===c} onChange={()=>setAnswers(a=>({...a,[q.id]:c}))}/>
+                <input
+                  type="radio"
+                  name={`q_${q.id}`}
+                  value={c}
+                  checked={selectedIndex[q.id]===ci}
+                  onChange={()=>{
+                    setSelectedIndex(s=>({...s,[q.id]:ci}));
+                    setAnswers(a=>({...a,[q.id]:c}));
+                  }}
+                />
                 {String.fromCharCode(65+ci)}. {c}
               </label>
             )}
@@ -1013,6 +1028,63 @@ function AddUsersForm(){
     </section>
   </div>
 }
-function Accounts({members,user}:{members:Exclude<Profile,null>[];user:Profile}){   const router=useRouter();   const [busyId,setBusyId]=useState<string|null>(null);   const [message,setMessage]=useState('');   const [passwords,setPasswords]=useState<Record<string,string>>({});    async function updateRole(id:string,role:string){     setBusyId(id);setMessage('');     try{       const res=await fetch('/api/admin/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,role})});       const data=await res.json();       setMessage(res.ok?'Role updated.':data.error||'Failed to update role.');       if(res.ok)router.refresh();     }catch(err){       setMessage(err instanceof Error?err.message:'Request failed.');     }finally{       setBusyId(null);     }   }    async function updatePassword(id:string){     const password=passwords[id]||'';     if(password.length<6){setMessage('Password must be at least 6 characters.');return}     setBusyId(id);setMessage('');     try{       const res=await fetch('/api/admin/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,password})});       const data=await res.json();       setMessage(res.ok?'Password updated.':data.error||'Failed to update password.');       if(res.ok)setPasswords(p=>({...p,[id]:''}));     }catch(err){       setMessage(err instanceof Error?err.message:'Request failed.');     }finally{       setBusyId(null);     }   }    return <div className="content">     <section className="panel">       <div className="panel-head"><div><h3>Team accounts</h3><p>Change a team member&apos;s role or reset their password. Changes apply immediately.</p></div></div>       {message&&<p className="form-message">{message}</p>}       <div className="data-table">         {members.map(m=>           <div className="bulk-user-row" key={m.id}>             <b>{m.full_name}</b>             <span>{m.job_title}</span>             <select value={m.role} disabled={busyId===m.id||m.id===user?.id} onChange={e=>updateRole(m.id,e.target.value)}>               <option value="standard">standard</option>               <option value="admin">admin</option>             </select>             <input type="password" placeholder="New password" minLength={6} value={passwords[m.id]||''} onChange={e=>setPasswords(p=>({...p,[m.id]:e.target.value}))}/>             <button className="small-button" disabled={busyId===m.id||(passwords[m.id]||'').length<6} onClick={()=>updatePassword(m.id)}>{busyId===m.id?'Saving…':'Set password'}</button>           </div>         )}         {!members.length&&<p className="empty">No team members yet.</p>}       </div>     </section>   </div> }
+function Accounts({members,user}:{members:Exclude<Profile,null>[];user:Profile}){
+  const router=useRouter();
+  const [busyId,setBusyId]=useState<string|null>(null);
+  const [message,setMessage]=useState('');
+  const [passwords,setPasswords]=useState<Record<string,string>>({});
+
+  async function updateRole(id:string,role:string){
+    setBusyId(id);setMessage('');
+    try{
+      const res=await fetch('/api/admin/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,role})});
+      const data=await res.json();
+      setMessage(res.ok?'Role updated.':data.error||'Failed to update role.');
+      if(res.ok)router.refresh();
+    }catch(err){
+      setMessage(err instanceof Error?err.message:'Request failed.');
+    }finally{
+      setBusyId(null);
+    }
+  }
+
+  async function updatePassword(id:string){
+    const password=passwords[id]||'';
+    if(password.length<6){setMessage('Password must be at least 6 characters.');return}
+    setBusyId(id);setMessage('');
+    try{
+      const res=await fetch('/api/admin/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,password})});
+      const data=await res.json();
+      setMessage(res.ok?'Password updated.':data.error||'Failed to update password.');
+      if(res.ok)setPasswords(p=>({...p,[id]:''}));
+    }catch(err){
+      setMessage(err instanceof Error?err.message:'Request failed.');
+    }finally{
+      setBusyId(null);
+    }
+  }
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head"><div><h3>Team accounts</h3><p>Change a team member&apos;s role or reset their password. Changes apply immediately.</p></div></div>
+      {message&&<p className="form-message">{message}</p>}
+      <div className="data-table">
+        {members.map(m=>
+          <div className="bulk-user-row" key={m.id}>
+            <b>{m.full_name}</b>
+            <span>{m.job_title}</span>
+            <select value={m.role} disabled={busyId===m.id||m.id===user?.id} onChange={e=>updateRole(m.id,e.target.value)}>
+              <option value="standard">standard</option>
+              <option value="admin">admin</option>
+            </select>
+            <input type="password" placeholder="New password" minLength={6} value={passwords[m.id]||''} onChange={e=>setPasswords(p=>({...p,[m.id]:e.target.value}))}/>
+            <button className="small-button" disabled={busyId===m.id||(passwords[m.id]||'').length<6} onClick={()=>updatePassword(m.id)}>{busyId===m.id?'Saving…':'Set password'}</button>
+          </div>
+        )}
+        {!members.length&&<p className="empty">No team members yet.</p>}
+      </div>
+    </section>
+  </div>
+}
 function KpiForm({admin,user,members,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tab:string}){const router=useRouter();const [message,setMessage]=useState('');async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const n=(x:string)=>Number(f.get(x)||0);const {error}=await createClient().from('kpi_scores').upsert({profile_id:f.get('profile_id'),score_month:`${f.get('score_month')}-01`,reliability:n('reliability'),knowledge_check:n('knowledge_check'),ticket_compliance:n('ticket_compliance'),communication_qa:n('communication_qa'),mttr:n('mttr'),first_response_time:n('first_response_time')},{onConflict:'profile_id,score_month'});setMessage(error?error.message:'KPI scorecard saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>{tab}</h3><p>{admin?'Add or update the monthly KPI scorecard for a team member.':'Your KPI results are displayed in the Overview page.'}</p></div></div>{admin?<form className="entry-form score-form" onSubmit={add}><select name="profile_id" required><option value="">Team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input type="month" name="score_month" required/><input type="number" min="0" max="100" name="reliability" placeholder="Reliability %" required/><input type="number" min="0" max="100" name="knowledge_check" placeholder="Knowledge %" required/><input type="number" min="0" max="100" name="ticket_compliance" placeholder="Ticket compliance %" required/><input type="number" min="0" max="100" name="communication_qa" placeholder="Communication QA %" required/><input type="number" min="0" max="100" name="mttr" placeholder="MTTR %" required/><input type="number" min="0" max="100" name="first_response_time" placeholder="First response %" required/><button className="primary compact">Save KPI scorecard</button></form>:<p className="empty">Your role has view-only access. Contact an administrator to update your KPI records.</p>}{message&&<p className="form-message">{message}</p>}</section></div>}
 function Card({title,value,note,tone}:{title:string;value:string;note:string;tone:string}){return <article className={`stat-card ${tone}`}><p>{title}</p><h3>{value}</h3><small>{note}</small></article>}
