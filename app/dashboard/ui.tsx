@@ -66,7 +66,6 @@ function getMetricRating(jobTitle:string, field:string, row:Record<string,unknow
 }
 
 function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
-function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
   const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
   const affected=['SL','EL','ABS'];
   const monthSchedules=schedules.filter(s=>s.profile_id===profileId && s.shift_date.slice(0,7)===month);
