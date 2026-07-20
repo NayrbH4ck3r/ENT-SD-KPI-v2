@@ -50,6 +50,8 @@ function ratingMTTR(pct:number):number{ if(pct>=90)return 1; if(pct>=85)return 2
 function ratingEscalationSupport(pct:number):number{ if(pct>=100)return 1; if(pct>=98)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
 function ratingCoachingCompliance(pct:number):number{ if(pct>=100)return 1; if(pct>=96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
 
+// Status label for the 1-5 scale kpi_grade column (Service Desk Agent only), mirroring
+// the reference app's statusFor(): lower grade = better performance.
 function gradeStatus(grade: number | null): { text: string; className: string } {
   if (grade == null) return { text: 'Needs Data', className: '' };
   if (grade <= 1.5) return { text: 'Top', className: 'status good' };
@@ -58,7 +60,6 @@ function gradeStatus(grade: number | null): { text: string; className: string } 
   return { text: 'Needs Coaching', className: 'status risk' };
 }
 
-function getMetricRating(jobTitle:string, field:string, row:Record<string,unknown>|undefined):{rating:number;label:string}|null{
 function getMetricRating(jobTitle:string, field:string, row:Record<string,unknown>|undefined):{rating:number;label:string}|null{
   const num=(k:string)=>Number((row as Record<string,unknown>|undefined)?.[k] ?? NaN);
   let rating:number|null=null;
@@ -448,6 +449,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
             <div><h3>{m.full_name}</h3><p>{jobTitle}</p></div>
             <span className={raw&&kpi>=90?'status good':raw?'status risk':''}>{raw?pct(kpi):'No score'}</span>
           </div>
+          {jobTitle==='Service Desk Agent'&&raw&&<p style={{margin:'-4px 0 14px',fontSize:12,color:'#8c98aa'}}>KPI grade: <b style={{color:'#26344c'}}>{(raw as Score).kpi_grade!=null?Number((raw as Score).kpi_grade).toFixed(2):'—'}</b> · {gradeStatus((raw as Score).kpi_grade??null).text}</p>}
           <div className="metric-list">
             {raw?metrics.map(([l,v,w])=><div className="metric" key={String(l)}><div><b>{l}</b><small>{w}</small></div><div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div><strong>{pct(Number(v??0))}</strong></div>):<p className="empty">No KPI scorecard recorded for {month}.</p>}
           </div>
