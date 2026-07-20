@@ -37,6 +37,35 @@ const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',T
 const ticketStates=['Opened','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
+
+const RATING_LABELS: Record<number,string> = {1:'Exceptional',2:'Exceeds Expectation',3:'Meets Expectation',4:'Needs Improvement',5:'Unsatisfactory'};
+
+function ratingReliability(pct:number):number{ if(pct>=100)return 1; if(pct>=97)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingHeadReliability(pct:number):number{ if(pct>=98)return 1; if(pct>=97)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingFirstResponseMinutes(min:number):number{ if(min<=5)return 1; if(min<=10)return 2; if(min<=20)return 3; if(min<=30)return 4; return 5; }
+function ratingServiceLevelMinutes(min:number):number{ if(min<=15)return 1; if(min<=20)return 2; if(min<=30)return 3; if(min<=45)return 4; return 5; }
+function ratingCompliancePct(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=91)return 4; return 5; }
+function ratingCommunicationQA(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingMTTR(pct:number):number{ if(pct>=90)return 1; if(pct>=85)return 2; if(pct>=80)return 3; if(pct>=75)return 4; return 5; }
+function ratingEscalationSupport(pct:number):number{ if(pct>=100)return 1; if(pct>=98)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingCoachingCompliance(pct:number):number{ if(pct>=100)return 1; if(pct>=96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+
+function getMetricRating(jobTitle:string, field:string, row:Record<string,unknown>|undefined):{rating:number;label:string}|null{
+  const num=(k:string)=>Number((row as Record<string,unknown>|undefined)?.[k] ?? NaN);
+  let rating:number|null=null;
+  if(field==='reliability') rating = jobTitle==='Head' ? ratingHeadReliability(num('reliability')) : ratingReliability(num('reliability'));
+  else if(field==='first_response_time'){ const min=num('avg_response_minutes'); if(!isNaN(min)) rating=ratingFirstResponseMinutes(min); }
+  else if(field==='service_level_responsiveness'){ const min=num('service_level_minutes'); if(!isNaN(min)) rating=ratingServiceLevelMinutes(min); }
+  else if(field==='ticket_compliance'||field==='knowledge_check'||field==='ticket_quality_resolution'||field==='ticket_handling_quality') rating=ratingCompliancePct(num(field));
+  else if(field==='communication_qa') rating=ratingCommunicationQA(num(field));
+  else if(field==='mttr') rating=ratingMTTR(num(field));
+  else if(field==='escalation_support_responsiveness') rating=ratingEscalationSupport(num(field));
+  else if(field==='coaching_monitoring_compliance') rating=ratingCoachingCompliance(num(field));
+  if(rating==null) return null;
+  return {rating,label:RATING_LABELS[rating]};
+}
+
+function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
 function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
   const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
   const affected=['SL','EL','ABS'];
