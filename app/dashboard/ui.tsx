@@ -34,7 +34,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
 const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
-const ticketStates=['Opened','Endorsed to FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
+const ticketStates=['Opened','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
 
@@ -263,12 +263,37 @@ function excelNameToWords(raw:string):string[]{
   }
   return nameWords(raw);
 }
+function findMemberMatch(excelWords:string[], members:Exclude<Profile,null>[]):Exclude<Profile,null>|undefined{
+  if(!excelWords.length) return undefined;
+  const excelSorted=[...excelWords].sort();
+
+  // 1. Exact match (same words, same count) — safest, try this first.
+  const exactMatches=members.filter(m=>{
+    const pw=nameWords(m.full_name);
+    if(pw.length!==excelSorted.length) return false;
+    const psorted=[...pw].sort();
+    return psorted.every((w,i)=>w===excelSorted[i]);
+  });
+  if(exactMatches.length===1) return exactMatches[0];
+  if(exactMatches.length>1) return undefined; // genuinely ambiguous — needs manual review
+
+  // 2. Fallback: subset match either direction (handles a missing middle name,
+  // suffix, etc.) — only trust it if exactly one candidate qualifies.
+  const excelSet=new Set(excelWords);
+  const subsetMatches=members.filter(m=>{
+    const pw=nameWords(m.full_name);
+    if(!pw.length) return false;
+    const profileSet=new Set(pw);
+    const profileSubsetOfExcel=pw.every(w=>excelSet.has(w));
+    const excelSubsetOfProfile=excelWords.every(w=>profileSet.has(w));
+    return profileSubsetOfExcel||excelSubsetOfProfile;
+  });
+  return subsetMatches.length===1?subsetMatches[0]:undefined;
+}
 function matchesProfile(excelWords:string[], profileFullName:string):boolean{
   const profileWords=nameWords(profileFullName);
-  if(!profileWords.length || !excelWords.length) return false;
-  if(profileWords.length!==excelWords.length) return false;
-  const a=[...profileWords].sort(), b=[...excelWords].sort();
-  return a.every((w,i)=>w===b[i]);
+  if(!profileWords.length) return false;
+  return profileWords.every(w=>excelWords.includes(w));
 }
 // Shared data/logic for both Ticket monitoring and Ticket reported — same source data,
 // same upload pipeline, same stats. Each tab gets its own component below that only
@@ -334,7 +359,7 @@ function useTicketData(admin:boolean,user:Profile,members:Exclude<Profile,null>[
       const records=rows.map(r=>{
         const name=String(getField(r,'Created by')||'');
         const excelWords=name?excelNameToWords(name):[];
-        const found=members.find(m=>matchesProfile(excelWords,m.full_name));
+        const found=findMemberMatch(excelWords,members);
         const ticket_number=String(getField(r,'Number')||'').trim();
         const opened_at=toDate(getField(r,'Opened'));
         const reported_at=toDate(getField(r,'Reported Time'));
@@ -684,7 +709,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       const records=rows.map(r=>{
         const name=String(getField(r,'Employee')||getField(r,'Name')||getField(r,'Created by')||'');
         const excelWords=name?excelNameToWords(name):[];
-        const found=members.find(m=>matchesProfile(excelWords,m.full_name));
+        const found=findMemberMatch(excelWords,members);
         const work_date=toDatePart(getField(r,'Date')||getField(r,'Work Date'));
         const inTime=toTimeString(getField(r,'Time In')||getField(r,'Login')||getField(r,'Time-In'));
         const outTime=toTimeString(getField(r,'Time Out')||getField(r,'Logout')||getField(r,'Time-Out'));
@@ -818,7 +843,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
 }
 /* ---------- END MERGED RELIABILITY PANEL ---------- */
 
-
+function Tickets({admin,user,members,tickets,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[];tab:string}){return <TicketCompliance admin={admin} user={user} members={members} tickets={tickets} tab={tab}/>}
 
 /* ---------- KNOWLEDGE CHECK: builder (admin) + take-exam flow (agents) ---------- */
 function Exams({admin,user,exams,examQuestions,examQuestionsPublic,examAttempts,takeExamId,setTakeExamId}:{admin:boolean;user:Profile;exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
