@@ -272,9 +272,11 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState(''); // admin-only filter: '' = all agents
   const isMonitoring=tab==='Ticket monitoring';
 
-  const ownScoped=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
+  const roleScoped=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
   const monitorPool=monthScoped.filter(t=>ticketStates.includes(t.ticket_state));
   const visible=isMonitoring?monitorPool:monthScoped;
@@ -335,11 +337,6 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
         const complianceRaw=getField(r,'Compliance Count');
         const complianceDate=toDate(complianceRaw);
 
-        // Some ServiceNow-style exports carry a formula in "Compliance Count" that just
-        // copies "Reported Time" into every row (e.g. =M2), so the cell is never truly
-        // blank even when nothing is actually non-compliant. Treat that pattern — a
-        // Compliance Count value that's identical to Reported Time — as blank/compliant,
-        // so uploading the raw export doesn't flag every ticket as non-compliant.
         const isFormulaArtifact = complianceDate!==null && reported_at!==null && complianceDate===reported_at;
         if(isFormulaArtifact) formulaIgnored++;
         const compliance_count = (str(complianceRaw)===null || isFormulaArtifact) ? null : str(complianceRaw);
@@ -424,12 +421,23 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
       </label>
       <input type="file" accept=".xlsx,.xls" onChange={upload} disabled={busy}/>
     </section>}
+    {admin&&<section className="reliability-calendar-controls" style={{marginBottom:4}}>
+      <label className="field-label">Reporting month
+        <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
+      </label>
+      <label className="field-label">Agent
+        <select value={agentId} onChange={e=>setAgentId(e.target.value)}>
+          <option value="">All agents</option>
+          {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+        </select>
+      </label>
+    </section>}
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
         <div>
           <h3>{tab}</h3>
-          <p>{isMonitoring?`Validate tickets still in an open state for ${month}.`:`Blank Compliance Count = compliant, for ${month}.`}</p>
+          <p>{isMonitoring?`Validate tickets still in an open state for ${month}${agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.`:`Blank Compliance Count = compliant, for ${month}.`}</p>
         </div>
       </div>
       {visible.length ? (
@@ -492,7 +500,7 @@ function TicketCompliance({admin,user,members,tickets,tab}:{admin:boolean;user:P
           </table>
         </div>
       ) : (
-        <p className="empty">{isMonitoring ? `No tickets in an open state for ${month}.` : `Upload a Ticket Monitoring workbook to begin.`}</p>
+        <p className="empty">{isMonitoring ? `No tickets in an open state for ${month}${agentId?` for the selected agent`:''}.` : `Upload a Ticket Monitoring workbook to begin.`}</p>
       )}
     </section>
   </div>
