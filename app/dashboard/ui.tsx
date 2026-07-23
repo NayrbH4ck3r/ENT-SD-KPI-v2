@@ -712,54 +712,6 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId}:{admin:
   </section>
 }
 
-function TicketTable({rows,admin,updateRemarks}:{rows:Ticket[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
-  return <div className="ticket-table-wrap">
-    <table className="ticket-table">
-      <thead>
-        <tr>
-          <th>Ticket #</th><th>Agent</th><th>Channel</th><th>Account</th><th>Classification</th>
-          <th>Category</th><th>Short Description</th><th>Assignment Group</th><th>State</th>
-          <th>Opened</th><th>Reported Time</th><th>Parent</th><th>Response Time</th>
-          <th>Compliance Count</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(t => (
-          <tr key={t.id}>
-            <td><b>{t.ticket_number}</b></td>
-            <td>{t.profiles?.full_name || 'My ticket'}</td>
-            <td>{t.channel || '—'}</td>
-            <td>{t.account_name || '—'}</td>
-            <td>{t.classification || '—'}</td>
-            <td>{t.category || '—'}</td>
-            <td>{t.short_description || '—'}</td>
-            <td>{t.assignment_group || '—'}</td>
-            <td>{t.ticket_state}</td>
-            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
-            <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
-            <td>{t.parent_ticket || '—'}</td>
-            <td>{t.response_time || '—'}</td>
-            <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
-            <td>{t.resolution_code || '—'}</td>
-            <td>{t.proactive_case || '—'}</td>
-            <td>
-              {admin ? (
-                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
-                  <option value="For Validation">For Validation</option>
-                  <option value="Valid">Valid</option>
-                  <option value="Invalid">Invalid</option>
-                </select>
-              ) : (
-                t.remarks
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-}
-
   function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const rows=useMemo(()=>combinedRanking(scores,jobScores,month),[scores,jobScores,month]);
