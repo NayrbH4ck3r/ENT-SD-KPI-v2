@@ -493,8 +493,6 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     </section>
   </div>
 }
-
-</parameter>
 // TICKET MONITORING — a filtered view (open states only) over the shared
 // ticket_compliance_records table.
 function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
