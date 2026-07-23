@@ -61,16 +61,17 @@ function gradeStatus(grade: number | null): { text: string; className: string } 
 }
 
 function getMetricRating(jobTitle:string, field:string, row:Record<string,unknown>|undefined):{rating:number;label:string}|null{
+  if(!row) return null; // no scorecard for this month yet — don't fabricate a rating
   const num=(k:string)=>Number((row as Record<string,unknown>|undefined)?.[k] ?? NaN);
   let rating:number|null=null;
   if(field==='reliability') rating = jobTitle==='Head' ? ratingHeadReliability(num('reliability')) : ratingReliability(num('reliability'));
   else if(field==='first_response_time'){ const min=num('avg_response_minutes'); if(!isNaN(min)) rating=ratingFirstResponseMinutes(min); }
   else if(field==='service_level_responsiveness'){ const min=num('service_level_minutes'); if(!isNaN(min)) rating=ratingServiceLevelMinutes(min); }
-  else if(field==='ticket_compliance'||field==='knowledge_check'||field==='ticket_quality_resolution'||field==='ticket_handling_quality') rating=ratingCompliancePct(num(field));
-  else if(field==='communication_qa') rating=ratingCommunicationQA(num(field));
-  else if(field==='mttr') rating=ratingMTTR(num(field));
-  else if(field==='escalation_support_responsiveness') rating=ratingEscalationSupport(num(field));
-  else if(field==='coaching_monitoring_compliance') rating=ratingCoachingCompliance(num(field));
+  else if(field==='ticket_compliance'||field==='knowledge_check'||field==='ticket_quality_resolution'||field==='ticket_handling_quality'){ const v=num(field); if(!isNaN(v)) rating=ratingCompliancePct(v); }
+  else if(field==='communication_qa'){ const v=num(field); if(!isNaN(v)) rating=ratingCommunicationQA(v); }
+  else if(field==='mttr'){ const v=num(field); if(!isNaN(v)) rating=ratingMTTR(v); }
+  else if(field==='escalation_support_responsiveness'){ const v=num(field); if(!isNaN(v)) rating=ratingEscalationSupport(v); }
+  else if(field==='coaching_monitoring_compliance'){ const v=num(field); if(!isNaN(v)) rating=ratingCoachingCompliance(v); }
   if(rating==null) return null;
   return {rating,label:RATING_LABELS[rating]};
 }
