@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
 type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;kpi_grade:number|null;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
-type Ticket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at?:string;first_response_at?:string;reported_at?:string;compliance_count?:string|null;remarks:string;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
+type MonitoringTicket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at:string;remarks:string;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
+type ReportedTicket={id:string;profile_id:string;ticket_number:string;opened_at:string;reported_at?:string|null;compliance_count?:string|null;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
 type Exam={id:string;title:string;description?:string;is_published:boolean;created_at:string};
 type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string;points:number};
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
@@ -102,8 +103,7 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
 }
 
-export default function Dashboard({user,scores,jobScores,members,schedules,tickets,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) {
- const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
+export default function Dashboard({user,scores,jobScores,members,schedules,monitoringTickets,reportedTickets,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];monitoringTickets:MonitoringTicket[];reportedTickets:ReportedTicket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
  const [takeExamId,setTakeExamId]=useState<string|null>(null);
  const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
  // Notification source: any published exam this agent hasn't completed yet.
@@ -192,8 +192,7 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} tickets={p.tickets}/>;
-if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} tickets={p.tickets}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];monitoringTickets:MonitoringTicket[];reportedTickets:ReportedTicket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} tickets={p.monitoringTickets}/>;if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} tickets={p.reportedTickets}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>}
 
 function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
@@ -302,7 +301,7 @@ function matchesProfile(excelWords:string[], profileFullName:string):boolean{
 // its own upload handler, its own filtering. Nothing shared except the dumb
 // display helpers (TicketFilters, TicketTable) and the module-level normalizeState/
 // getField/excelNameToWords/findMemberMatch functions.
-function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[]}){
+function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:MonitoringTicket[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -316,10 +315,8 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
   const monitorPool=monthScoped.filter(t=>normalizedOpenStates.includes(normalizeState(t.ticket_state)));
 
   const total=monthScoped.length;
-  const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
   const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
   const monitoring=total?(invalidTagged/total)*100:0;
-  const reported=total?((total-nonCompliant)/total)*100:0;
 
   async function upload(e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];
@@ -358,7 +355,7 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
         if(v==null||v==='') return null;
         return String(v).trim();
       };
-      let noMatch=0, noNumber=0, noDate=0, wrongMonth=0, formulaIgnored=0;
+      let noMatch=0, noNumber=0, noDate=0, wrongMonth=0;
       const unmatchedNames=new Set<string>();
 
       const records=rows.map(r=>{
@@ -367,13 +364,6 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
         const found=findMemberMatch(excelWords,members);
         const ticket_number=String(getField(r,'Number')||'').trim();
         const opened_at=toDate(getField(r,'Opened'));
-        const reported_at=toDate(getField(r,'Reported Time'));
-        const complianceRaw=getField(r,'Compliance Count');
-        const complianceDate=toDate(complianceRaw);
-
-        const isFormulaArtifact = complianceDate!==null && reported_at!==null && complianceDate===reported_at;
-        if(isFormulaArtifact) formulaIgnored++;
-        const compliance_count = (str(complianceRaw)===null || isFormulaArtifact) ? null : str(complianceRaw);
 
         if(!found){noMatch++; if(name) unmatchedNames.add(name);}
         if(!ticket_number) noNumber++;
@@ -385,8 +375,6 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
           ticket_number,
           ticket_state:String(getField(r,'State')||'Opened'),
           opened_at,
-          reported_at,
-          compliance_count,
           channel:str(getField(r,'Channels')),
           configuration_item:str(getField(r,'Configuration item')),
           account_name:str(getField(r,'Account')),
@@ -406,22 +394,21 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
         setMessage(
           `No rows imported out of ${rows.length} read. `+
           `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, invalid/missing Opened date: ${noDate}. `+
-          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened", "Reported Time", "Compliance Count".`+
+          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened".`+
           (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
         );
         setBusy(false);
         return;
       }
 
-      const {error}=await createClient().from('ticket_records').upsert(records,{onConflict:'ticket_number'});
+      const {error}=await createClient().from('ticket_monitoring_records').upsert(records,{onConflict:'ticket_number'});
       if(error)throw error;
 
       const skipped=rows.length-records.length;
       setMessage(
         `${records.length} of ${rows.length} ticket(s) imported successfully.`+
         (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')+
-        (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')+
-        (formulaIgnored?` ${formulaIgnored} row(s) had a Compliance Count identical to Reported Time (a formula artifact) and were treated as compliant.`:'')
+        (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')
       );
       router.refresh();
     }catch(err){
@@ -433,7 +420,7 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
   }
 
   async function updateRemarks(id:string,value:string){
-     const {error}=await createClient().from('ticket_records').update({remarks:value}).eq('id',id);
+     const {error}=await createClient().from('ticket_monitoring_records').update({remarks:value}).eq('id',id);
      setMessage(error?error.message:`Remarks updated to "${value}".`);
      if(!error)router.refresh();
   }
@@ -442,14 +429,12 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
     <section className="ticket-kpis">
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
-      <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
-      <Card title="Ticket compliance" value={pct((monitoring+reported)/2)} note="Average of Monitoring and Reported" tone="orange"/>
     </section>
     {admin&&<section className="upload-attendance ticket-upload">
       <FileUp/>
       <div>
         <b>Upload Ticket Monitoring Excel</b>
-        <small>All columns are captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, State, Opened, Reported Time, Parent, Response Time, Compliance Count, Resolution code, Proactive Case.</small>
+        <small>Columns captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, State, Opened, Parent, Response Time, Resolution code, Proactive Case.</small>
       </div>
       <label className="month-select">Reporting month
         <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
@@ -466,15 +451,60 @@ function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profi
         </div>
       </div>
       {monitorPool.length
-        ? <TicketTable rows={monitorPool} admin={admin} updateRemarks={updateRemarks}/>
+        ? <MonitoringTable rows={monitorPool} admin={admin} updateRemarks={updateRemarks}/>
         : <p className="empty">No tickets in an open state for {month}{agentId?` for the selected agent`:''}.</p>}
     </section>
   </div>
 }
 
+function MonitoringTable({rows,admin,updateRemarks}:{rows:MonitoringTicket[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
+  return <div className="ticket-table-wrap">
+    <table className="ticket-table">
+      <thead>
+        <tr>
+          <th>Ticket #</th><th>Agent</th><th>Channel</th><th>Account</th><th>Classification</th>
+          <th>Category</th><th>Short Description</th><th>Assignment Group</th><th>State</th>
+          <th>Opened</th><th>Parent</th><th>Response Time</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <td><b>{t.ticket_number}</b></td>
+            <td>{t.profiles?.full_name || 'My ticket'}</td>
+            <td>{t.channel || '—'}</td>
+            <td>{t.account_name || '—'}</td>
+            <td>{t.classification || '—'}</td>
+            <td>{t.category || '—'}</td>
+            <td>{t.short_description || '—'}</td>
+            <td>{t.assignment_group || '—'}</td>
+            <td>{t.ticket_state}</td>
+            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.parent_ticket || '—'}</td>
+            <td>{t.response_time || '—'}</td>
+            <td>{t.resolution_code || '—'}</td>
+            <td>{t.proactive_case || '—'}</td>
+            <td>
+              {admin ? (
+                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
+                  <option value="For Validation">For Validation</option>
+                  <option value="Valid">Valid</option>
+                  <option value="Invalid">Invalid</option>
+                </select>
+              ) : (
+                t.remarks
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+}
+
 // TICKET REPORTED — fully independent from Ticket Monitoring. Own state, own upload
 // handler, own filtering. No open-state filter at all: shows every ticket for the month.
-function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[]}){
+function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:ReportedTicket[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -487,8 +517,6 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
 
   const total=monthScoped.length;
   const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
-  const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
-  const monitoring=total?(invalidTagged/total)*100:0;
   const reported=total?((total-nonCompliant)/total)*100:0;
 
   async function upload(e:React.ChangeEvent<HTMLInputElement>){
@@ -553,7 +581,6 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
         return {
           profile_id:found?.id,
           ticket_number,
-          ticket_state:String(getField(r,'State')||'Opened'),
           opened_at,
           reported_at,
           compliance_count,
@@ -576,14 +603,14 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
         setMessage(
           `No rows imported out of ${rows.length} read. `+
           `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, invalid/missing Opened date: ${noDate}. `+
-          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened", "Reported Time", "Compliance Count".`+
+          `Make sure the sheet has columns named "Created by", "Number", "Opened", "Reported Time", "Compliance Count".`+
           (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
         );
         setBusy(false);
         return;
       }
 
-      const {error}=await createClient().from('ticket_records').upsert(records,{onConflict:'ticket_number'});
+      const {error}=await createClient().from('ticket_reported_records').upsert(records,{onConflict:'ticket_number'});
       if(error)throw error;
 
       const skipped=rows.length-records.length;
@@ -602,24 +629,16 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
     }
   }
 
-  async function updateRemarks(id:string,value:string){
-     const {error}=await createClient().from('ticket_records').update({remarks:value}).eq('id',id);
-     setMessage(error?error.message:`Remarks updated to "${value}".`);
-     if(!error)router.refresh();
-  }
-
   return <div className="content">
     <section className="ticket-kpis">
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
       <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
-      <Card title="Ticket compliance" value={pct((monitoring+reported)/2)} note="Average of Monitoring and Reported" tone="orange"/>
     </section>
     {admin&&<section className="upload-attendance ticket-upload">
       <FileUp/>
       <div>
-        <b>Upload Ticket Monitoring Excel</b>
-        <small>All columns are captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, State, Opened, Reported Time, Parent, Response Time, Compliance Count, Resolution code, Proactive Case.</small>
+        <b>Upload Ticket Reported Excel</b>
+        <small>Columns captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, Opened, Reported Time, Parent, Response Time, Compliance Count, Resolution code, Proactive Case.</small>
       </div>
       <label className="month-select">Reporting month
         <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
@@ -636,9 +655,45 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
         </div>
       </div>
       {monthScoped.length
-        ? <TicketTable rows={monthScoped} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">Upload a Ticket Monitoring workbook to begin.</p>}
+        ? <ReportedTable rows={monthScoped}/>
+        : <p className="empty">Upload a Ticket Reported workbook to begin.</p>}
     </section>
+  </div>
+}
+
+function ReportedTable({rows}:{rows:ReportedTicket[]}){
+  return <div className="ticket-table-wrap">
+    <table className="ticket-table">
+      <thead>
+        <tr>
+          <th>Ticket #</th><th>Agent</th><th>Channel</th><th>Account</th><th>Classification</th>
+          <th>Category</th><th>Short Description</th><th>Assignment Group</th>
+          <th>Opened</th><th>Reported Time</th><th>Parent</th><th>Response Time</th>
+          <th>Compliance Count</th><th>Resolution Code</th><th>Proactive Case</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <td><b>{t.ticket_number}</b></td>
+            <td>{t.profiles?.full_name || 'My ticket'}</td>
+            <td>{t.channel || '—'}</td>
+            <td>{t.account_name || '—'}</td>
+            <td>{t.classification || '—'}</td>
+            <td>{t.category || '—'}</td>
+            <td>{t.short_description || '—'}</td>
+            <td>{t.assignment_group || '—'}</td>
+            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.parent_ticket || '—'}</td>
+            <td>{t.response_time || '—'}</td>
+            <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
+            <td>{t.resolution_code || '—'}</td>
+            <td>{t.proactive_case || '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   </div>
 }
 
