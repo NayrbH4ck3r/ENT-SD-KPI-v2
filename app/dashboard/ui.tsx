@@ -235,9 +235,6 @@ function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;me
 function normalizeState(s:string):string{
   return s.trim().toLowerCase().replace(/\s+/g,' ');
 }
-function normalizeState(s:string):string{
-  return s.trim().toLowerCase().replace(/\s+/g,' ');
-}
 function normalizeHeader(h:string){return h.toLowerCase().replace(/[^a-z]/g,'')}
 function getField(row:Record<string,unknown>, name:string){
   const target=normalizeHeader(name);
