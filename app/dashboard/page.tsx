@@ -6,12 +6,13 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: profile } = user ? await supabase.from('profiles').select('*').eq('id', user.id).single() : { data: null };
   const admin = profile?.role === 'admin';
-  const [scores, jobScores, members, schedules, tickets, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance] = await Promise.all([
+  const [scores, jobScores, members, schedules, monitoringTickets, reportedTickets, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance] = await Promise.all([
     supabase.from('kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     supabase.from('job_kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     admin ? supabase.from('profiles').select('*').order('full_name') : Promise.resolve({ data: profile ? [profile] : [] }),
     supabase.from('schedules').select('*, profiles(full_name)').order('shift_date', { ascending: true }).limit(40),
-    supabase.from('ticket_records').select('*, profiles(full_name)').order('created_at', { ascending: false }).limit(50),
+    supabase.from('ticket_monitoring_records').select('*, profiles(full_name)').order('created_at', { ascending: false }).limit(50),
+    supabase.from('ticket_reported_records').select('*, profiles(full_name)').order('created_at', { ascending: false }).limit(50),
     supabase.from('knowledge_exams').select('*').order('created_at', { ascending: false }),
     admin ? supabase.from('exam_questions').select('*').order('created_at', { ascending: true }) : Promise.resolve({ data: [] }),
     supabase.from('exam_questions_public').select('*').order('created_at', { ascending: true }),
@@ -28,7 +29,8 @@ export default async function DashboardPage() {
     jobScores={jobScores.data ?? []}
     members={members.data ?? []}
     schedules={schedules.data ?? []}
-    tickets={tickets.data ?? []}
+    monitoringTickets={monitoringTickets.data ?? []}
+    reportedTickets={reportedTickets.data ?? []}
     exams={exams.data ?? []}
     examQuestions={examQuestions.data ?? []}
     examQuestionsPublic={examQuestionsPublic.data ?? []}
