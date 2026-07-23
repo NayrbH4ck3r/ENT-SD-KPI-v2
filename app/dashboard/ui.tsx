@@ -477,19 +477,16 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
 
-  // Applies the state filter on top of the role/agent scope. All uploaded data
-  // shows by default (no month restriction); picking a state narrows both the
-  // summary counts and the full data table below.
+  // No month restriction here — this shows ALL tickets ever uploaded for the
+  // selected role/agent scope. "month" is still kept as a field further up
+  // (only used by the upload component below to flag mismatched Opened dates),
+  // it no longer filters what's displayed in the summary or table.
   const stateScoped = stateFilter
     ? ownScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
     : ownScoped;
 
   const total=stateScoped.length;
   const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
-  const stateCounts=ticketStates.map(state=>({
-    state,
-    count: stateScoped.filter(t=>canonicalOpenState(t.ticket_state)===state).length
-  }));
 
   async function updateRemarks(id:string,value:string){
     const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
@@ -507,22 +504,6 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
-        <div><h3>Ticket state summary</h3><p>{stateFilter?`Showing only "${stateFilter}" tickets.`:'All uploaded tickets, broken down by state.'}</p></div>
-      </div>
-      <div className="data-table">
-        {total
-          ? stateCounts.filter(s=>!stateFilter||s.state===stateFilter).map(s=>
-              <div className="data-row" key={s.state}>
-                <b>{s.state}</b>
-                <span/>
-                <strong>{s.count}</strong>
-              </div>
-            )
-          : <p className="empty">No ticket data found{stateFilter?` for state "${stateFilter}"`:''}.</p>}
-      </div>
-    </section>
-    <section className="panel">
-      <div className="panel-head">
         <div>
           <h3>Ticket compliance data</h3>
           <p>Every ticket uploaded{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}, matching every column from the uploaded Excel file.</p>
@@ -530,7 +511,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       </div>
       {stateScoped.length
         ? <FullTicketTable rows={stateScoped} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No ticket data found{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
+        : <p className="empty">No ticket data uploaded{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
     </section>
   </div>
 }
