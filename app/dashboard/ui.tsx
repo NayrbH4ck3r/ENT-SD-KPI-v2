@@ -475,13 +475,15 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
-  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
 
-  const total=monthScoped.length;
-  const stillOpened=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
+  // Previously this was `monthScoped` (opened_at filtered to the selected month).
+  // Now the summary and full data table always show every uploaded ticket for the
+  // selected role/agent scope, regardless of month.
+  const total=ownScoped.length;
+  const stillOpened=ownScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
   const stateCounts=ticketStates.map(state=>({
     state,
-    count: monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===state).length
+    count: ownScoped.filter(t=>canonicalOpenState(t.ticket_state)===state).length
   }));
 
   async function updateRemarks(id:string,value:string){
@@ -492,7 +494,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 
   return <div className="content">
 	<section className="ticket-kpis">
-      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="Total tickets created" value={String(total)} note="All uploaded tickets" tone="blue"/>
       <Card title="Total still opened ticket" value={String(stillOpened)} note="Tickets in an open state" tone="purple"/>
     </section>
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
@@ -500,7 +502,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
-        <div><h3>Ticket state summary</h3><p>Total tickets created for {month}, broken down by state.</p></div>
+        <div><h3>Ticket state summary</h3><p>All uploaded tickets, broken down by state.</p></div>
       </div>
       <div className="data-table">
         {total
@@ -511,22 +513,24 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
                 <strong>{s.count}</strong>
               </div>
             )
-          : <p className="empty">No ticket data uploaded for {month} yet.</p>}
+          : <p className="empty">No ticket data uploaded yet.</p>}
       </div>
     </section>
     <section className="panel">
       <div className="panel-head">
         <div>
           <h3>Ticket compliance data</h3>
-          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}, matching every column from the uploaded Excel file.</p>
+          <p>Every ticket uploaded{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}, matching every column from the uploaded Excel file.</p>
         </div>
       </div>
-      {monthScoped.length
-        ? <FullTicketTable rows={monthScoped} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No ticket data uploaded for {month}{agentId?` for the selected agent`:''}.</p>}
+      {ownScoped.length
+        ? <FullTicketTable rows={ownScoped} admin={admin} updateRemarks={updateRemarks}/>
+        : <p className="empty">No ticket data uploaded{agentId?` for the selected agent`:''}.</p>}
     </section>
   </div>
-}// Full-detail table for the "Ticket compliance data" panel — mirrors every column
+}
+
+// Full-detail table for the "Ticket compliance data" panel — mirrors every column
 // captured from the uploaded Excel workbook (Channels, Created by, Number,
 // Configuration item, Account, Classification, Category, Short description,
 // Assignment group, State, Opened, Reported Time, Parent, Response Time,
