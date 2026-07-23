@@ -753,7 +753,78 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
     </label>}
   </section>
 }
+// ALL TICKETS — a searchable, month-agnostic explorer over the same shared
+// ticket_compliance_records table. Unlike Ticket Compliance / Monitoring / Reported
+// (which are scoped to a single reporting month), this tab fetches every ticket the
+// caller is allowed to see and lets them free-text search and filter by agent/state.
+function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[]}){
+  const [rows,setRows]=useState<TicketRecord[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [search,setSearch]=useState('');
+  const [agentId,setAgentId]=useState('');
+  const [stateFilter,setStateFilter]=useState('');
 
+  useEffect(()=>{
+    let cancelled=false;
+    setLoading(true);
+    createClient().from('ticket_compliance_records').select('*, profiles(full_name)').order('opened_at',{ascending:false}).limit(5000).then(({data,error})=>{
+      if(cancelled)return;
+      if(error)setError(error.message);
+      else setRows((data as unknown as TicketRecord[])||[]);
+      setLoading(false);
+    });
+    return ()=>{cancelled=true};
+  },[]);
+
+  const roleScoped=admin?rows:rows.filter(t=>t.profile_id===user?.id);
+  const agentScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+  const stateScoped=stateFilter?agentScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter):agentScoped;
+  const q=search.trim().toLowerCase();
+  const searched=q?stateScoped.filter(t=>
+    t.ticket_number.toLowerCase().includes(q)||
+    (t.short_description||'').toLowerCase().includes(q)||
+    (t.account_name||'').toLowerCase().includes(q)||
+    (t.profiles?.full_name||'').toLowerCase().includes(q)
+  ):stateScoped;
+
+  async function updateRemarks(id:string,value:string){
+    const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
+    if(error)setError(error.message);
+    else{setError('');setRows(rs=>rs.map(r=>r.id===id?{...r,remarks:value}:r))}
+  }
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head">
+        <div><h3>All tickets</h3><p>Every ticket you have access to, across every reporting month, in one searchable table.</p></div>
+      </div>
+      <section className="reliability-calendar-controls" style={{marginBottom:4}}>
+        <label className="field-label">Search
+          <input type="text" placeholder="Ticket #, description, account, agent…" value={search} onChange={e=>setSearch(e.target.value)}/>
+        </label>
+        {admin&&<label className="field-label">Agent
+          <select value={agentId} onChange={e=>setAgentId(e.target.value)}>
+            <option value="">All agents</option>
+            {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+          </select>
+        </label>}
+        <label className="field-label">Ticket state
+          <select value={stateFilter} onChange={e=>setStateFilter(e.target.value)}>
+            <option value="">All states</option>
+            {ticketStates.map(s=><option key={s} value={s}>{s}</option>)}
+          </select>
+        </label>
+      </section>
+      {error&&<p className="form-message">{error}</p>}
+      {loading
+        ? <p className="empty">Loading tickets…</p>
+        : searched.length
+          ? <FullTicketTable rows={searched} admin={admin} updateRemarks={updateRemarks}/>
+          : <p className="empty">No tickets match the current filters.</p>}
+    </section>
+  </div>
+}
   function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const rows=useMemo(()=>combinedRanking(scores,jobScores,month),[scores,jobScores,month]);
