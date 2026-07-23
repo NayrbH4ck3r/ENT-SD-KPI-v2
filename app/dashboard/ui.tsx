@@ -477,13 +477,12 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
 
-  // No month restriction here — this shows ALL tickets ever uploaded for the
-  // selected role/agent scope. "month" is still kept as a field further up
-  // (only used by the upload component below to flag mismatched Opened dates),
-  // it no longer filters what's displayed in the summary or table.
+  // Scoped to the selected reporting month, then narrowed further by ticket
+  // state if one is selected. Month + Agent + State all apply together.
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
   const stateScoped = stateFilter
-    ? ownScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
-    : ownScoped;
+    ? monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
+    : monthScoped;
 
   const total=stateScoped.length;
   const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
@@ -496,7 +495,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 
   return <div className="content">
 	<section className="ticket-kpis">
-      <Card title="Total tickets created" value={String(total)} note={stateFilter?`State: ${stateFilter}`:"All uploaded tickets"} tone="blue"/>
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}${stateFilter?` · ${stateFilter}`:''}`} tone="blue"/>
       <Card title="Total still opened ticket" value={String(stillOpened)} note="Tickets in an open state" tone="purple"/>
     </section>
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
@@ -506,12 +505,12 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       <div className="panel-head">
         <div>
           <h3>Ticket compliance data</h3>
-          <p>Every ticket uploaded{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}, matching every column from the uploaded Excel file.</p>
+          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}, matching every column from the uploaded Excel file.</p>
         </div>
       </div>
       {stateScoped.length
         ? <FullTicketTable rows={stateScoped} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No ticket data uploaded{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
+        : <p className="empty">No ticket data uploaded for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
     </section>
   </div>
 }
