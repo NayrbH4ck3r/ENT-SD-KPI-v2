@@ -11,7 +11,7 @@ export default async function DashboardPage() {
     supabase.from('job_kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     admin ? supabase.from('profiles').select('*').order('full_name') : Promise.resolve({ data: profile ? [profile] : [] }),
     supabase.from('schedules').select('*, profiles(full_name)').order('shift_date', { ascending: true }).limit(40),
-    supabase.from('ticket_compliance_records').select('*, profiles(full_name)').order('created_at', { ascending: false }).limit(20000),
+    supabase.from('ticket_compliance_records').select('*, profiles(full_name)').order('created_at', { ascending: false }).limit(2000),
     supabase.from('knowledge_exams').select('*').order('created_at', { ascending: false }),
     admin ? supabase.from('exam_questions').select('*').order('created_at', { ascending: true }) : Promise.resolve({ data: [] }),
     supabase.from('exam_questions_public').select('*').order('created_at', { ascending: true }),
