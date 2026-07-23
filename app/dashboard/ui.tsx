@@ -265,8 +265,10 @@ function excelNameToWords(raw:string):string[]{
 }
 function matchesProfile(excelWords:string[], profileFullName:string):boolean{
   const profileWords=nameWords(profileFullName);
-  if(!profileWords.length) return false;
-  return profileWords.every(w=>excelWords.includes(w));
+  if(!profileWords.length || !excelWords.length) return false;
+  if(profileWords.length!==excelWords.length) return false;
+  const a=[...profileWords].sort(), b=[...excelWords].sort();
+  return a.every((w,i)=>w===b[i]);
 }
 // Shared data/logic for both Ticket monitoring and Ticket reported — same source data,
 // same upload pipeline, same stats. Each tab gets its own component below that only
