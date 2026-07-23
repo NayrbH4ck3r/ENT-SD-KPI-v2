@@ -37,7 +37,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
 const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
-const ticketComplianceNav: [string, LucideIcon][]=[['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
+const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
 const ticketStates=['Opened','Endorsed to FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
@@ -195,7 +195,8 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket compliance')return <TicketCompliance admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
+if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>}
 
 function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
@@ -429,13 +430,77 @@ function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,set
     <input type="file" accept=".xlsx,.xls" onChange={upload} disabled={busy}/>
   </section>
 }
+// TICKET COMPLIANCE — parent dashboard: upload happens here only. Shows every
+// uploaded ticket for the month in full detail, plus a summary of total tickets
+// created and a breakdown by ticket state. Ticket Monitoring and Ticket Reported
+// below are read-only filtered views of this same uploaded data.
+function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState('');
 
+  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+
+  const total=monthScoped.length;
+  const stateCounts=ticketStates.map(state=>({
+    state,
+    count: monthScoped.filter(t=>normalizeState(t.ticket_state)===normalizeState(state)).length
+  }));
+
+  async function updateRemarks(id:string,value:string){
+    const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
+    setMessage(error?error.message:`Remarks updated to "${value}".`);
+    if(!error)router.refresh();
+  }
+
+  return <div className="content">
+    <section className="ticket-kpis">
+      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+    </section>
+    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
+    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
+    {message&&<p className="form-message">{message}</p>}
+    <section className="panel">
+      <div className="panel-head">
+        <div><h3>Ticket state summary</h3><p>Total tickets created for {month}, broken down by state.</p></div>
+      </div>
+      <div className="data-table">
+        {total
+          ? stateCounts.map(s=>
+              <div className="data-row" key={s.state}>
+                <b>{s.state}</b>
+                <span/>
+                <strong>{s.count}</strong>
+              </div>
+            )
+          : <p className="empty">No ticket data uploaded for {month} yet.</p>}
+      </div>
+    </section>
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Ticket compliance data</h3>
+          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+        </div>
+      </div>
+      {monthScoped.length
+        ? <MonitoringTable rows={monthScoped} admin={admin} updateRemarks={updateRemarks}/>
+        : <p className="empty">No ticket data uploaded for {month}{agentId?` for the selected agent`:''}.</p>}
+    </section>
+  </div>
+}
+
+</parameter>
 // TICKET MONITORING — a filtered view (open states only) over the shared
 // ticket_compliance_records table.
 function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
-  const [busy,setBusy]=useState(false);
+  
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
 
@@ -460,13 +525,12 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
     </section>
-    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
-    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
-    {message&&<p className="form-message">{message}</p>}
-    <section className="panel">
-      <div className="panel-head">
-        <div>
-          <h3>Ticket monitoring</h3>
+	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
+		{message&&<p className="form-message">{message}</p>}
+		<section className="panel">
+		  <div className="panel-head">
+			<div>
+			  <h3>Ticket monitoring</h3>
           <p>Validate tickets still in an open state for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
         </div>
       </div>
@@ -537,23 +601,26 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
   const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
   const reported=total?((total-nonCompliant)/total)*100:0;
 
+  // Table only shows tickets with NO value in Compliance Count (i.e. blank = compliant).
+  const noComplianceData=monthScoped.filter(t=>t.compliance_count==null||String(t.compliance_count).trim()==='');
+
   return <div className="content">
     <section className="ticket-kpis">
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
     </section>
-    {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Monitoring tab — upload there to update this view.</p>}
+    {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
     <section className="panel">
       <div className="panel-head">
         <div>
           <h3>Ticket reported</h3>
-          <p>Blank Compliance Count = compliant, for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+          <p>Tickets with no Compliance Count value (compliant), for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
         </div>
       </div>
-      {monthScoped.length
-        ? <ReportedTable rows={monthScoped}/>
-        : <p className="empty">No ticket compliance data uploaded for {month} yet.</p>}
+      {noComplianceData.length
+        ? <ReportedTable rows={noComplianceData}/>
+        : <p className="empty">No compliant tickets (blank Compliance Count) found for {month}{agentId?` for the selected agent`:''}.</p>}
     </section>
   </div>
 }
@@ -653,7 +720,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   const [code,setCode]=useState('SHIFT');
   const [selected,setSelected]=useState<number[]>([]);
   const [message,setMessage]=useState('');
-  const [busy,setBusy]=useState(false);
+  
 
   const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
   const affected=['SL','EL','ABS','HD EL'];
@@ -1184,7 +1251,6 @@ function emptyUserRow():NewUserRow{return {full_name:'',job_title:'Service Desk 
 function AddUsersForm(){
   const router=useRouter();
   const [rows,setRows]=useState<NewUserRow[]>([emptyUserRow()]);
-  const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [results,setResults]=useState<{email:string;success:boolean;error?:string}[]|null>(null);
 
