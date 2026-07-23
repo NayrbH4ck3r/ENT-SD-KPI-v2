@@ -461,7 +461,6 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     <section className="ticket-kpis">
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
     </section>
-    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
@@ -493,6 +492,8 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     </section>
   </div>
 }
+
+</parameter>
 // TICKET MONITORING — a filtered view (open states only) over the shared
 // ticket_compliance_records table.
 function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
