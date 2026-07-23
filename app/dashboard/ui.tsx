@@ -230,6 +230,36 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
 if(p.tab==='All tickets')return <AllTicketsExplorer admin={p.admin} user={p.user} members={p.members}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>}
 
+	  useEffect(()=>{
+    let cancelled=false;
+    setLoading(true);
+    (async()=>{
+      const pageSize=1000;
+      let all:TicketRecord[]=[];
+      let from=0;
+      const client=createClient();
+      try{
+        while(true){
+          const {data,error}=await client
+            .from('ticket_compliance_records')
+            .select('*, profiles(full_name)')
+            .order('opened_at',{ascending:false})
+            .range(from,from+pageSize-1);
+          if(error) throw error;
+          if(!data||data.length===0) break;
+          all=all.concat(data as unknown as TicketRecord[]);
+          if(data.length<pageSize) break;
+          from+=pageSize;
+          if(all.length>=20000) break;
+        }
+        if(!cancelled){setRows(all);setLoading(false)}
+      }catch(err){
+        if(!cancelled){setError(err instanceof Error?err.message:'Failed to load tickets.');setLoading(false)}
+      }
+    })();
+    return ()=>{cancelled=true};
+  },[]);
+	  
 function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
   const all=combinedRanking(scores,jobScores);
   const jobTitles=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'];
