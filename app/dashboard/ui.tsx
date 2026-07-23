@@ -472,18 +472,23 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
+  const [stateFilter,setStateFilter]=useState('');
 
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
 
-  // Previously this was `monthScoped` (opened_at filtered to the selected month).
-  // Now the summary and full data table always show every uploaded ticket for the
-  // selected role/agent scope, regardless of month.
-  const total=ownScoped.length;
-  const stillOpened=ownScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
+  // Applies the state filter on top of the role/agent scope. All uploaded data
+  // shows by default (no month restriction); picking a state narrows both the
+  // summary counts and the full data table below.
+  const stateScoped = stateFilter
+    ? ownScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
+    : ownScoped;
+
+  const total=stateScoped.length;
+  const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
   const stateCounts=ticketStates.map(state=>({
     state,
-    count: ownScoped.filter(t=>canonicalOpenState(t.ticket_state)===state).length
+    count: stateScoped.filter(t=>canonicalOpenState(t.ticket_state)===state).length
   }));
 
   async function updateRemarks(id:string,value:string){
@@ -494,38 +499,38 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 
   return <div className="content">
 	<section className="ticket-kpis">
-      <Card title="Total tickets created" value={String(total)} note="All uploaded tickets" tone="blue"/>
+      <Card title="Total tickets created" value={String(total)} note={stateFilter?`State: ${stateFilter}`:"All uploaded tickets"} tone="blue"/>
       <Card title="Total still opened ticket" value={String(stillOpened)} note="Tickets in an open state" tone="purple"/>
     </section>
-    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
+    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
     {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
-        <div><h3>Ticket state summary</h3><p>All uploaded tickets, broken down by state.</p></div>
+        <div><h3>Ticket state summary</h3><p>{stateFilter?`Showing only "${stateFilter}" tickets.`:'All uploaded tickets, broken down by state.'}</p></div>
       </div>
       <div className="data-table">
         {total
-          ? stateCounts.map(s=>
+          ? stateCounts.filter(s=>!stateFilter||s.state===stateFilter).map(s=>
               <div className="data-row" key={s.state}>
                 <b>{s.state}</b>
                 <span/>
                 <strong>{s.count}</strong>
               </div>
             )
-          : <p className="empty">No ticket data uploaded yet.</p>}
+          : <p className="empty">No ticket data found{stateFilter?` for state "${stateFilter}"`:''}.</p>}
       </div>
     </section>
     <section className="panel">
       <div className="panel-head">
         <div>
           <h3>Ticket compliance data</h3>
-          <p>Every ticket uploaded{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}, matching every column from the uploaded Excel file.</p>
+          <p>Every ticket uploaded{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}, matching every column from the uploaded Excel file.</p>
         </div>
       </div>
-      {ownScoped.length
-        ? <FullTicketTable rows={ownScoped} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No ticket data uploaded{agentId?` for the selected agent`:''}.</p>}
+      {stateScoped.length
+        ? <FullTicketTable rows={stateScoped} admin={admin} updateRemarks={updateRemarks}/>
+        : <p className="empty">No ticket data found{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
     </section>
   </div>
 }
@@ -748,7 +753,7 @@ function ReportedTable({rows}:{rows:TicketRecord[]}){
   </div>
 }
 
-function TicketFilters({admin,members,month,setMonth,agentId,setAgentId}:{admin:boolean;members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;agentId:string;setAgentId:(v:string)=>void}){
+function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFilter,setStateFilter}:{admin:boolean;members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;agentId:string;setAgentId:(v:string)=>void;stateFilter?:string;setStateFilter?:(v:string)=>void}){
   if(!admin) return null;
   return <section className="reliability-calendar-controls" style={{marginBottom:4}}>
     <label className="field-label">Reporting month
@@ -760,6 +765,12 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId}:{admin:
         {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
       </select>
     </label>
+    {setStateFilter&&<label className="field-label">Ticket state
+      <select value={stateFilter||''} onChange={e=>setStateFilter(e.target.value)}>
+        <option value="">All states</option>
+        {ticketStates.map(s=><option key={s} value={s}>{s}</option>)}
+      </select>
+    </label>}
   </section>
 }
 
