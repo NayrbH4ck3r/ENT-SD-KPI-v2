@@ -7,8 +7,10 @@ import { useRouter } from 'next/navigation';
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
 type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;kpi_grade:number|null;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
-type MonitoringTicket={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at:string;remarks:string;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
-type ReportedTicket={id:string;profile_id:string;ticket_number:string;opened_at:string;reported_at?:string|null;compliance_count?:string|null;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
+// Unified ticket record — one row backs both the Ticket Monitoring and Ticket Reported
+// tabs. A single "Ticket Compliance" upload populates every field here; Monitoring
+// filters by ticket_state (open states only), Reported looks at compliance_count.
+type TicketRecord={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at:string;reported_at?:string|null;compliance_count?:string|null;remarks:string;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
 type Exam={id:string;title:string;description?:string;is_published:boolean;created_at:string};
 type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string;points:number};
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
@@ -34,7 +36,8 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
   return [...sd,...jb].sort((a,b)=>b.kpi_score-a.kpi_score);
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
-const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
+const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
+const ticketComplianceNav: [string, LucideIcon][]=[['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
 const ticketStates=['Opened','Endorsed to FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
@@ -103,7 +106,7 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
 }
 
-export default function Dashboard({user,scores,jobScores,members,schedules,monitoringTickets,reportedTickets,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];monitoringTickets:MonitoringTicket[];reportedTickets:ReportedTicket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
+export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
  const [takeExamId,setTakeExamId]=useState<string|null>(null);
  const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
  // Notification source: any published exam this agent hasn't completed yet.
@@ -114,7 +117,7 @@ export default function Dashboard({user,scores,jobScores,members,schedules,monit
  },[exams,examAttempts,isAdmin,user]);
  const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
- return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span> ENT <i>KPI</i></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav>{isAdmin&&<><p className="nav-label">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')}><ClipboardCheck size={18}/>All KPI Scorecards</button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')}><UserPlus size={18}/>Add team members</button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')}><Users size={18}/>Team accounts</button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')}><FileUp size={18}/>Import KPI data</button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} monitoringTickets={monitoringTickets} reportedTickets={reportedTickets} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
+ return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span> ENT <i>KPI</i></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav><p className="nav-label">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav>{isAdmin&&<><p className="nav-label">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')}><ClipboardCheck size={18}/>All KPI Scorecards</button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')}><UserPlus size={18}/>Add team members</button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')}><Users size={18}/>Team accounts</button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')}><FileUp size={18}/>Import KPI data</button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
 }
 
 // Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
@@ -192,7 +195,7 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];monitoringTickets:MonitoringTicket[];reportedTickets:ReportedTicket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} tickets={p.monitoringTickets}/>;if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} tickets={p.reportedTickets}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>}
 
 function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
@@ -230,7 +233,7 @@ function RoleQuarterly({title,rows}:{title:string;rows:RankRow[]}){
 }
 function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
 
-/* ---------- FIXED TICKET COMPLIANCE SECTION ---------- */
+/* ---------- TICKET COMPLIANCE (shared table, two filtered views) ---------- */
 function normalizeState(s:string):string{
   return s.trim().toLowerCase().replace(/\s+/g,' ');
 }
@@ -292,232 +295,13 @@ function findMemberMatch(excelWords:string[], members:Exclude<Profile,null>[]):E
   });
   return subsetMatches.length===1?subsetMatches[0]:undefined;
 }
-function matchesProfile(excelWords:string[], profileFullName:string):boolean{
-  const profileWords=nameWords(profileFullName);
-  if(!profileWords.length) return false;
-  return profileWords.every(w=>excelWords.includes(w));
-}
-// TICKET MONITORING — fully independent from Ticket Reported. Its own state,
-// its own upload handler, its own filtering. Nothing shared except the dumb
-// display helpers (TicketFilters, TicketTable) and the module-level normalizeState/
-// getField/excelNameToWords/findMemberMatch functions.
-function TicketMonitoring({admin,user,members,tickets}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:MonitoringTicket[]}){
+// Shared Ticket Compliance upload: reads one workbook containing both the Monitoring
+// columns (State, Opened) and the Reported columns (Reported Time, Compliance Count),
+// and upserts into the single ticket_compliance_records table. Available from either
+// tab — both write to the same rows (upsert on ticket_number), so uploading from either
+// tab keeps Monitoring and Reported in sync.
+function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,setMessage}:{members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;busy:boolean;setBusy:(v:boolean)=>void;message:string;setMessage:(v:string)=>void}){
   const router=useRouter();
-  const [message,setMessage]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
-  const [agentId,setAgentId]=useState('');
-
-  const roleScoped=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
-  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
-  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-  const normalizedOpenStates=ticketStates.map(normalizeState);
-  const monitorPool=monthScoped.filter(t=>normalizedOpenStates.includes(normalizeState(t.ticket_state)));
-
-  const total=monthScoped.length;
-  const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
-  const monitoring=total?(invalidTagged/total)*100:0;
-
-  async function upload(e:React.ChangeEvent<HTMLInputElement>){
-    const file=e.target.files?.[0];
-    if(!file)return;
-    setBusy(true);
-    setMessage('Reading workbook…');
-    try{
-      const XLSX=await import('xlsx');
-      const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
-      const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(wb.Sheets[wb.SheetNames[0]],{defval:null});
-
-      if(!rows.length){
-        setMessage('The workbook has no data rows. Check that the first sheet contains your ticket data with a header row.');
-        setBusy(false);
-        return;
-      }
-
-      const toDate=(v:unknown)=>{
-        if(v instanceof Date && !isNaN(v.getTime())){
-          const y=v.getFullYear(), mo=String(v.getMonth()+1).padStart(2,'0'), da=String(v.getDate()).padStart(2,'0');
-          const h=String(v.getHours()).padStart(2,'0'), mi=String(v.getMinutes()).padStart(2,'0'), se=String(v.getSeconds()).padStart(2,'0');
-          return new Date(`${y}-${mo}-${da}T${h}:${mi}:${se}Z`).toISOString();
-        }
-        if(v==null||v==='') return null;
-        const d=new Date(String(v));
-        return isNaN(d.getTime())?null:d.toISOString();
-      };
-      const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
-      const formatDuration=(v:unknown):string|null=>{
-        if(v instanceof Date && !isNaN(v.getTime())){
-          const h=v.getUTCHours();
-          const m=String(v.getUTCMinutes()).padStart(2,'0');
-          const s=String(v.getUTCSeconds()).padStart(2,'0');
-          return `${h}:${m}:${s}`;
-        }
-        if(v==null||v==='') return null;
-        return String(v).trim();
-      };
-      let noMatch=0, noNumber=0, noDate=0, wrongMonth=0;
-      const unmatchedNames=new Set<string>();
-
-      const records=rows.map(r=>{
-        const name=String(getField(r,'Created by')||'');
-        const excelWords=name?excelNameToWords(name):[];
-        const found=findMemberMatch(excelWords,members);
-        const ticket_number=String(getField(r,'Number')||'').trim();
-        const opened_at=toDate(getField(r,'Opened'));
-
-        if(!found){noMatch++; if(name) unmatchedNames.add(name);}
-        if(!ticket_number) noNumber++;
-        if(!opened_at) noDate++;
-        else if(opened_at.slice(0,7)!==month) wrongMonth++;
-
-        return {
-          profile_id:found?.id,
-          ticket_number,
-          ticket_state:String(getField(r,'State')||'Opened'),
-          opened_at,
-          channel:str(getField(r,'Channels')),
-          configuration_item:str(getField(r,'Configuration item')),
-          account_name:str(getField(r,'Account')),
-          classification:str(getField(r,'Classification')),
-          category:str(getField(r,'Category')),
-          short_description:str(getField(r,'Short description')),
-          assignment_group:str(getField(r,'Assignment group')),
-          parent_ticket:str(getField(r,'Parent')),
-          response_time:formatDuration(getField(r,'Response Time')),
-          resolution_code:str(getField(r,'Resolution code')),
-          proactive_case:str(getField(r,'Proactive Case'))
-        };
-      }).filter(r=>r.profile_id&&r.ticket_number&&r.opened_at);
-
-      if(!records.length){
-        const sampleNames=[...unmatchedNames].slice(0,3).join(', ');
-        setMessage(
-          `No rows imported out of ${rows.length} read. `+
-          `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, invalid/missing Opened date: ${noDate}. `+
-          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened".`+
-          (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
-        );
-        setBusy(false);
-        return;
-      }
-
-      const {error}=await createClient().from('ticket_monitoring_records').upsert(records,{onConflict:'ticket_number'});
-      if(error)throw error;
-
-      const skipped=rows.length-records.length;
-      setMessage(
-        `${records.length} of ${rows.length} ticket(s) imported successfully.`+
-        (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')+
-        (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')
-      );
-      router.refresh();
-    }catch(err){
-      setMessage(`Import failed: ${extractErrorMessage(err)}`);
-    }finally{
-      setBusy(false);
-      e.target.value='';
-    }
-  }
-
-  async function updateRemarks(id:string,value:string){
-     const {error}=await createClient().from('ticket_monitoring_records').update({remarks:value}).eq('id',id);
-     setMessage(error?error.message:`Remarks updated to "${value}".`);
-     if(!error)router.refresh();
-  }
-
-  return <div className="content">
-    <section className="ticket-kpis">
-      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
-    </section>
-    {admin&&<section className="upload-attendance ticket-upload">
-      <FileUp/>
-      <div>
-        <b>Upload Ticket Monitoring Excel</b>
-        <small>Columns captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, State, Opened, Parent, Response Time, Resolution code, Proactive Case.</small>
-      </div>
-      <label className="month-select">Reporting month
-        <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
-      </label>
-      <input type="file" accept=".xlsx,.xls" onChange={upload} disabled={busy}/>
-    </section>}
-    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
-    {message&&<p className="form-message">{message}</p>}
-    <section className="panel">
-      <div className="panel-head">
-        <div>
-          <h3>Ticket monitoring</h3>
-          <p>Validate tickets still in an open state for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
-        </div>
-      </div>
-      {monitorPool.length
-        ? <MonitoringTable rows={monitorPool} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No tickets in an open state for {month}{agentId?` for the selected agent`:''}.</p>}
-    </section>
-  </div>
-}
-
-function MonitoringTable({rows,admin,updateRemarks}:{rows:MonitoringTicket[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
-  return <div className="ticket-table-wrap">
-    <table className="ticket-table">
-      <thead>
-        <tr>
-          <th>Ticket #</th><th>Agent</th><th>Channel</th><th>Account</th><th>Classification</th>
-          <th>Category</th><th>Short Description</th><th>Assignment Group</th><th>State</th>
-          <th>Opened</th><th>Parent</th><th>Response Time</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(t => (
-          <tr key={t.id}>
-            <td><b>{t.ticket_number}</b></td>
-            <td>{t.profiles?.full_name || 'My ticket'}</td>
-            <td>{t.channel || '—'}</td>
-            <td>{t.account_name || '—'}</td>
-            <td>{t.classification || '—'}</td>
-            <td>{t.category || '—'}</td>
-            <td>{t.short_description || '—'}</td>
-            <td>{t.assignment_group || '—'}</td>
-            <td>{t.ticket_state}</td>
-            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
-            <td>{t.parent_ticket || '—'}</td>
-            <td>{t.response_time || '—'}</td>
-            <td>{t.resolution_code || '—'}</td>
-            <td>{t.proactive_case || '—'}</td>
-            <td>
-              {admin ? (
-                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
-                  <option value="For Validation">For Validation</option>
-                  <option value="Valid">Valid</option>
-                  <option value="Invalid">Invalid</option>
-                </select>
-              ) : (
-                t.remarks
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-}
-
-// TICKET REPORTED — fully independent from Ticket Monitoring. Own state, own upload
-// handler, own filtering. No open-state filter at all: shows every ticket for the month.
-function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:ReportedTicket[]}){
-  const router=useRouter();
-  const [message,setMessage]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
-  const [agentId,setAgentId]=useState('');
-
-  const roleScoped=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
-  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
-  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-
-  const total=monthScoped.length;
-  const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
-  const reported=total?((total-nonCompliant)/total)*100:0;
 
   async function upload(e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];
@@ -569,6 +353,8 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
         const complianceRaw=getField(r,'Compliance Count');
         const complianceDate=toDate(complianceRaw);
 
+        // A "Compliance Count" identical to "Reported Time" is a leftover spreadsheet
+        // formula artifact, not a real non-compliance flag — treat it as compliant.
         const isFormulaArtifact = complianceDate!==null && reported_at!==null && complianceDate===reported_at;
         if(isFormulaArtifact) formulaIgnored++;
         const compliance_count = (str(complianceRaw)===null || isFormulaArtifact) ? null : str(complianceRaw);
@@ -581,6 +367,7 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
         return {
           profile_id:found?.id,
           ticket_number,
+          ticket_state:String(getField(r,'State')||'Opened'),
           opened_at,
           reported_at,
           compliance_count,
@@ -603,22 +390,23 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
         setMessage(
           `No rows imported out of ${rows.length} read. `+
           `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, invalid/missing Opened date: ${noDate}. `+
-          `Make sure the sheet has columns named "Created by", "Number", "Opened", "Reported Time", "Compliance Count".`+
+          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened", "Reported Time", "Compliance Count".`+
           (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
         );
         setBusy(false);
         return;
       }
 
-      const {error}=await createClient().from('ticket_reported_records').upsert(records,{onConflict:'ticket_number'});
+      const {error}=await createClient().from('ticket_compliance_records').upsert(records,{onConflict:'ticket_number'});
       if(error)throw error;
 
       const skipped=rows.length-records.length;
       setMessage(
-        `${records.length} of ${rows.length} ticket(s) imported successfully.`+
+        `${records.length} of ${rows.length} ticket(s) imported successfully into Ticket Compliance.`+
         (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')+
         (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')+
-        (formulaIgnored?` ${formulaIgnored} row(s) had a Compliance Count identical to Reported Time (a formula artifact) and were treated as compliant.`:'')
+        (formulaIgnored?` ${formulaIgnored} row(s) had a Compliance Count identical to Reported Time (a formula artifact) and were treated as compliant.`:'')+
+        ' Both Ticket Monitoring and Ticket Reported now reflect this upload.'
       );
       router.refresh();
     }catch(err){
@@ -629,24 +417,133 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
     }
   }
 
+  return <section className="upload-attendance ticket-upload">
+    <FileUp/>
+    <div>
+      <b>Upload Ticket Compliance Excel</b>
+      <small>One monthly file powers both Ticket Monitoring and Ticket Reported. Columns captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, State, Opened, Reported Time, Parent, Response Time, Compliance Count, Resolution code, Proactive Case.</small>
+    </div>
+    <label className="month-select">Reporting month
+      <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
+    </label>
+    <input type="file" accept=".xlsx,.xls" onChange={upload} disabled={busy}/>
+  </section>
+}
+
+// TICKET MONITORING — a filtered view (open states only) over the shared
+// ticket_compliance_records table.
+function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState('');
+
+  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+  const normalizedOpenStates=ticketStates.map(normalizeState);
+  const monitorPool=monthScoped.filter(t=>normalizedOpenStates.includes(normalizeState(t.ticket_state)));
+
+  const total=monthScoped.length;
+  const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
+  const monitoring=total?(invalidTagged/total)*100:0;
+
+  async function updateRemarks(id:string,value:string){
+     const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
+     setMessage(error?error.message:`Remarks updated to "${value}".`);
+     if(!error)router.refresh();
+  }
+
+  return <div className="content">
+    <section className="ticket-kpis">
+      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
+    </section>
+    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
+    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
+    {message&&<p className="form-message">{message}</p>}
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Ticket monitoring</h3>
+          <p>Validate tickets still in an open state for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+        </div>
+      </div>
+      {monitorPool.length
+        ? <MonitoringTable rows={monitorPool} admin={admin} updateRemarks={updateRemarks}/>
+        : <p className="empty">No tickets in an open state for {month}{agentId?` for the selected agent`:''}.</p>}
+    </section>
+  </div>
+}
+
+function MonitoringTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
+  return <div className="ticket-table-wrap">
+    <table className="ticket-table">
+      <thead>
+        <tr>
+          <th>Ticket #</th><th>Agent</th><th>Channel</th><th>Account</th><th>Classification</th>
+          <th>Category</th><th>Short Description</th><th>Assignment Group</th><th>State</th>
+          <th>Opened</th><th>Parent</th><th>Response Time</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <td><b>{t.ticket_number}</b></td>
+            <td>{t.profiles?.full_name || 'My ticket'}</td>
+            <td>{t.channel || '—'}</td>
+            <td>{t.account_name || '—'}</td>
+            <td>{t.classification || '—'}</td>
+            <td>{t.category || '—'}</td>
+            <td>{t.short_description || '—'}</td>
+            <td>{t.assignment_group || '—'}</td>
+            <td>{t.ticket_state}</td>
+            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.parent_ticket || '—'}</td>
+            <td>{t.response_time || '—'}</td>
+            <td>{t.resolution_code || '—'}</td>
+            <td>{t.proactive_case || '—'}</td>
+            <td>
+              {admin ? (
+                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
+                  <option value="For Validation">For Validation</option>
+                  <option value="Valid">Valid</option>
+                  <option value="Invalid">Invalid</option>
+                </select>
+              ) : (
+                t.remarks
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+}
+
+// TICKET REPORTED — every record for the month from the same shared table, judged by
+// compliance_count instead of ticket_state. No upload here; use Ticket Monitoring's
+// Ticket Compliance upload, which feeds this tab automatically.
+function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState('');
+
+  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+
+  const total=monthScoped.length;
+  const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
+  const reported=total?((total-nonCompliant)/total)*100:0;
+
   return <div className="content">
     <section className="ticket-kpis">
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
     </section>
-    {admin&&<section className="upload-attendance ticket-upload">
-      <FileUp/>
-      <div>
-        <b>Upload Ticket Reported Excel</b>
-        <small>Columns captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, Opened, Reported Time, Parent, Response Time, Compliance Count, Resolution code, Proactive Case.</small>
-      </div>
-      <label className="month-select">Reporting month
-        <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
-      </label>
-      <input type="file" accept=".xlsx,.xls" onChange={upload} disabled={busy}/>
-    </section>}
+    {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Monitoring tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
-    {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
         <div>
@@ -656,12 +553,12 @@ function TicketReported({admin,user,members,tickets}:{admin:boolean;user:Profile
       </div>
       {monthScoped.length
         ? <ReportedTable rows={monthScoped}/>
-        : <p className="empty">Upload a Ticket Reported workbook to begin.</p>}
+        : <p className="empty">No ticket compliance data uploaded for {month} yet.</p>}
     </section>
   </div>
 }
 
-function ReportedTable({rows}:{rows:ReportedTicket[]}){
+function ReportedTable({rows}:{rows:TicketRecord[]}){
   return <div className="ticket-table-wrap">
     <table className="ticket-table">
       <thead>
@@ -745,7 +642,7 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId}:{admin:
     </section>
   </div>
 }
-/* ---------- END FIXED SECTION ---------- */
+/* ---------- END TICKET COMPLIANCE ---------- */
 
 /* ---------- MERGED RELIABILITY PANEL ---------- */
 function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[];attendance:Attendance[]}){
