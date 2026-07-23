@@ -843,7 +843,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
 }
 /* ---------- END MERGED RELIABILITY PANEL ---------- */
 
-function Tickets({admin,user,members,tickets,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tickets:Ticket[];tab:string}){return <TicketCompliance admin={admin} user={user} members={members} tickets={tickets} tab={tab}/>}
+
 
 /* ---------- KNOWLEDGE CHECK: builder (admin) + take-exam flow (agents) ---------- */
 function Exams({admin,user,exams,examQuestions,examQuestionsPublic,examAttempts,takeExamId,setTakeExamId}:{admin:boolean;user:Profile;exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
