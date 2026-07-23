@@ -38,7 +38,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
 const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
 const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
-const ticketStates=['Opened','Endorsed to FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
+const ticketStates=['New','Open','Endorsed - FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 
 // Real ServiceNow exports sometimes use slightly different wording for the same
 // state (e.g. "Open" instead of "Opened", "Endorsed - FSM" instead of "Endorsed to
@@ -48,10 +48,12 @@ function stateKey(s:string):string{
   return s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
 const OPEN_STATE_ALIAS_KEYS: Record<string,string> = {
-  'open': 'Opened',
-  'opened': 'Opened',
-  'endorsed fsm': 'Endorsed to FSM',
-  'endorsed to fsm': 'Endorsed to FSM',
+  'new': 'New',
+  'open': 'Open',
+  'opened': 'Open',
+  'endorsed fsm': 'Endorsed - FSM',
+  'endorsed to fsm': 'Endorsed - FSM',
+  'endorsed - fsm': 'Endorsed - FSM',
   'in progress': 'In Progress',
   'on hold': 'On Hold',
   'awaiting client': 'Awaiting Client',
@@ -653,11 +655,13 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
   
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
+  const [stateFilter,setStateFilter]=useState('');
 
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-  const monitorPool=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null);
+  const openPool=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null);
+  const monitorPool=stateFilter?openPool.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter):openPool;
 
   const total=monthScoped.length;
   const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
@@ -674,22 +678,21 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
     </section>
-	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
+	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
 		{message&&<p className="form-message">{message}</p>}
 		<section className="panel">
 		  <div className="panel-head">
 			<div>
 			  <h3>Ticket monitoring</h3>
-          <p>Validate tickets still in an open state for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+          <p>Validate tickets still in an open state for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>
         </div>
       </div>
       {monitorPool.length
         ? <MonitoringTable rows={monitorPool} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No tickets in an open state for {month}{agentId?` for the selected agent`:''}.</p>}
+        : <p className="empty">No tickets in an open state for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
     </section>
   </div>
 }
-
 function MonitoringTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
   return <div className="ticket-table-wrap">
     <table className="ticket-table">
