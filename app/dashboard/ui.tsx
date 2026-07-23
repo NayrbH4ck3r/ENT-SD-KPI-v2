@@ -35,7 +35,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
 const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
-const ticketStates=['Opened','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM'];
+const ticketStates=['Opened','Endorsed to FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
 
