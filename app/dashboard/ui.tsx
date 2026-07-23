@@ -232,6 +232,9 @@ function RoleQuarterly({title,rows}:{title:string;rows:RankRow[]}){
 function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
 
 /* ---------- FIXED TICKET COMPLIANCE SECTION ---------- */
+function normalizeState(s:string):string{
+  return s.trim().toLowerCase().replace(/\s+/g,' ');
+}
 function normalizeHeader(h:string){return h.toLowerCase().replace(/[^a-z]/g,'')}
 function getField(row:Record<string,unknown>, name:string){
   const target=normalizeHeader(name);
@@ -308,7 +311,8 @@ function useTicketData(admin:boolean,user:Profile,members:Exclude<Profile,null>[
   const roleScoped=admin?tickets:tickets.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-  const monitorPool=monthScoped.filter(t=>ticketStates.includes(t.ticket_state));
+  const normalizedOpenStates=ticketStates.map(normalizeState);
+  const monitorPool=monthScoped.filter(t=>normalizedOpenStates.includes(normalizeState(t.ticket_state)));
 
   const total=monthScoped.length;
   const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
@@ -841,10 +845,6 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
     </section>
   </div>
 }
-/* ---------- END MERGED RELIABILITY PANEL ---------- */
-
-
-
 /* ---------- KNOWLEDGE CHECK: builder (admin) + take-exam flow (agents) ---------- */
 function Exams({admin,user,exams,examQuestions,examQuestionsPublic,examAttempts,takeExamId,setTakeExamId}:{admin:boolean;user:Profile;exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
   return admin
