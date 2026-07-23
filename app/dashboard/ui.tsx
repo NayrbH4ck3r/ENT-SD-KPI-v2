@@ -717,7 +717,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   const [code,setCode]=useState('SHIFT');
   const [selected,setSelected]=useState<number[]>([]);
   const [message,setMessage]=useState('');
-  
+  const [busy,setBusy]=useState(false);
 
   const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
   const affected=['SL','EL','ABS','HD EL'];
@@ -1248,6 +1248,7 @@ function emptyUserRow():NewUserRow{return {full_name:'',job_title:'Service Desk 
 function AddUsersForm(){
   const router=useRouter();
   const [rows,setRows]=useState<NewUserRow[]>([emptyUserRow()]);
+  const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [results,setResults]=useState<{email:string;success:boolean;error?:string}[]|null>(null);
 
