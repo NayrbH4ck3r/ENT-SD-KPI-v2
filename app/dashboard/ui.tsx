@@ -192,8 +192,42 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <Quarterly scores={combinedRanking(p.scores,p.jobScores)}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring'||p.tab==='Ticket reported')return <TicketCompliance {...p}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];tickets:Ticket[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){if(p.tab==='Add team members')return <AddUsersForm/>;if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;if(p.tab==='Ticket monitoring'||p.tab==='Ticket reported')return <TicketCompliance {...p}/>;if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;if(p.tab==='Team accounts')return <Accounts {...p}/>;return <KpiForm {...p}/>}
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>}
+
+function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
+  const all=combinedRanking(scores,jobScores);
+  const jobTitles=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'];
+  return <div className="content">
+    <div className="roster-title">
+      <div><p className="eyebrow">QUARTERLY KPI</p><h2>Quarterly KPI review by role</h2><p>Average of published monthly scorecards, grouped by job title.</p></div>
+    </div>
+    {jobTitles.map(title=>{
+      const rows=all.filter(r=>r.job_title===title);
+      return <RoleQuarterly key={title} title={title} rows={rows}/>;
+    })}
+  </div>
+}
+
+function RoleQuarterly({title,rows}:{title:string;rows:RankRow[]}){
+  const q=useMemo(()=>{
+    const result:Record<string,number[]>={};
+    rows.forEach(s=>{
+      const d=new Date(s.score_month);
+      const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;
+      (result[k]??=[]).push(s.kpi_score);
+    });
+    return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}));
+  },[rows]);
+  return <section className="panel">
+    <div className="panel-head"><div><h3>{title}</h3><p>Average of published monthly scorecards</p></div></div>
+    <div className="data-table">
+      {q.length?q.map(x=>
+        <div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>
+      ):<p className="empty">No quarterly KPI records available yet.</p>}
+    </div>
+  </section>
+}
 function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
 
 /* ---------- FIXED TICKET COMPLIANCE SECTION ---------- */
