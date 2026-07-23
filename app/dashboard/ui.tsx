@@ -468,7 +468,8 @@ function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,set
 function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
-  
+  const [busy,setBusy]=useState(false);
+
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
 
@@ -495,6 +496,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Total still opened ticket" value={String(stillOpened)} note="Tickets in an open state" tone="purple"/>
     </section>
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
+    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
@@ -516,13 +518,65 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       <div className="panel-head">
         <div>
           <h3>Ticket compliance data</h3>
-          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}, matching every column from the uploaded Excel file.</p>
         </div>
       </div>
       {monthScoped.length
-        ? <MonitoringTable rows={monthScoped} admin={admin} updateRemarks={updateRemarks}/>
+        ? <FullTicketTable rows={monthScoped} admin={admin} updateRemarks={updateRemarks}/>
         : <p className="empty">No ticket data uploaded for {month}{agentId?` for the selected agent`:''}.</p>}
     </section>
+  </div>
+}// Full-detail table for the "Ticket compliance data" panel — mirrors every column
+// captured from the uploaded Excel workbook (Channels, Created by, Number,
+// Configuration item, Account, Classification, Category, Short description,
+// Assignment group, State, Opened, Reported Time, Parent, Response Time,
+// Compliance Count, Resolution code, Proactive Case), plus the app-managed Remarks.
+function FullTicketTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
+  return <div className="ticket-table-wrap">
+    <table className="ticket-table">
+      <thead>
+        <tr>
+          <th>Number</th><th>Created by</th><th>Channels</th><th>Configuration Item</th><th>Account</th>
+          <th>Classification</th><th>Category</th><th>Short Description</th><th>Assignment Group</th>
+          <th>State</th><th>Opened</th><th>Reported Time</th><th>Parent</th><th>Response Time</th>
+          <th>Compliance Count</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <td><b>{t.ticket_number}</b></td>
+            <td>{t.profiles?.full_name || 'My ticket'}</td>
+            <td>{t.channel || '—'}</td>
+            <td>{t.configuration_item || '—'}</td>
+            <td>{t.account_name || '—'}</td>
+            <td>{t.classification || '—'}</td>
+            <td>{t.category || '—'}</td>
+            <td>{t.short_description || '—'}</td>
+            <td>{t.assignment_group || '—'}</td>
+            <td>{t.ticket_state}</td>
+            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.parent_ticket || '—'}</td>
+            <td>{t.response_time || '—'}</td>
+            <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
+            <td>{t.resolution_code || '—'}</td>
+            <td>{t.proactive_case || '—'}</td>
+            <td>
+              {admin ? (
+                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
+                  <option value="For Validation">For Validation</option>
+                  <option value="Valid">Valid</option>
+                  <option value="Invalid">Invalid</option>
+                </select>
+              ) : (
+                t.remarks
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   </div>
 }
 // TICKET MONITORING — a filtered view (open states only) over the shared
