@@ -39,6 +39,37 @@ function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputEleme
 const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
 const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
 const ticketStates=['Opened','Endorsed to FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
+
+// Real ServiceNow exports sometimes use slightly different wording for the same
+// state (e.g. "Open" instead of "Opened", "Endorsed - FSM" instead of "Endorsed to
+// FSM"). This maps any known variant to the canonical label above so counts aren't
+// silently missed just because of wording differences.
+function stateKey(s:string):string{
+  return s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+}
+const OPEN_STATE_ALIAS_KEYS: Record<string,string> = {
+  'open': 'Opened',
+  'opened': 'Opened',
+  'endorsed fsm': 'Endorsed to FSM',
+  'endorsed to fsm': 'Endorsed to FSM',
+  'in progress': 'In Progress',
+  'on hold': 'On Hold',
+  'awaiting client': 'Awaiting Client',
+  'awaiting 3rd party': 'Awaiting 3rd Party',
+  'awaiting fsm': 'Awaiting FSM',
+  'permit tpmo': 'PERMIT - TPMO',
+  'permit - tpmo': 'PERMIT - TPMO',
+  'permit rta': 'PERMIT - RTA',
+  'permit - rta': 'PERMIT - RTA',
+  'permit lgu': 'PERMIT - LGU',
+  'permit - lgu': 'PERMIT - LGU',
+  'for continuation': 'For Continuation'
+};
+// Returns the canonical open-state label for a raw ticket_state value, or null if
+// the ticket isn't in an open state at all (e.g. Closed, Resolved, Cancelled).
+function canonicalOpenState(raw:string):string|null{
+  return OPEN_STATE_ALIAS_KEYS[stateKey(raw)] ?? null;
+}
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
 
@@ -446,9 +477,10 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
 
   const total=monthScoped.length;
+  const stillOpened=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
   const stateCounts=ticketStates.map(state=>({
     state,
-    count: monthScoped.filter(t=>normalizeState(t.ticket_state)===normalizeState(state)).length
+    count: monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===state).length
   }));
 
   async function updateRemarks(id:string,value:string){
@@ -458,8 +490,9 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   }
 
   return <div className="content">
-    <section className="ticket-kpis">
-      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+	<section className="ticket-kpis">
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="Total still opened ticket" value={String(stillOpened)} note="Tickets in an open state" tone="purple"/>
     </section>
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
     {message&&<p className="form-message">{message}</p>}
@@ -504,8 +537,7 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-  const normalizedOpenStates=ticketStates.map(normalizeState);
-  const monitorPool=monthScoped.filter(t=>normalizedOpenStates.includes(normalizeState(t.ticket_state)));
+  const monitorPool=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null);
 
   const total=monthScoped.length;
   const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
