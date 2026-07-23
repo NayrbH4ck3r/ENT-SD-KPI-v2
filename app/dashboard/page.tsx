@@ -1,17 +1,37 @@
 import { createClient } from '@/lib/supabase/server';
 import Dashboard from './ui';
 
+async function fetchAllTicketRecords(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const pageSize = 1000;
+  let all: any[] = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('ticket_compliance_records')
+      .select('*, profiles(full_name)')
+      .order('created_at', { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    all = all.concat(data);
+    if (data.length < pageSize) break; // reached the last page
+    from += pageSize;
+    if (all.length >= 20000) break; // safety cap so a runaway table can't hang the request
+  }
+  return all;
+}
+
 export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const { data: profile } = user ? await supabase.from('profiles').select('*').eq('id', user.id).single() : { data: null };
   const admin = profile?.role === 'admin';
-  const [scores, jobScores, members, schedules, ticketRecords, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance] = await Promise.all([
+  const [scores, jobScores, members, schedules, ticketRecordsArray, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance] = await Promise.all([
     supabase.from('kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     supabase.from('job_kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     admin ? supabase.from('profiles').select('*').order('full_name') : Promise.resolve({ data: profile ? [profile] : [] }),
     supabase.from('schedules').select('*, profiles(full_name)').order('shift_date', { ascending: true }).limit(40),
-    supabase.from('ticket_compliance_records').select('*, profiles(full_name)').order('created_at', { ascending: false }).limit(2000),
+    fetchAllTicketRecords(supabase),
     supabase.from('knowledge_exams').select('*').order('created_at', { ascending: false }),
     admin ? supabase.from('exam_questions').select('*').order('created_at', { ascending: true }) : Promise.resolve({ data: [] }),
     supabase.from('exam_questions_public').select('*').order('created_at', { ascending: true }),
@@ -28,7 +48,7 @@ export default async function DashboardPage() {
     jobScores={jobScores.data ?? []}
     members={members.data ?? []}
     schedules={schedules.data ?? []}
-    ticketRecords={ticketRecords.data ?? []}
+    ticketRecords={ticketRecordsArray}
     exams={exams.data ?? []}
     examQuestions={examQuestions.data ?? []}
     examQuestionsPublic={examQuestionsPublic.data ?? []}
