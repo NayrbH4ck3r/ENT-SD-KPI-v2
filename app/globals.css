@@ -42,3 +42,12 @@
 .ticket-table td.tt-status-valid{color:#14825d;font-weight:700}
 .ticket-table td.tt-status-invalid{color:#c85f32;font-weight:700}
 @media(max-width:700px){.ticket-table{font-size:11px}}
+.calendar-day{min-height:104px;align-content:start;gap:6px}
+.cd-fields{display:grid;gap:3px;text-align:left;width:100%}
+.cd-scheduled{color:#2564bf;font-weight:600}
+.cd-scheduled span{color:#29415f;font-weight:400;margin-left:3px}
+.cd-timein{color:#1ba97c;font-weight:600}
+.cd-timein span{color:#29415f;font-weight:400;margin-left:3px}
+.cd-timeout{color:#ed8a34;font-weight:600}
+.cd-timeout span{color:#29415f;font-weight:400;margin-left:3px}
+@media(max-width:700px){.calendar-day{min-height:96px}}
