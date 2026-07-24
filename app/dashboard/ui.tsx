@@ -1166,6 +1166,15 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
   const [message,setMessage]=useState('');
   const [activeExamId,setActiveExamId]=useState<string|null>(null);
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [deletingId,setDeletingId]=useState<string|null>(null);
+
+  // Optimistic local copies so a just-created exam shows (and its builder opens)
+  // immediately, without waiting for props to catch up from router.refresh().
+  const [justCreated,setJustCreated]=useState<Exam[]>([]);
+  const [justDeletedIds,setJustDeletedIds]=useState<string[]>([]);
+
+  const allExams=[...exams,...justCreated.filter(je=>!exams.some(x=>x.id===je.id))]
+    .filter(x=>!justDeletedIds.includes(x.id));
 
   async function add(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -1179,12 +1188,11 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
       created_by:user?.id
     }).select().single();
     setMessage(error?error.message:'Knowledge exam created. Add questions below.');
-    if(!error){
+    if(!error && data){
       e.currentTarget.reset();
-      if(data){
-        setActiveExamId(data.id);
-        setMonth(examMonth); // jump the list to the month you just created for
-      }
+      setJustCreated(j=>[...j,data as Exam]);
+      setMonth(examMonth);        // jump the list to the month you just created for
+      setActiveExamId(data.id);   // open the builder immediately
       router.refresh();
     }
   }
@@ -1195,8 +1203,24 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
     if(!error)router.refresh();
   }
 
-  const monthExams=exams.filter(x=>x.exam_month?.slice(0,7)===month);
-  const activeExam=exams.find(x=>x.id===activeExamId);
+  async function deleteExam(examId:string,title:string){
+    if(!window.confirm(`Delete "${title}"? This also deletes its questions and any agent results. This cannot be undone.`)) return;
+    setDeletingId(examId);
+    const {error}=await createClient().from('knowledge_exams').delete().eq('id',examId);
+    setDeletingId(null);
+    if(error){
+      setMessage(error.message);
+      return;
+    }
+    setMessage(`"${title}" deleted.`);
+    setJustDeletedIds(d=>[...d,examId]);
+    setJustCreated(j=>j.filter(x=>x.id!==examId));
+    if(activeExamId===examId) setActiveExamId(null);
+    router.refresh();
+  }
+
+  const monthExams=allExams.filter(x=>x.exam_month?.slice(0,7)===month);
+  const activeExam=allExams.find(x=>x.id===activeExamId);
   const activeQuestions=examQuestions.filter(q=>q.exam_id===activeExamId);
   const activeAttempts=examAttempts.filter(a=>a.exam_id===activeExamId);
 
@@ -1227,6 +1251,7 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
             <div style={{display:'flex',gap:6}}>
               <button className="small-button" onClick={()=>setActiveExamId(x.id===activeExamId?null:x.id)}>{x.id===activeExamId?'Close':'Manage questions'}</button>
               <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
+              <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
             </div>
           </div>
         }):<p className="empty">No knowledge exams created for {month} yet.</p>}
