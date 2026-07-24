@@ -121,8 +121,10 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   let scheduledHours=0, workedHours=0;
   for(const s of monthSchedules){
     const code=s.attendance_code||'';
-    scheduledHours += excused.includes(code) ? 8 : code==='HD EL' ? 4 : 8;
-    if(excused.includes(code)){ workedHours+=8; continue }
+    // Excused codes are excluded from the computation entirely — 0 contribution on
+    // both sides — rather than counted as full credit on both sides.
+    if(excused.includes(code)) continue;
+    scheduledHours += code==='HD EL' ? 4 : 8;
     if(code==='HD EL'){ workedHours+=4; continue }
     if(affected.includes(code)){ continue }
     const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
@@ -547,10 +549,10 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const monitoringSum=total-invalidTagged;
   const monitoringGrade=total>0?(monitoringSum/total)*100:100;
 
-  // Ticket Reported grade: Total created - No reported date/time = Sum; grade = Total / Sum.
+  // Ticket Reported grade: Total created - No reported date/time = Sum; grade = Sum / Total.
   const noReportedCount=stateScoped.filter(t=>!t.reported_at).length;
   const reportedSum=total-noReportedCount;
-  const reportedGrade=reportedSum>0?(total/reportedSum)*100:100;
+  const reportedGrade=total>0?(reportedSum/total)*100:100;
 
   // Ticket Compliance grade: average of the Monitoring and Reported grades.
   const complianceGrade=(monitoringGrade+reportedGrade)/2;
@@ -882,8 +884,8 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
   const noReportedCount=monthScoped.filter(t=>!t.reported_at).length;
   // Sum = Total tickets created - Total no-reported-date-and-time
   const sum=total-noReportedCount;
-  // Ticket reported grade = Total tickets created / Sum
-  const reported=sum>0?(total/sum)*100:100;
+  // Ticket reported grade = Sum / Total tickets created
+  const reported=total>0?(sum/total)*100:100;
 
   // Table shows the tickets tagged Compliance (i.e. no Reported Time recorded).
   const noReportedData=monthScoped.filter(t=>!t.reported_at);
@@ -892,7 +894,7 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
     <section className="ticket-kpis">
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="No reported date & time" value={String(noReportedCount)} note="Tag as Compliance" tone="green"/>
-      <Card title="Ticket reported grade" value={pct(reported)} note={`${total} created − ${noReportedCount} no-reported = ${sum}, then ${total} / ${sum||0}`} tone="purple"/>
+      <Card title="Ticket reported grade" value={pct(reported)} note={`${total} created − ${noReportedCount} no-reported = ${sum}, then ${sum} / ${total}`} tone="purple"/>
     </section>
     {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
