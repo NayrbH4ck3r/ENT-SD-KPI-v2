@@ -294,9 +294,10 @@ function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;mem
   }
 
   return <div className="content">
-    <section className="ticket-kpis">
-      <Card title="Total tickets loaded" value={String(rows.length)} note={loading?'Loading…':'All records, unfiltered by month'} tone="blue"/>
-      <Card title="Matching filter" value={String(searched.length)} note={agentId||search?'Filtered view':'All tickets'} tone="purple"/>
+	<section className="ticket-kpis">
+      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="Compliant tickets" value={String(compliantCount)} note="Blank Compliance Count in the uploaded Excel" tone="green"/>
+      <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="purple"/>
     </section>
     <section className="reliability-calendar-controls" style={{marginBottom:4}}>
       {admin&&<label className="field-label">Agent
@@ -454,36 +455,38 @@ function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,set
         return isNaN(d.getTime())?null:d.toISOString();
       };
       const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
-	  const formatDuration=(v:unknown):string|null=>{
-	   if(v instanceof Date && !isNaN(v.getTime())){
-		 const h=v.getHours();
-		 const m=String(v.getMinutes()).padStart(2,'0');
-		 const s=String(v.getSeconds()).padStart(2,'0');
-		   return `${h}:${m}:${s}`;
-		}
+		const formatDuration=(v:unknown):string|null=>{
+		  if(v instanceof Date && !isNaN(v.getTime())){
+			const h=v.getHours();
+			const m=String(v.getMinutes()).padStart(2,'0');
+			const s=String(v.getSeconds()).padStart(2,'0');
+			return `${h}:${m}:${s}`;
+		  }
 		  if(v==null||v==='') return null;
 		  return String(v).trim();
 		};
-      let noMatch=0, noNumber=0, noDate=0, wrongMonth=0, formulaIgnored=0;
-      const unmatchedNames=new Set<string>();
+		// Displays exactly what was in the Excel cell for Compliance Count. A blank cell
+		// means compliant; any other value (date or text) is shown as-is — no special-casing.
+		const formatComplianceValue=(v:unknown):string|null=>{
+		  if(v instanceof Date && !isNaN(v.getTime())){
+			return v.toLocaleString('en-PH',{dateStyle:'short',timeStyle:'short'});
+		  }
+		  if(v==null||v==='') return null;
+		  return String(v).trim();
+		};
+		let noMatch=0, noNumber=0, noDate=0, wrongMonth=0;
+		const unmatchedNames=new Set<string>();
 
-      const records=rows.map(r=>{
-        const name=String(getField(r,'Created by')||'');
-        const excelWords=name?excelNameToWords(name):[];
-        const found=findMemberMatch(excelWords,members);
-        const ticket_number=String(getField(r,'Number')||'').trim();
-        const opened_at=toDate(getField(r,'Opened'));
-        const reported_at=toDate(getField(r,'Reported Time'));
-        const complianceRaw=getField(r,'Compliance Count');
-        const complianceDate=toDate(complianceRaw);
+		const records=rows.map(r=>{
+		  const name=String(getField(r,'Created by')||'');
+		  const excelWords=name?excelNameToWords(name):[];
+		  const found=findMemberMatch(excelWords,members);
+		  const ticket_number=String(getField(r,'Number')||'').trim();
+		  const opened_at=toDate(getField(r,'Opened'));
+		  const reported_at=toDate(getField(r,'Reported Time'));
+		  const compliance_count=formatComplianceValue(getField(r,'Compliance Count'));
 
-        // A "Compliance Count" identical to "Reported Time" is a leftover spreadsheet
-        // formula artifact, not a real non-compliance flag — treat it as compliant.
-        const isFormulaArtifact = complianceDate!==null && reported_at!==null && complianceDate===reported_at;
-        if(isFormulaArtifact) formulaIgnored++;
-        const compliance_count = (str(complianceRaw)===null || isFormulaArtifact) ? null : str(complianceRaw);
-
-        if(!found){noMatch++; if(name) unmatchedNames.add(name);}
+		  if(!found){noMatch++; if(name) unmatchedNames.add(name);}
         if(!ticket_number) noNumber++;
         if(!opened_at) noDate++;
         else if(opened_at.slice(0,7)!==month) wrongMonth++;
@@ -529,7 +532,6 @@ function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,set
         `${records.length} of ${rows.length} ticket(s) imported successfully into Ticket Compliance.`+
         (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')+
         (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')+
-        (formulaIgnored?` ${formulaIgnored} row(s) had a Compliance Count identical to Reported Time (a formula artifact) and were treated as compliant.`:'')+
         ' Both Ticket Monitoring and Ticket Reported now reflect this upload.'
       );
       router.refresh();
@@ -773,7 +775,8 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
 
   const total=monthScoped.length;
   const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
-  const reported=total?((total-nonCompliant)/total)*100:0;
+  const compliantCount=total-nonCompliant;
+  const reported=total?(compliantCount/total)*100:0;
 
   // Table only shows tickets with NO value in Compliance Count (i.e. blank = compliant).
   const noComplianceData=monthScoped.filter(t=>t.compliance_count==null||String(t.compliance_count).trim()==='');
