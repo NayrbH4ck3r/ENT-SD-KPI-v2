@@ -1,53 +1,1730 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
-.ticket-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.ticket-upload{border-color:#b8d3ff;background:linear-gradient(110deg,#eef5ff,#fff)}@media(max-width:700px){.ticket-kpis{grid-template-columns:1fr 1fr}}
-.roster-title{display:flex;justify-content:space-between;align-items:end;margin-bottom:16px}.roster-title h2{font-size:22px}.roster-title p:not(.eyebrow){color:#77849a;margin:6px 0 0}.roster-title input{border:1px solid #d4dfec;border-radius:6px;padding:9px;color:#283e60}.roster-sheet{background:#fff;border:1px solid #aab7c8;overflow-x:auto;font-size:11px}.roster-header,.roster-row{display:grid;grid-template-columns:130px 180px repeat(7,1fr) 92px;min-width:1100px}.roster-header{background:#285525;color:#fff;font-weight:700}.roster-header span{border-right:1px solid #122f13;text-align:center;padding:7px 4px}.roster-header small{display:block;color:#e0f2d1;font-weight:500;margin-top:3px}.roster-group{min-width:1100px;background:#dcefd0;color:#224622;font-weight:800;text-align:center;padding:5px;border-bottom:1px solid #6e9870}.roster-row>*{border-right:1px solid #c2cbd6;border-bottom:1px solid #c2cbd6;padding:5px;min-height:28px}.roster-row>b{font-weight:600}.roster-cell{text-align:center;background:#f9fbfd}.roster-cell.shift{background:#d9eff8;color:#244a5d}.roster-cell.rd{background:#fff0b9;color:#856400;font-weight:700}.roster-cell.vl,.roster-cell.ho{background:#ffe1a1;color:#855100;font-weight:700}.roster-cell.sl,.roster-cell.el,.roster-cell.abs{background:#ffe6df;color:#ad4e29;font-weight:700}.roster-empty{text-align:center;padding:15px;color:#7b8799;min-width:1100px}.roster-summary{margin:20px auto;width:min(930px,95%);border:1px solid #334d31}.summary-header{background:#285525;color:#fff;padding:6px;text-align:center;font-weight:700}.summary-row{display:grid;grid-template-columns:180px repeat(7,1fr);border-top:1px solid #7c8f7b}.summary-row>*{padding:5px;text-align:center;border-right:1px solid #a5b2a4}.summary-row b{background:#eff6ed;text-align:left}.summary-row.total{font-weight:700;color:#1c4822}@media(max-width:700px){.roster-title{align-items:start;gap:10px;flex-direction:column}.roster-sheet{margin:0 -17px}.roster-summary{overflow-x:auto;width:100%}}
-.reliability-legend{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.reliability-legend span{padding:6px 9px;border-radius:20px;font-size:11px}.legend-shift{background:#eaf2ff;color:#2564bf}.legend-excused{background:#eaf7f1;color:#21815f}.legend-affected{background:#fff0ea;color:#bc6031}.calendar-day.selected{outline:3px solid #2768f5;background:#e6efff}.calendar-day.excused{background:#eaf7f1;border-color:#a8dbc9}.calendar-day.excused small{color:#21815f;font-weight:700}.calendar-day.affected{background:#fff0ea;border-color:#f0b899}.calendar-day.affected small{color:#bc6031;font-weight:700}
-.reliability-head{display:flex;justify-content:space-between;gap:20px;align-items:end}.reliability-head h2{font-size:22px}.reliability-head p:not(.eyebrow){color:#748197;margin:7px 0 0}.reliability-controls{display:flex;gap:8px;flex-wrap:wrap}.reliability-controls input,.reliability-controls select{border:1px solid #d6dfeb;border-radius:6px;padding:9px;background:#fff;color:#253957}.upload-attendance{background:linear-gradient(110deg,#e9f1ff,#f8fbff);border:1px solid #cbdafa;border-radius:9px;padding:16px 18px;display:flex;align-items:center;gap:12px;margin:18px 0;color:#265bb7}.upload-attendance div{display:grid;gap:3px;flex:1}.upload-attendance small{color:#667893}.upload-attendance input{font-size:12px;color:#52647e}.calendar-panel{background:#fff;border:1px solid #dfe6f0;border-radius:10px;padding:16px}.calendar-weekdays,.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}.calendar-weekdays b{text-align:center;color:#7d899d;font-size:11px;padding:6px}.calendar-day{min-height:88px;background:#f8faff;border:1px solid #e5ebf4;border-radius:7px;padding:9px;text-align:left;display:grid;align-content:space-between;color:#29415f;cursor:pointer}.calendar-day:disabled{cursor:default}.calendar-day b{font-size:13px}.calendar-day small{font-size:10px;color:#7790b4;line-height:1.25}.calendar-day.assigned{background:#eaf2ff;border-color:#a8c7ff}.calendar-day.assigned small{color:#2564bf;font-weight:700}.calendar-help{font-size:11px;color:#7c899c;margin:12px 2px}@media(max-width:700px){.reliability-head{display:grid}.calendar-panel{overflow-x:auto}.calendar-weekdays,.calendar-grid{min-width:600px}.upload-attendance{align-items:flex-start;flex-wrap:wrap}}
-.complete-coaching{display:none}.auto-coach-wrap{padding-top:0}.auto-coach{border-top:5px solid #2667c9;box-shadow:0 8px 26px #193b7020}.auto-coach .coach-meta span{font-weight:700;color:#213f72;background:#f3f7ff;padding:3px 6px}.auto-coach .coach-block span{font-weight:700;color:#1b4d9f}
-.coach-save-wrap{padding-top:0}.auto-coach .coach-meta label{display:grid;gap:4px;font-size:10px;font-weight:700;text-transform:uppercase}.auto-coach .coach-meta select,.auto-coach .coach-meta input{border:0;border-bottom:1px solid #71809a;background:#f3f7ff;padding:7px;color:#203d6c;font:12px 'DM Sans',sans-serif}
-.rubric-row textarea{border:0;padding:8px;resize:vertical;min-height:70px;font:11px Arial}.score-result{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #61718b;border-top:0}.score-result>div{padding:12px;text-align:center;border-right:1px solid #61718b;background:#edf3ff}.score-result>div:last-child{border:0}.score-result small{display:block;color:#5d6c82;font-weight:700;font-size:10px}.score-result strong{display:block;font-size:17px;color:#173b7a;margin-top:4px}.score-result .pass strong{color:#13845d}.score-result .fail strong{color:#c86432}.overall-remarks{display:grid;gap:5px;margin-top:15px;font-size:11px;font-weight:700}.overall-remarks textarea{height:86px;border:1px solid #8491a4;padding:9px;font:12px Arial;resize:vertical}.complete-coaching{background:linear-gradient(180deg,#fff,#f8fbff)}.coach-meta{display:grid;grid-template-columns:1fr 1.4fr 1fr 1.4fr;gap:8px;border:1px solid #abb6c6;padding:10px;font-size:11px}.coach-meta span{border-bottom:1px solid #7d899c;color:#657188}.coach-block{display:grid;grid-template-columns:1fr 3fr;gap:1px;border:1px solid #abb6c6;border-top:0;background:#abb6c6;font-size:11px}.coach-block>*{background:#fff;padding:10px}.coach-block textarea{min-height:74px;border:0;resize:vertical;font:12px Arial}.coach-columns{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}.coach-columns label{border:1px solid #aeb9c9;min-height:130px;display:grid;grid-template-rows:auto 1fr;font-size:12px}.coach-columns b{padding:8px;background:#e4ebf5}.coach-columns textarea{border:0;padding:9px;resize:vertical;font:12px Arial}.agreements{border-top:2px solid #354e78;margin-top:16px;padding-top:10px;font-size:11px}.agreements>span{display:inline-block;width:33%;padding-top:35px;text-align:center;border-bottom:1px solid #7b8798;font-size:9px}@media(max-width:700px){.score-result{min-width:620px}.coach-meta{grid-template-columns:1fr 1fr}.coach-columns{grid-template-columns:1fr}.coach-block{grid-template-columns:1fr}.agreements>span{font-size:7px}}
-.template-toolbar{display:flex;align-items:end;justify-content:space-between;margin-bottom:18px}.template-toolbar h2{font-size:25px}.qa-paper,.coaching-paper{background:#fff;color:#111;border:1px solid #87919f;box-shadow:0 2px 10px #14244a12;padding:24px;margin-bottom:22px;font-family:Arial,sans-serif}.qa-paper-title,.coach-title{text-align:center;font-size:16px;font-weight:700;letter-spacing:2px;padding:8px;border-bottom:2px solid #26364e;margin-bottom:16px}.qa-meta{display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr;gap:10px;margin-bottom:15px}.qa-meta label,.qa-remarks label{font-size:10px;font-weight:700;text-transform:uppercase;display:grid;gap:4px}.qa-meta input,.qa-meta select,.qa-remarks textarea,.rubric-row input{font:13px Arial;border:1px solid #85909e;padding:7px;border-radius:0}.qa-rubric{border:1px solid #626d7d}.rubric-head,.rubric-row{display:grid;grid-template-columns:1.05fr 3.1fr .55fr .75fr 1.05fr}.rubric-head{background:#dce4ec;text-align:center;font-size:11px;align-items:center}.rubric-head>*{padding:9px;border-right:1px solid #718096}.rubric-head small{font-size:9px}.rubric-row{min-height:93px;border-top:1px solid #718096}.rubric-row>*{padding:9px;border-right:1px solid #718096}.rubric-row b{font-size:12px;background:#f6f8fb}.rubric-row p{font-size:10px;line-height:1.35;margin:0}.rubric-row span{font-size:11px;text-align:center;display:grid;place-items:center}.rubric-row input{height:34px;align-self:center;text-align:center;width:100%}.rubric-note{color:#7d8999;font-size:9px!important}.qa-remarks{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:15px}.qa-remarks textarea{height:100px;resize:vertical}.rating{border:1px solid #85909e;padding:8px;font-size:10px;display:grid;gap:3px}.qa-save{width:auto;margin:16px 0 0 auto}.qa-history h3{margin-bottom:12px}.coaching-paper{border-top:4px solid #263e68}.coaching-paper>p{font-size:12px;color:#5c6878}.coach-history{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.coach-history>div{border:1px solid #cfd7e2;padding:11px;font-size:12px}.coach-history span{float:right;color:#7f8ba0;font-size:11px}.coach-history p{margin:9px 0 0;color:#536073}@media print{.sidebar,header,.template-toolbar,.qa-history,.coaching-paper,.form-message{display:none!important}.workspace{margin:0}.content{padding:0}.qa-paper{border:0;box-shadow:none;padding:0}.qa-page{max-width:none}}@media(max-width:700px){.qa-paper{padding:13px;overflow-x:auto}.qa-meta{grid-template-columns:1fr 1fr;min-width:620px}.qa-rubric{min-width:760px}.qa-remarks{min-width:620px}.coach-history{grid-template-columns:1fr}.template-toolbar{align-items:start}}
-.coaching-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:8px 0 20px}.coaching-form input,.coaching-form select,.coaching-form textarea{border:1px solid #dce3ed;border-radius:6px;padding:10px;background:#fff;color:#26344c;min-width:0}.coaching-form textarea{grid-column:span 2;min-height:78px;resize:vertical}.coaching-form .primary{width:max-content}.qa-labels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;color:#8c98aa;font-size:10px;text-transform:uppercase;letter-spacing:.4px;padding:6px 5px}.qa-row{grid-template-columns:1.1fr .9fr 2fr .5fr}.data-row small{display:block;color:#9aa6b7;font-weight:400;margin-top:3px;font-size:10px}@media(max-width:700px){.coaching-form{grid-template-columns:1fr}.coaching-form textarea{grid-column:1}.qa-labels{display:none}.qa-row{grid-template-columns:1fr 1fr}.qa-row span:nth-child(3){grid-column:1/3;font-size:11px}}
-.entry-form{display:flex;flex-wrap:wrap;gap:10px;padding:8px 0 20px}.entry-form input,.entry-form select{border:1px solid #dce3ed;border-radius:6px;padding:10px;background:#fff;color:#26344c;min-width:150px;flex:1}.entry-form .primary{flex:0 0 auto}.score-form input{min-width:135px}.check{display:flex!important;align-items:center;gap:6px!important;color:#657188!important;white-space:nowrap;padding:7px}.check input{min-width:auto!important;flex:0!important}.form-message{padding:10px 12px;background:#edf4ff;color:#315fbb;border-radius:6px;font-size:12px}.data-table{display:grid}.data-row{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:15px;align-items:center;padding:14px 5px;border-bottom:1px solid #eef2f7;color:#68758a}.data-row:last-child{border-bottom:0}.data-row b{color:#27344c}.data-row strong{text-align:right}.ticket-row{grid-template-columns:1fr 1fr 1.3fr .7fr auto}.small-button{border:1px solid #f0b294;background:#fff8f4;color:#c56a38;border-radius:5px;padding:6px 8px;font-size:11px;cursor:pointer}.invalid{color:#c85f32}.published{color:#14825d;background:#e6f7f0;padding:5px 9px;border-radius:20px;font-size:11px}.draft{color:#77849a;background:#f0f3f7;padding:5px 9px;border-radius:20px;font-size:11px}@media(max-width:700px){.entry-form{display:grid}.entry-form input,.entry-form select{width:100%}.data-row{grid-template-columns:1fr 1fr}.data-row strong{grid-column:2;text-align:right}.ticket-row{grid-template-columns:1fr 1fr}.ticket-row .small-button{grid-column:1/3}.score-form input{min-width:0}}
-.bulk-user-form{padding:6px 0 4px}.bulk-user-head,.bulk-user-row{display:grid;grid-template-columns:1.3fr 1.4fr 1fr 1.5fr 1.2fr 50px;gap:10px;align-items:center}.bulk-user-head{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#8c98aa;padding:4px 2px 10px}.bulk-user-row{padding:7px 0;border-bottom:1px solid #f3f5f9}.bulk-user-row input,.bulk-user-row select{border:1px solid #dce3ed;border-radius:6px;padding:9px;background:#fff;color:#26344c;width:100%;min-width:0}.bulk-user-row .small-button{justify-self:center;display:inline-flex;align-items:center;justify-content:center;padding:8px;color:#c85f32}.bulk-user-actions{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}@media(max-width:900px){.bulk-user-head{display:none}.bulk-user-row{grid-template-columns:1fr 1fr;grid-auto-rows:auto;row-gap:8px;padding-bottom:14px;margin-bottom:6px}.bulk-user-row .small-button{grid-column:1/3;width:max-content;justify-self:start}.bulk-user-actions{flex-direction:column;align-items:stretch}}
-:root{--ink:#16233c;--muted:#758198;--line:#e8edf5;--blue:#2768f5;--bg:#f7f9fc}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px 'DM Sans',sans-serif}button,input{font:inherit}.app-shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:248px;background:#111f3a;color:#d3daea;display:flex;z-index:10;flex-direction:column;transition:.25s;overflow-y:auto}.side-head{height:64px;display:flex;align-items:center;padding:0 25px}.side-logo{font:700 18px Manrope;color:#fff}.side-logo span{color:#7ca4ff;font-size:23px}.side-logo i{color:#78a2ff;font-style:normal}.nav-label{font-size:9px;letter-spacing:1.2px;color:#71809a;padding:12px 24px 5px;margin:0}nav button{border:0;color:#c0c9d9;background:transparent;width:100%;padding:8px 24px;font-size:13px;display:flex;gap:10px;align-items:center;text-align:left;cursor:pointer;border-left:3px solid transparent}nav button:hover,nav .nav-active{background:#1c3054;color:white;border-left-color:#5f91ff}.side-user{margin:auto 16px 12px;border-top:1px solid #273754;padding:10px 5px 0;display:flex;align-items:center;gap:9px}.side-user div{display:grid;gap:2px;flex:1}.side-user b{font-size:12px;color:#fff}.side-user small{font-size:10px;color:#8997ad}.side-user button{background:transparent;border:0;color:#a5b1c6;cursor:pointer}.avatar{width:34px;height:34px;border-radius:50%;background:#dfe9ff;color:#3569d5;display:inline-grid;place-items:center;font-weight:700;font-size:11px}.avatar.small{width:28px;height:28px;margin-right:8px;font-size:9px}.workspace{margin-left:248px}header{height:84px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 40px;justify-content:space-between}h1,h2,h3{font-family:Manrope;margin:0;color:#15223b}.crumb,.eyebrow{font-size:10px;letter-spacing:1px;color:#8490a5;margin:0 0 5px}.header-right{display:flex;align-items:center;gap:18px}.date{color:#69758a;font-size:12px;display:flex;gap:7px;align-items:center}.bell,.menu-btn{border:0;background:#fff;position:relative;color:#526075;cursor:pointer}.bell i{position:absolute;width:6px;height:6px;background:#f55262;border-radius:50%;right:1px;top:0}.menu-btn,.mobile-close{display:none}.content{max-width:1320px;padding:36px 40px 55px;margin:auto}.welcome{display:flex;justify-content:space-between;align-items:end;margin-bottom:28px}.welcome h2,.module-hero h2{font-size:25px}.welcome p:not(.eyebrow),.module-hero>p{margin:8px 0 0;color:var(--muted)}.month-select{color:var(--muted);font-size:11px;display:grid;gap:5px}.month-select input{border:1px solid var(--line);border-radius:7px;padding:8px;background:white;color:var(--ink)}.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}.stat-card{background:white;border:1px solid var(--line);border-radius:10px;padding:20px;box-shadow:0 2px 8px #14244a05}.stat-card p{margin:0;color:#6d798d}.stat-card h3{font-size:25px;margin:10px 0 7px}.stat-card small{color:#98a3b4}.stat-card.blue h3{color:#2768f5}.stat-card.purple h3{color:#7655dd}.stat-card.green h3{color:#1ba97c}.stat-card.orange h3{color:#ed8a34}.grid-two{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-bottom:18px}.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:18px}.panel-head{display:flex;justify-content:space-between;align-items:start;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:8px}.panel h3{font-size:16px}.panel-head p{color:#8490a5;margin:4px 0 0;font-size:12px}.status{font-size:11px;padding:5px 9px;border-radius:20px}.good{color:#14825d;background:#e6f7f0}.risk{color:#c15a25;background:#fff1e9}.metric{display:grid;grid-template-columns:155px 1fr auto;gap:13px;align-items:center;padding:14px 0;border-bottom:1px solid #f0f3f7}.metric:last-child{border:0}.metric div:first-child{display:grid;gap:3px}.metric small{color:#9aa5b5;font-size:10px}.metric b{font-size:12px}.metric strong{text-align:right;font-size:12px;white-space:nowrap;min-width:0}.bar{height:7px;border-radius:10px;background:#edf1f7;overflow:hidden}.bar i{display:block;height:100%;background:#4380f9;border-radius:inherit}.ai-panel{background:linear-gradient(145deg,#172b52,#243e6e);border:0;color:#d4e2ff;position:relative;overflow:hidden;padding:27px}.ai-panel h3{color:#fff;font-size:19px;margin-bottom:10px}.ai-panel p:not(.eyebrow){line-height:1.6}.ai-panel ul{padding-left:18px;font-size:12px;line-height:2}.ai-badge{position:absolute;right:-13px;top:-19px;width:94px;height:94px;border:1px solid #668cff;border-radius:50%;display:grid;place-items:center;font:700 23px Manrope;color:#82a5ff}.secondary,.text-button{border:1px solid #536f9f;background:transparent;color:#dce8ff;padding:9px 13px;border-radius:6px;cursor:pointer;font-size:12px}.text-button{border:0;color:var(--blue);padding:0}.table-row{display:grid;grid-template-columns:60px 1.6fr 1.4fr .7fr .8fr;align-items:center;padding:11px 4px;border-bottom:1px solid #f0f3f7;color:#556277;font-size:12px}.table-row>span:nth-child(2){display:flex;align-items:center;color:#26344c;font-weight:600}.table-header{font-size:10px;color:#9ca7b8;letter-spacing:.6px;text-transform:uppercase}.table-row:last-child{border:0}.empty{text-align:center;padding:22px;color:#8490a5}.schedule-days{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}.schedule-days div{border-radius:7px;background:#f5f8fd;text-align:center;padding:13px 5px;display:grid;gap:6px}.schedule-days b{font-size:11px}.schedule-days span{font-size:10px;color:#68758c}.module-hero{background:linear-gradient(100deg,#15284a,#2858a0);padding:37px;color:#d5e4ff;border-radius:11px;margin-bottom:20px}.module-hero h2{color:#fff}.module-hero .eyebrow{color:#a9c2f7}.primary{width:100%;border:0;background:#2868f5;color:white;border-radius:7px;padding:12px 14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}.primary.compact{margin-top:20px;width:auto}.empty-panel{border:1px dashed #c8d2e1;border-radius:10px;background:#fff;text-align:center;padding:60px;color:#7d899d}.empty-panel svg{color:#5f91ff}.empty-panel h3{margin:13px 0 7px}.empty-panel p{margin:auto;max-width:460px}.login-shell{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.brand-panel{padding:12vw;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,#10223f,#204b89);color:#d7e6ff}.brand-mark{height:58px;width:58px;display:grid;place-items:center;background:#4b7df0;border-radius:15px;margin-bottom:45px}.brand-panel h1{font-size:43px;max-width:420px;color:white;line-height:1.15}.brand-panel>p:not(.eyebrow){max-width:430px;line-height:1.7;color:#b6c9e7;margin:17px 0 35px}.feature-row{display:flex;gap:14px;margin:9px 0;align-items:center}.feature-row>span{font:700 12px Manrope;color:#7da1e6}.feature-row div{display:grid;gap:4px}.feature-row small{color:#91a8cd}.login-panel{display:grid;place-items:center;background:white}.login-panel form{width:min(370px,82%)}.login-logo{display:flex;gap:9px;align-items:center;font-size:18px;color:#213d6d;margin-bottom:55px}.login-logo svg{color:#3b71e9}.login-logo em{font-style:normal;color:#4e79e6}.login-panel h2{font-size:27px}.muted{color:#7d899b;margin:8px 0 30px}.login-panel label{display:grid;gap:7px;font-size:12px;font-weight:600;color:#4c596f;margin:15px 0}.login-panel input{border:1px solid #dce3ed;border-radius:6px;padding:12px;outline-color:#4e79e6}.secure{display:flex;align-items:center;justify-content:center;gap:6px;color:#98a3b4;font-size:11px;margin-top:18px}.error{color:#d44552;font-size:12px}.mobile-close{background:transparent;color:white;border:0}@media(max-width:950px){.summary-grid{grid-template-columns:repeat(2,1fr)}.grid-two{grid-template-columns:1fr}.date{display:none}}@media(max-width:700px){.sidebar{transform:translateX(-100%)}.sidebar.open{transform:translateX(0);box-shadow:20px 0 30px #0004}.workspace{margin-left:0}header{padding:0 18px}.content{padding:24px 17px}.menu-btn,.mobile-close{display:block}.welcome{align-items:start;gap:15px;flex-direction:column}.header-right{gap:10px}.header-right>.avatar{display:none}.summary-grid{grid-template-columns:1fr 1fr;gap:10px}.stat-card{padding:14px}.stat-card h3{font-size:19px}.metric{grid-template-columns:120px 1fr 45px;gap:7px}.table-row{grid-template-columns:42px 1.5fr .7fr}.table-row>span:nth-child(3),.table-row>span:nth-child(5){display:none}.schedule-days{grid-template-columns:repeat(4,1fr)}.login-shell{grid-template-columns:1fr}.brand-panel{display:none}.login-panel{min-height:100vh}}
-.scorecards-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}@media(max-width:900px){.scorecards-grid{grid-template-columns:1fr}}
-.reliability-unified .panel-head{align-items:start}
-.reliability-attendance-entry{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:4px;display:grid;gap:14px}
-.reliability-calendar-controls{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.reliability-calendar-controls select{border:1px solid #d6dfeb;border-radius:6px;padding:9px;background:#fff;color:#253957}
-@media(max-width:700px){.reliability-unified .panel-head{flex-direction:column;align-items:start;gap:12px}}
-/* --- Reliability panel: labeled fields (append to app/globals.css) --- */
-.field-label{display:grid;gap:4px;font-size:10px;font-weight:700;text-transform:uppercase;color:#8c98aa}
-.field-label input,.field-label select{font:13px 'DM Sans',sans-serif;border:1px solid #dce3ed;border-radius:6px;padding:10px;background:#fff;color:#26344c}
-.calendar-controls-title{width:100%;margin:0 0 4px;font-size:11px;font-weight:700;text-transform:uppercase;color:#7d899d}
-.form-hint{font-size:12px;color:#9aa5b5;margin:-6px 0 10px}
-.exam-question-form{display:grid;grid-template-columns:1fr;gap:14px;padding:14px 0 20px;max-width:640px}
-.exam-question-form textarea{min-height:80px;resize:vertical;border:1px solid #dce3ed;border-radius:6px;padding:10px;font:13px 'DM Sans',sans-serif;color:#26344c}
-.exam-question-form input,.exam-question-form select{border:1px solid #dce3ed;border-radius:6px;padding:10px;background:#fff;color:#26344c;font:13px 'DM Sans',sans-serif}
-.exam-points-field{max-width:140px}
-.exam-choices-block{display:grid;gap:8px}
-.exam-choices-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
-.exam-correct-answer{max-width:220px}
-.exam-add-question-btn{width:max-content;padding:11px 20px}
-@media(max-width:700px){.exam-choices-grid{grid-template-columns:1fr}.exam-points-field,.exam-correct-answer{max-width:none}}
-/* ---------- APPEND THIS BLOCK TO THE END OF app/globals.css ---------- */
-.ticket-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
-.ticket-table{width:100%;border-collapse:collapse;font-size:12px;min-width:1400px}
-.ticket-table thead{background:#f5f8fd}
-.ticket-table th{text-align:left;padding:11px 12px;color:#6d798d;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:#f5f8fd}
-.ticket-table td{padding:11px 12px;border-bottom:1px solid #f0f3f7;color:#26344c;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
-.ticket-table tbody tr:last-child td{border-bottom:0}
-.ticket-table tbody tr:hover{background:#f9fbfd}
-.ticket-table td.tt-status-valid{color:#14825d;font-weight:700}
-.ticket-table td.tt-status-invalid{color:#c85f32;font-weight:700}
-@media(max-width:700px){.ticket-table{font-size:11px}}
-.calendar-day{min-height:104px;align-content:start;gap:6px}
-.cd-fields{display:grid;gap:3px;text-align:left;width:100%}
-.cd-scheduled{color:#2564bf;font-weight:600}
-.cd-scheduled span{color:#29415f;font-weight:400;margin-left:3px}
-.cd-timein{color:#1ba97c;font-weight:600}
-.cd-timein span{color:#29415f;font-weight:400;margin-left:3px}
-.cd-timeout{color:#ed8a34;font-weight:600}
-.cd-timeout span{color:#29415f;font-weight:400;margin-left:3px}
-@media(max-width:700px){.calendar-day{min-height:96px}}
+'use client';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileUp, LayoutDashboard, LogOut, Menu, Plus, ShieldCheck, TicketCheck, Trash2, Trophy, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+
+type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
+type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;kpi_grade:number|null;profiles?:{full_name:string;job_title:string}};
+type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
+// Unified ticket record — one row backs both the Ticket Monitoring and Ticket Reported
+// tabs. A single "Ticket Compliance" upload populates every field here; Monitoring
+// filters by ticket_state (open states only), Reported looks at compliance_count.
+type TicketRecord={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at:string;reported_at?:string|null;compliance_count?:string|null;remarks:string;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
+type Exam={id:string;title:string;description?:string;is_published:boolean;exam_month:string;created_at:string};
+type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string;points:number};
+type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
+type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:number;total_points:number;score_percentage:number;answers:Record<string,string>;completed_at:string;profiles?:{full_name:string}};
+type QaReview={id:string;profile_id:string;review_date:string;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;total_score:number;profiles?:{full_name:string}};
+type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
+type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
+type JobScore={id:string;profile_id:string;score_month:string;escalation_support_responsiveness?:number;service_level_responsiveness?:number;reliability?:number;knowledge_check?:number;ticket_quality_resolution?:number;team_attendance_reliability?:number;coaching_monitoring_compliance?:number;ticket_handling_quality?:number;mttr?:number;kpi_score?:number;profiles?:{full_name:string;job_title:string}};
+// Per job-title metric list: [label, field key, weight label]. Field keys map 1:1 to columns
+// on kpi_scores (Service Desk Agent) or job_kpi_scores (everyone else).
+const JOB_METRIC_CONFIG: Record<string,[string,string,string][]> = {
+  'Service Desk Agent': [['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket compliance','ticket_compliance','20% weight'],['Communication QA','communication_qa','10% weight'],['MTTR','mttr','10% weight'],['First response','first_response_time','20% weight']],
+  'Sr. Service Desk Agent': [['Escalation support responsiveness','escalation_support_responsiveness','20% weight'],['Service level & responsiveness','service_level_responsiveness','20% weight'],['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket quality / resolution time','ticket_quality_resolution','10% weight'],['MTTR','mttr','10% weight']],
+  'Shift Supervisor': [['Escalation support responsiveness','escalation_support_responsiveness','15% weight'],['Service level & responsiveness','service_level_responsiveness','25% weight'],['Team attendance & reliability','team_attendance_reliability','20% weight'],['Coaching monitoring compliance','coaching_monitoring_compliance','20% weight'],['MTTR','mttr','10% weight'],['Ticket quality / resolution time','ticket_quality_resolution','10% weight']],
+  'Head': [['Ticket handling & quality','ticket_handling_quality','30% weight'],['Team attendance & reliability','team_attendance_reliability','30% weight'],['Service level & responsiveness','service_level_responsiveness','25% weight'],['MTTR','mttr','15% weight']]
+};
+function metricValue(row:Record<string,unknown>|undefined, field:string):number{return Number((row as Record<string,unknown>|undefined)?.[field] ?? 0)}
+type RankRow={id:string;profile_id:string;full_name:string;job_title:string;kpi_score:number;score_month:string};
+function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):RankRow[]{
+  const filt=<T extends {score_month:string}>(arr:T[])=>month?arr.filter(s=>s.score_month?.slice(0,7)===month):arr;
+  const sd=filt(scores).map(s=>({id:s.id,profile_id:s.profile_id,full_name:s.profiles?.full_name||'Unassigned',job_title:s.profiles?.job_title||'Service Desk Agent',kpi_score:Number(s.kpi_score)||0,score_month:s.score_month}));
+  const jb=filt(jobScores).map(s=>({id:s.id,profile_id:s.profile_id,full_name:s.profiles?.full_name||'Unassigned',job_title:s.profiles?.job_title||'',kpi_score:Number(s.kpi_score)||0,score_month:s.score_month}));
+  return [...sd,...jb].sort((a,b)=>b.kpi_score-a.kpi_score);
+}
+function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
+const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
+const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
+const ticketStates=['New','Open','Endorsed - FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
+
+// Real ServiceNow exports sometimes use slightly different wording for the same
+// state (e.g. "Open" instead of "Opened", "Endorsed - FSM" instead of "Endorsed to
+// FSM"). This maps any known variant to the canonical label above so counts aren't
+// silently missed just because of wording differences.
+function stateKey(s:string):string{
+  return s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+}
+const OPEN_STATE_ALIAS_KEYS: Record<string,string> = {
+  'new': 'New',
+  'open': 'Open',
+  'opened': 'Open',
+  'endorsed fsm': 'Endorsed - FSM',
+  'endorsed to fsm': 'Endorsed - FSM',
+  'endorsed - fsm': 'Endorsed - FSM',
+  'in progress': 'In Progress',
+  'on hold': 'On Hold',
+  'awaiting client': 'Awaiting Client',
+  'awaiting 3rd party': 'Awaiting 3rd Party',
+  'awaiting fsm': 'Awaiting FSM',
+  'permit tpmo': 'PERMIT - TPMO',
+  'permit - tpmo': 'PERMIT - TPMO',
+  'permit rta': 'PERMIT - RTA',
+  'permit - rta': 'PERMIT - RTA',
+  'permit lgu': 'PERMIT - LGU',
+  'permit - lgu': 'PERMIT - LGU',
+  'for continuation': 'For Continuation'
+};
+// Returns the canonical open-state label for a raw ticket_state value, or null if
+// the ticket isn't in an open state at all (e.g. Closed, Resolved, Cancelled).
+function canonicalOpenState(raw:string):string|null{
+  return OPEN_STATE_ALIAS_KEYS[stateKey(raw)] ?? null;
+}
+const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
+const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
+
+const RATING_LABELS: Record<number,string> = {1:'Exceptional',2:'Exceeds Expectation',3:'Meets Expectation',4:'Needs Improvement',5:'Unsatisfactory'};
+
+function ratingReliability(pct:number):number{ if(pct>=100)return 1; if(pct>=97)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingHeadReliability(pct:number):number{ if(pct>=98)return 1; if(pct>=97)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingFirstResponseMinutes(min:number):number{ if(min<=5)return 1; if(min<=10)return 2; if(min<=20)return 3; if(min<=30)return 4; return 5; }
+function ratingServiceLevelMinutes(min:number):number{ if(min<=15)return 1; if(min<=20)return 2; if(min<=30)return 3; if(min<=45)return 4; return 5; }
+function ratingCompliancePct(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=91)return 4; return 5; }
+function ratingCommunicationQA(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingMTTR(pct:number):number{ if(pct>=90)return 1; if(pct>=85)return 2; if(pct>=80)return 3; if(pct>=75)return 4; return 5; }
+function ratingEscalationSupport(pct:number):number{ if(pct>=100)return 1; if(pct>=98)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingCoachingCompliance(pct:number):number{ if(pct>=100)return 1; if(pct>=96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+
+// Status label for the 1-5 scale kpi_grade column (Service Desk Agent only), mirroring
+// the reference app's statusFor(): lower grade = better performance.
+function gradeStatus(grade: number | null): { text: string; className: string } {
+  if (grade == null) return { text: 'Needs Data', className: '' };
+  if (grade <= 1.5) return { text: 'Top', className: 'status good' };
+  if (grade <= 2.5) return { text: 'Passing', className: 'status good' };
+  if (grade <= 3.5) return { text: 'Watchlist', className: 'status risk' };
+  return { text: 'Needs Coaching', className: 'status risk' };
+}
+
+function getMetricRating(jobTitle:string, field:string, row:Record<string,unknown>|undefined):{rating:number;label:string}|null{
+  if(!row) return null; // no scorecard for this month yet — don't fabricate a rating
+  const num=(k:string)=>Number((row as Record<string,unknown>|undefined)?.[k] ?? NaN);
+  let rating:number|null=null;
+  if(field==='reliability') rating = jobTitle==='Head' ? ratingHeadReliability(num('reliability')) : ratingReliability(num('reliability'));
+  else if(field==='first_response_time'){ const min=num('avg_response_minutes'); if(!isNaN(min)) rating=ratingFirstResponseMinutes(min); }
+  else if(field==='service_level_responsiveness'){ const min=num('service_level_minutes'); if(!isNaN(min)) rating=ratingServiceLevelMinutes(min); }
+  else if(field==='ticket_compliance'||field==='knowledge_check'||field==='ticket_quality_resolution'||field==='ticket_handling_quality'){ const v=num(field); if(!isNaN(v)) rating=ratingCompliancePct(v); }
+  else if(field==='communication_qa'){ const v=num(field); if(!isNaN(v)) rating=ratingCommunicationQA(v); }
+  else if(field==='mttr'){ const v=num(field); if(!isNaN(v)) rating=ratingMTTR(v); }
+  else if(field==='escalation_support_responsiveness'){ const v=num(field); if(!isNaN(v)) rating=ratingEscalationSupport(v); }
+  else if(field==='coaching_monitoring_compliance'){ const v=num(field); if(!isNaN(v)) rating=ratingCoachingCompliance(v); }
+  if(rating==null) return null;
+  return {rating,label:RATING_LABELS[rating]};
+}
+
+function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
+  const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
+  const affected=['SL','EL','ABS'];
+  const monthSchedules=schedules.filter(s=>s.profile_id===profileId && s.shift_date.slice(0,7)===month);
+  if(!monthSchedules.length) return {score:100,scheduledDays:0};
+  let scheduledHours=0, workedHours=0;
+  for(const s of monthSchedules){
+    const code=s.attendance_code||'';
+    // Excused codes are excluded from the computation entirely — 0 contribution on
+    // both sides — rather than counted as full credit on both sides.
+    if(excused.includes(code)) continue;
+    scheduledHours += code==='HD EL' ? 4 : 8;
+    if(code==='HD EL'){ workedHours+=4; continue }
+    if(affected.includes(code)){ continue }
+	 const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
+		if(!att?.login_at||!att?.logout_at) continue;
+		const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
+			let hrs=Math.min(8,(logoutAt.getTime()-loginAt.getTime())/3600000); // cap raw worked time first
+		if(s.start_time){
+		  const [sh,sm]=s.start_time.split(':').map(Number);
+		  const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
+		  hrs-=lateMinutes/60; // then apply the late penalty
+		}
+		workedHours+=Math.max(0,hrs);
+  }
+  return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
+}
+
+export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
+ const [takeExamId,setTakeExamId]=useState<string|null>(null);
+ const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
+ // Notification source: any published exam this agent hasn't completed yet.
+ const pendingExams=useMemo(()=>{
+   if(isAdmin) return [];
+   const attempted=new Set(examAttempts.filter(a=>a.profile_id===user?.id).map(a=>a.exam_id));
+   return exams.filter(x=>x.is_published && !attempted.has(x.id));
+ },[exams,examAttempts,isAdmin,user]);
+ const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
+ async function logout(){await createClient().auth.signOut();router.replace('/login')}
+ return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span> ENT <i>KPI</i></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav><p className="nav-label">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav>{isAdmin&&<><p className="nav-label">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')}><ClipboardCheck size={18}/>All KPI Scorecards</button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')}><UserPlus size={18}/>Add team members</button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')}><Users size={18}/>Team accounts</button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')}><FileUp size={18}/>Import KPI data</button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
+}
+
+// Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
+// "Take exam" jumps straight to the Knowledge Check tab and opens that exam. "Later"
+// just dismisses it for this browser session — it reappears next time they sign in,
+// since it's still genuinely pending.
+function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:	string)=>void;onLater:(id:string)=>void}){
+  const [open,setOpen]=useState(false);
+  return <div style={{position:'relative'}}>
+    <button className="bell" onClick={()=>setOpen(o=>!o)}>
+      <Bell size={19}/>
+      {pendingExams.length>0&&<i/>}
+    </button>
+    {open&&<div className="panel" style={{position:'absolute',right:0,top:38,width:300,zIndex:20,padding:14,boxShadow:'0 10px 30px #14244a22'}}>
+      <b style={{fontSize:12,color:'#8c98aa',textTransform:'uppercase'}}>Knowledge checks</b>
+      {pendingExams.length?pendingExams.map(x=>
+        <div key={x.id} style={{borderTop:'1px solid #eef2f7',padding:'10px 0'}}>
+          <b style={{display:'block',fontSize:13}}>{x.title}</b>
+          <p style={{margin:'4px 0 8px',fontSize:12,color:'#77849a'}}>{x.description||'A new knowledge check has been published.'}</p>
+          <div style={{display:'flex',gap:8}}>
+            <button className="small-button" style={{color:'#2564bf',borderColor:'#a8c7ff',background:'#eaf2ff'}} onClick={()=>{onTake(x.id);setOpen(false)}}>Take exam</button>
+            <button className="small-button" onClick={()=>onLater(x.id)}>Later</button>
+          </div>
+        </div>
+      ):<p style={{fontSize:12,color:'#9aa5b5',padding:'10px 0'}}>No pending knowledge checks.</p>}
+    </div>}
+  </div>
+}
+function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];month:string;setMonth:(x:string)=>void}){
+  const isAdmin=user?.role==='admin';
+  const combined=combinedRanking(scores,jobScores,month);
+
+  const [selectedAgentId,setSelectedAgentId]=useState<string>(isAdmin?(members[0]?.id||''):(user?.id||''));
+
+  // Keep the selection valid if the team list changes (e.g. a member is removed).
+  useEffect(()=>{
+    if(isAdmin && members.length && !members.some(m=>m.id===selectedAgentId)){
+      setSelectedAgentId(members[0].id);
+    }
+  },[members,isAdmin,selectedAgentId]);
+
+  const currentProfileId=isAdmin?selectedAgentId:user?.id;
+  const selectedMember=members.find(m=>m.id===currentProfileId);
+  const current=combined.find(s=>s.profile_id===currentProfileId);
+  const currentJobTitle=current?.job_title||selectedMember?.job_title||user?.job_title||'Service Desk Agent';
+
+  const top=[...combined].sort((a,b)=>b.kpi_score-a.kpi_score).slice(0,5);
+  const average=combined.length?combined.reduce((a,s)=>a+s.kpi_score,0)/combined.length:0;
+
+  // Scorecard automatically switches source table AND metric config based on
+  // the selected agent's job title (kpi_scores for Service Desk Agent, job_kpi_scores
+  // for Sr. Agent / Shift Supervisor / Head).
+  const currentRaw:Record<string,unknown>|undefined = currentJobTitle==='Service Desk Agent'
+    ? scores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month)
+    : jobScores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month);
+
+  const metricConfig=JOB_METRIC_CONFIG[currentJobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+
+  return <div className="content">
+    <div className="welcome">
+      <div>
+        <p className="eyebrow">{isAdmin?'TEAM PERFORMANCE':'PERSONAL PERFORMANCE'}</p>
+        <h2>{isAdmin?'ServiceDesk KPI command center':'Your monthly KPI scorecard'}</h2>
+        <p>Monitor performance, identify risks, and take action.</p>
+      </div>
+      <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+        {isAdmin&&<label className="month-select">Agent name
+          <select value={selectedAgentId} onChange={e=>setSelectedAgentId(e.target.value)}>
+            {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+          </select>
+        </label>}
+        <label className="month-select">Job title
+          <input value={currentJobTitle} disabled/>
+        </label>
+        <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+      </div>
+    </div>
+    <section className="summary-grid">
+      <Card title="KPI score" value={pct(current?.kpi_score??0)} note="Overall weighted score" tone="blue"/>
+      {currentJobTitle==='Service Desk Agent'&&<Card title="KPI grade" value={(currentRaw as Score|undefined)?.kpi_grade!=null?Number((currentRaw as Score).kpi_grade).toFixed(2):'—'} note={gradeStatus((currentRaw as Score|undefined)?.kpi_grade??null).text} tone="purple"/>}
+      <Card title={isAdmin?'Team average':'Current rank'} value={isAdmin?pct(average):`#${Math.max(1,combined.findIndex(s=>s.profile_id===user?.id)+1)}`} note="Current reporting month" tone="purple"/>
+      <Card title="Top performer" value={top[0]?.full_name?.split(' ')[0]||'—'} note={top[0]?pct(top[0].kpi_score):'No scores yet'} tone="green"/>
+      <Card title="Needs review" value={combined.filter(s=>s.kpi_score<90).length.toString()} note="Scores below 90%" tone="orange"/>
+    </section>
+    <section className="grid-two">
+      <article className="panel">
+        <div className="panel-head">
+          <div>
+            <h3>KPI scorecard</h3>
+            <p>{currentJobTitle} — monthly measure breakdown{isAdmin&&selectedMember?` — ${selectedMember.full_name}`:''}</p>
+          </div>
+          <span className="status good">On track</span>
+        </div>
+        <div className="metric-list">
+          {metricConfig.map(([l,field,w])=>{
+            const v=metricValue(currentRaw,field);
+            const rating=getMetricRating(currentJobTitle,field,currentRaw);
+            return <div className="metric" key={String(l)}>
+              <div><b>{l}</b><small>{w}</small></div>
+              <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>
+              <strong>{pct(Number(v??0))}{rating?` · ${rating.rating} — ${rating.label}`:''}</strong>
+            </div>
+          })}
+        </div>
+      </article>
+      <article className="panel ai-panel">
+        <div className="ai-badge">AI</div>
+        <p className="eyebrow">INTELLIGENCE BRIEF</p>
+        <h3>Performance summary</h3>
+        <p>{Number(current?.kpi_score??0)>=90?'Performance is steady. Continue protecting response-time and reliability standards.':'Record KPI data to generate tailored performance insights.'}</p>
+        <ul><li>Review open ticket aging weekly.</li><li>Protect attendance and shift compliance.</li><li>Keep first response below target.</li></ul>
+      </article>
+    </section>
+    <Ranking scores={top}/>
+  </div>
+}
+function Ranking({scores}:{scores:RankRow[]}){return <section className="panel ranking"><div className="panel-head"><div><h3>Team ranking</h3><p>Ranked by weighted KPI score</p></div></div><div className="rank-table"><div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>{scores.length?scores.map((s,i)=><div className="table-row" key={s.id}><b>0{i+1}</b><span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span><span>{s.job_title||'ServiceDesk Agent'}</span><b>{pct(s.kpi_score)}</b><span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span></div>):<p className="empty">No KPI scores recorded for this period.</p>}</div></section>}
+function RankingByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const all=combinedRanking(scores,jobScores,month);
+  const jobTitles=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'];
+  return <div className="content">
+    <div className="roster-title">
+      <div><p className="eyebrow">KPI RANKING</p><h2>Team ranking by role</h2><p>Ranked by weighted KPI score, grouped by job title.</p></div>
+      <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+    </div>
+    {jobTitles.map(title=>{
+      const rows=all.filter(r=>r.job_title===title).sort((a,b)=>b.kpi_score-a.kpi_score);
+      return <RoleRanking key={title} title={title} rows={rows}/>;
+    })}
+  </div>
+}
+
+function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
+  return <section className="panel ranking">
+    <div className="panel-head"><div><h3>{title}</h3><p>Ranked by weighted KPI score</p></div></div>
+    <div className="rank-table">
+      <div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>
+      {rows.length?rows.map((s,i)=>
+        <div className="table-row" key={s.id}>
+          <b>0{i+1}</b>
+          <span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span>
+          <span>{s.job_title}</span>
+          <b>{pct(s.kpi_score)}</b>
+          <span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span>
+        </div>
+      ):<p className="empty">No KPI scores recorded for this period.</p>}
+    </div>
+  </section>
+}
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+  if(p.tab==='Add team members')return <AddUsersForm/>;
+  if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
+  if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;
+  if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;
+  if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;
+  if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;
+  if(p.tab==='Ticket compliance')return <TicketCompliance admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
+  if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
+  if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
+  if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;
+  if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
+  if(p.tab==='Team accounts')return <Accounts {...p}/>;
+  return <KpiForm {...p}/>
+}
+function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>} 
+function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[]}){
+  const [rows,setRows]=useState<TicketRecord[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [agentId,setAgentId]=useState('');
+  const [search,setSearch]=useState('');
+
+  useEffect(()=>{
+    let cancelled=false;
+    setLoading(true);
+    (async()=>{
+      const pageSize=1000;
+      let all:TicketRecord[]=[];
+      let from=0;
+      const client=createClient();
+      try{
+        while(true){
+          const {data,error}=await client
+            .from('ticket_compliance_records')
+            .select('*, profiles(full_name)')
+            .order('opened_at',{ascending:false})
+            .range(from,from+pageSize-1);
+          if(error) throw error;
+          if(!data||data.length===0) break;
+          all=all.concat(data as unknown as TicketRecord[]);
+          if(data.length<pageSize) break;
+          from+=pageSize;
+          if(all.length>=20000) break;
+        }
+        if(!cancelled){setRows(all);setLoading(false)}
+      }catch(err){
+        if(!cancelled){setError(err instanceof Error?err.message:'Failed to load tickets.');setLoading(false)}
+      }
+    })();
+    return ()=>{cancelled=true};
+  },[]);
+
+  const roleScoped=admin?rows:rows.filter(t=>t.profile_id===user?.id);
+  const agentScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+  const q=search.trim().toLowerCase();
+  const searched=q
+    ? agentScoped.filter(t=>t.ticket_number.toLowerCase().includes(q)||(t.short_description||'').toLowerCase().includes(q))
+    : agentScoped;
+
+  async function updateRemarks(id:string,value:string){
+    const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
+    if(!error) setRows(rs=>rs.map(r=>r.id===id?{...r,remarks:value}:r));
+  }
+
+  return <div className="content">
+    <section className="ticket-kpis">
+      <Card title="Total tickets loaded" value={String(rows.length)} note={loading?'Loading…':'All records, unfiltered by month'} tone="blue"/>
+      <Card title="Matching filter" value={String(searched.length)} note={agentId||search?'Filtered view':'All tickets'} tone="purple"/>
+    </section>
+    <section className="reliability-calendar-controls" style={{marginBottom:4}}>
+      {admin&&<label className="field-label">Agent
+        <select value={agentId} onChange={e=>setAgentId(e.target.value)}>
+          <option value="">All agents</option>
+          {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+        </select>
+      </label>}
+      <label className="field-label">Search
+        <input type="text" placeholder="Ticket # or description" value={search} onChange={e=>setSearch(e.target.value)}/>
+      </label>
+    </section>
+    {error&&<p className="form-message">{error}</p>}
+    <section className="panel">
+      <div className="panel-head">
+        <div><h3>All tickets</h3><p>Every ticket record, independent of reporting month.</p></div>
+      </div>
+      {loading
+        ? <p className="empty">Loading tickets…</p>
+        : searched.length
+          ? <FullTicketTable rows={searched} admin={admin} updateRemarks={updateRemarks}/>
+          : <p className="empty">No tickets match the current filters.</p>}
+    </section>
+  </div>
+}
+function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
+  const all=combinedRanking(scores,jobScores);
+  const jobTitles=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'];
+  return <div className="content">
+    <div className="roster-title">
+      <div><p className="eyebrow">QUARTERLY KPI</p><h2>Quarterly KPI review by role</h2><p>Average of published monthly scorecards, grouped by job title.</p></div>
+    </div>
+    {jobTitles.map(title=>{
+      const rows=all.filter(r=>r.job_title===title);
+      return <RoleQuarterly key={title} title={title} rows={rows}/>;
+    })}
+  </div>
+}
+
+function RoleQuarterly({title,rows}:{title:string;rows:RankRow[]}){
+  const q=useMemo(()=>{
+    const result:Record<string,number[]>={};
+    rows.forEach(s=>{
+      const d=new Date(s.score_month);
+      const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;
+      (result[k]??=[]).push(s.kpi_score);
+    });
+    return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}));
+  },[rows]);
+  return <section className="panel">
+    <div className="panel-head"><div><h3>{title}</h3><p>Average of published monthly scorecards</p></div></div>
+    <div className="data-table">
+      {q.length?q.map(x=>
+        <div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>
+      ):<p className="empty">No quarterly KPI records available yet.</p>}
+    </div>
+  </section>
+}
+function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
+
+/* ---------- TICKET COMPLIANCE (shared table, two filtered views) ---------- */
+function normalizeState(s:string):string{
+  return s.trim().toLowerCase().replace(/\s+/g,' ');
+}
+function normalizeHeader(h:string){return h.toLowerCase().replace(/[^a-z]/g,'')}
+function getField(row:Record<string,unknown>, name:string){
+  const target=normalizeHeader(name);
+  const key=Object.keys(row).find(k=>normalizeHeader(k)===target);
+  return key?row[key]:null;
+}
+function extractErrorMessage(err:unknown):string{
+  if(err instanceof Error) return err.message;
+  if(err && typeof err==='object'){
+    const e=err as Record<string,unknown>;
+    const parts=[e.message,e.details,e.hint].filter((x):x is string=>typeof x==='string'&&x.length>0);
+    if(parts.length) return parts.join(' — ');
+    try{return JSON.stringify(err)}catch{/* fall through */}
+  }
+  return String(err);
+}
+function nameWords(s:string):string[]{
+  return s
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase()
+    .replace(/[^a-z\s]/g,' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+function excelNameToWords(raw:string):string[]{
+  if(raw.includes(',')){
+    const [last,first]=raw.split(',').map(s=>s.trim());
+    return nameWords(`${first} ${last}`);
+  }
+  return nameWords(raw);
+}
+function findMemberMatch(excelWords:string[], members:Exclude<Profile,null>[]):Exclude<Profile,null>|undefined{
+  if(!excelWords.length) return undefined;
+  const excelSorted=[...excelWords].sort();
+
+  // 1. Exact match (same words, same count) — safest, try this first.
+  const exactMatches=members.filter(m=>{
+    const pw=nameWords(m.full_name);
+    if(pw.length!==excelSorted.length) return false;
+    const psorted=[...pw].sort();
+    return psorted.every((w,i)=>w===excelSorted[i]);
+  });
+  if(exactMatches.length===1) return exactMatches[0];
+  if(exactMatches.length>1) return undefined; // genuinely ambiguous — needs manual review
+
+  // 2. Fallback: subset match either direction (handles a missing middle name,
+  // suffix, etc.) — only trust it if exactly one candidate qualifies.
+  const excelSet=new Set(excelWords);
+  const subsetMatches=members.filter(m=>{
+    const pw=nameWords(m.full_name);
+    if(!pw.length) return false;
+    const profileSet=new Set(pw);
+    const profileSubsetOfExcel=pw.every(w=>excelSet.has(w));
+    const excelSubsetOfProfile=excelWords.every(w=>profileSet.has(w));
+    return profileSubsetOfExcel||excelSubsetOfProfile;
+  });
+  return subsetMatches.length===1?subsetMatches[0]:undefined;
+}
+// Shared Ticket Compliance upload: reads one workbook containing both the Monitoring
+// columns (State, Opened) and the Reported columns (Reported Time, Compliance Count),
+// and upserts into the single ticket_compliance_records table. Available from either
+// tab — both write to the same rows (upsert on ticket_number), so uploading from either
+// tab keeps Monitoring and Reported in sync.
+// Parses a stored response_time string like "0:16:09" or "16:09" into total seconds.
+function parseDurationToSeconds(v?:string|null):number|null{
+  if(!v) return null;
+  const parts=v.split(':').map(Number);
+  if(parts.some(n=>isNaN(n))) return null;
+  if(parts.length===3){const [h,m,s]=parts; return h*3600+m*60+s;}
+  if(parts.length===2){const [m,s]=parts; return m*60+s;}
+  return null;
+}
+function formatSecondsToDuration(sec:number):string{
+  const total=Math.round(sec);
+  const h=Math.floor(total/3600);
+  const m=Math.floor((total%3600)/60);
+  const s=total%60;
+  return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+// TICKET COMPLIANCE — parent dashboard: upload happens here only. Shows every
+// uploaded ticket for the month in full detail, plus KPI cards for creation volume,
+// open-state breakdown, Monitoring/Reported grades, their averaged Compliance grade,
+// and the average Response Time across all agents. Ticket Monitoring and Ticket
+// Reported below are read-only filtered views of this same uploaded data.
+function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState('');
+  const [stateFilter,setStateFilter]=useState('');
+
+  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+
+  // Scoped to the selected reporting month, then narrowed further by ticket
+  // state if one is selected. Month + Agent + State all apply together.
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+  const stateScoped = stateFilter
+    ? monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
+    : monthScoped;
+
+  const total=stateScoped.length;
+  const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
+
+  // Ticket Monitoring grade: Total created - Invalid remarks = Sum; grade = Sum / Total.
+  // (Matches the formula used on the Ticket Monitoring tab, so both views agree.)
+  const invalidTagged=stateScoped.filter(t=>t.remarks==='Invalid').length;
+  const monitoringSum=total-invalidTagged;
+  const monitoringGrade=total>0?(monitoringSum/total)*100:100;
+
+  // Ticket Reported grade: Total created - No reported date/time = Sum; grade = Sum / Total.
+  const noReportedCount=stateScoped.filter(t=>!t.reported_at).length;
+  const reportedSum=total-noReportedCount;
+  const reportedGrade=total>0?(reportedSum/total)*100:100;
+
+  // Ticket Compliance grade: average of the Monitoring and Reported grades.
+  const complianceGrade=(monitoringGrade+reportedGrade)/2;
+
+  // Response Time: average of every ticket's recorded Response Time this month.
+  const responseSeconds=stateScoped.map(t=>parseDurationToSeconds(t.response_time)).filter((n):n is number=>n!==null);
+  const avgResponseSeconds=responseSeconds.length?responseSeconds.reduce((a,b)=>a+b,0)/responseSeconds.length:null;
+
+  // 1-5 KPI rating for the Ticket Compliance grade (same bands used on Overview's
+  // scorecard): 100→1, >96→2, >=95→3, >=91→4, else 5.
+  const complianceRating=total>0?ratingCompliancePct(complianceGrade):null;
+
+  // 1-5 KPI rating for First Response, based on the average response time in minutes.
+  const avgResponseMinutes=avgResponseSeconds!=null?avgResponseSeconds/60:null;
+  const responseRating=avgResponseMinutes!=null?ratingFirstResponseMinutes(avgResponseMinutes):null;
+
+  async function updateRemarks(id:string,value:string){
+    const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
+    setMessage(error?error.message:`Remarks updated to "${value}".`);
+    if(!error)router.refresh();
+  }
+ function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,setMessage}:{members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;busy:boolean;setBusy:(v:boolean)=>void;message:string;setMessage:(v:string)=>void}){
+  const router=useRouter();
+
+  async function uploadExcel(e:React.ChangeEvent<HTMLInputElement>){
+    const file=e.target.files?.[0];
+    if(!file)return;
+    setBusy(true);
+    setMessage('Reading workbook…');
+    try{
+      const XLSX=await import('xlsx');
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+      const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(wb.Sheets[wb.SheetNames[0]],{defval:null});
+
+      if(!rows.length){
+        setMessage('The workbook has no data rows. Check that the first sheet contains your ticket data with a header row.');
+        setBusy(false);
+        return;
+      }
+
+      const toISODateTime=(v:unknown):string|null=>{
+        if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString();
+        if(v==null||v==='') return null;
+        const d=new Date(String(v).trim());
+        return isNaN(d.getTime())?null:d.toISOString();
+      };
+      const toDurationText=(v:unknown):string|null=>{
+        if(v==null||v==='') return null;
+        if(v instanceof Date && !isNaN(v.getTime())){
+          const h=v.getHours(), m=v.getMinutes(), s=v.getSeconds();
+          return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+        if(typeof v==='number'){
+          const totalSeconds=Math.round(v*24*3600);
+          const h=Math.floor(totalSeconds/3600), m=Math.floor((totalSeconds%3600)/60), s=totalSeconds%60;
+          return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+        return String(v).trim();
+      };
+      const str=(v:unknown):string|null=>v==null||v===''?null:String(v).trim();
+
+      let noMatch=0, noNumber=0, noOpened=0;
+      const unmatchedNames=new Set<string>();
+
+      const records=rows.map(r=>{
+        const name=String(getField(r,'Created by')||getField(r,'Employee')||getField(r,'Assigned to')||getField(r,'Name')||'');
+        const excelWords=name?excelNameToWords(name):[];
+        const found=findMemberMatch(excelWords,members);
+        const ticket_number=String(getField(r,'Number')||getField(r,'Ticket Number')||'').trim();
+        const opened_at=toISODateTime(getField(r,'Opened'));
+        if(!found){noMatch++; if(name) unmatchedNames.add(name);}
+        if(!ticket_number) noNumber++;
+        if(!opened_at) noOpened++;
+        return {
+          profile_id:found?.id,
+          ticket_number,
+          ticket_state:String(getField(r,'State')||'Opened').trim(),
+          opened_at,
+          reported_at:toISODateTime(getField(r,'Reported Time')||getField(r,'Reported')),
+          compliance_count:str(getField(r,'Compliance Count')),
+          channel:str(getField(r,'Channel')),
+          configuration_item:str(getField(r,'Configuration Item')),
+          account_name:str(getField(r,'Account')),
+          classification:str(getField(r,'Classification')),
+          category:str(getField(r,'Category')),
+          short_description:str(getField(r,'Short Description')),
+          assignment_group:str(getField(r,'Assignment Group')),
+          parent_ticket:str(getField(r,'Parent')),
+          response_time:toDurationText(getField(r,'Response Time')),
+          resolution_code:str(getField(r,'Resolution Code')),
+          proactive_case:str(getField(r,'Proactive Case')),
+        };
+      }).filter(r=>r.profile_id&&r.ticket_number&&r.opened_at);
+
+      if(!records.length){
+        const sampleNames=[...unmatchedNames].slice(0,3).join(', ');
+        setMessage(
+          `No rows imported out of ${rows.length} read. `+
+          `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, missing opened date: ${noOpened}. `+
+          `Make sure the sheet has columns named "Number", "Created by", and "Opened".`+
+          (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
+        );
+        setBusy(false);
+        return;
+      }
+
+      const {error}=await createClient().from('ticket_compliance_records').upsert(records,{onConflict:'ticket_number'});
+      if(error)throw error;
+
+      const skipped=rows.length-records.length;
+      setMessage(
+        `${records.length} of ${rows.length} ticket(s) imported successfully.`+
+        (skipped?` ${skipped} row(s) skipped (unmatched employee, missing ticket number, or missing opened date).`:'')
+      );
+      router.refresh();
+    }catch(err){
+      setMessage(`Import failed: ${extractErrorMessage(err)}`);
+    }finally{
+      setBusy(false);
+      e.target.value='';
+    }
+  }
+
+  return <div className="upload-attendance ticket-upload">
+    <FileUp/>
+    <div>
+      <b>Upload Ticket Compliance Excel</b>
+      <small>Mapped from: Number, Created by, State, Opened, Reported Time, Compliance Count, and other ticket columns.</small>
+    </div>
+    <input type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
+  </div>
+}
+
+  return <div className="content">
+	<section className="ticket-kpis">
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}${stateFilter?` · ${stateFilter}`:''}`} tone="blue"/>
+      <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${total} created − ${invalidTagged} invalid = ${monitoringSum}`} tone="orange"/>
+      <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`${total} created − ${noReportedCount} no-reported = ${reportedSum}`} tone="orange"/>
+      <Card title="Ticket compliance grade" value={pct(complianceGrade)} note={complianceRating!=null?`${complianceRating} — ${RATING_LABELS[complianceRating]} · Average of Monitoring and Reported grades`:'Average of Monitoring and Reported grades'} tone="green"/>
+      <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={responseRating!=null?`${responseRating} — ${RATING_LABELS[responseRating]} · Average across ${responseSeconds.length} ticket(s) with a recorded time`:`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
+    </section>
+    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
+    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
+    {message&&<p className="form-message">{message}</p>}
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Ticket compliance data</h3>
+          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}, matching every column from the uploaded Excel file.</p>
+        </div>
+      </div>
+      {stateScoped.length
+        ? <FullTicketTable rows={stateScoped} admin={admin} updateRemarks={updateRemarks}/>
+        : <p className="empty">No ticket data uploaded for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
+    </section>
+  </div>
+}
+// Full-detail table for the "Ticket compliance data" panel — mirrors every column
+// captured from the uploaded Excel workbook (Channels, Created by, Number,
+// Configuration item, Account, Classification, Category, Short description,
+// Assignment group, State, Opened, Reported Time, Parent, Response Time,
+// Compliance Count, Resolution code, Proactive Case), plus the app-managed Remarks.
+function FullTicketTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
+  return <div className="ticket-table-wrap">
+    <table className="ticket-table">
+      <thead>
+        <tr>
+          <th>Number</th><th>Created by</th><th>Channels</th><th>Configuration Item</th><th>Account</th>
+          <th>Classification</th><th>Category</th><th>Short Description</th><th>Assignment Group</th>
+          <th>State</th><th>Opened</th><th>Reported Time</th><th>Parent</th><th>Response Time</th>
+          <th>Compliance Count</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <td><b>{t.ticket_number}</b></td>
+            <td>{t.profiles?.full_name || 'My ticket'}</td>
+            <td>{t.channel || '—'}</td>
+            <td>{t.configuration_item || '—'}</td>
+            <td>{t.account_name || '—'}</td>
+            <td>{t.classification || '—'}</td>
+            <td>{t.category || '—'}</td>
+            <td>{t.short_description || '—'}</td>
+            <td>{t.assignment_group || '—'}</td>
+            <td>{t.ticket_state}</td>
+            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.parent_ticket || '—'}</td>
+            <td>{t.response_time || '—'}</td>
+            <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
+            <td>{t.resolution_code || '—'}</td>
+            <td>{t.proactive_case || '—'}</td>
+            <td>
+              {admin ? (
+                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
+                  <option value="For Validation">For Validation</option>
+                  <option value="Valid">Valid</option>
+                  <option value="Invalid">Invalid</option>
+                </select>
+              ) : (
+                t.remarks
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+}
+// TICKET MONITORING — 4 KPI cards (Total Created, Total Open by state, Total
+// Invalid Remarks, Grade %), all scoped to the selected month + agent. Table below
+// lists every ticket tagged Invalid on Ticket Compliance.
+function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState('');
+  const [stateFilter,setStateFilter]=useState('');
+
+  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+
+  const total=monthScoped.length;
+  const stillOpened=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
+  const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
+  // Sum = Total tickets created - Invalid remarks
+  const sum=total-invalidTagged;
+  // Ticket monitoring grade = Sum / Total tickets created
+  const monitoring=total>0?(sum/total)*100:100;
+
+  // Table pool: every ticket tagged Invalid this month (optionally narrowed by state).
+  const invalidPool=monthScoped.filter(t=>t.remarks==='Invalid');
+  const monitorPool=stateFilter?invalidPool.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter):invalidPool;
+
+  async function updateRemarks(id:string,value:string){
+     const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
+     setMessage(error?error.message:`Remarks updated to "${value}".`);
+     if(!error)router.refresh();
+  }
+
+  return <div className="content">
+    <section className="ticket-kpis">
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
+      <Card title="Total invalid remarks" value={String(invalidTagged)} note="Tickets tagged Invalid on Ticket Compliance" tone="orange"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoring)} note={`${total} created − ${invalidTagged} invalid = ${sum}, then ${sum} / ${total}`} tone="green"/>
+    </section>
+	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
+		{message&&<p className="form-message">{message}</p>}
+		<section className="panel">
+		  <div className="panel-head">
+			<div>
+			  <h3>Ticket monitoring</h3>
+          <p>Tickets tagged Invalid on Ticket Compliance for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>
+        </div>
+      </div>
+      {monitorPool.length
+        ? <MonitoringTable rows={monitorPool} admin={admin} updateRemarks={updateRemarks}/>
+        : <p className="empty">No tickets tagged Invalid for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
+    </section>
+  </div>
+}
+function MonitoringTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
+  return <div className="ticket-table-wrap">
+    <table className="ticket-table">
+      <thead>
+        <tr>
+          <th>Ticket #</th><th>Agent</th><th>Channel</th><th>Account</th><th>Classification</th>
+          <th>Category</th><th>Short Description</th><th>Assignment Group</th><th>State</th>
+          <th>Opened</th><th>Parent</th><th>Response Time</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <td><b>{t.ticket_number}</b></td>
+            <td>{t.profiles?.full_name || 'My ticket'}</td>
+            <td>{t.channel || '—'}</td>
+            <td>{t.account_name || '—'}</td>
+            <td>{t.classification || '—'}</td>
+            <td>{t.category || '—'}</td>
+            <td>{t.short_description || '—'}</td>
+            <td>{t.assignment_group || '—'}</td>
+            <td>{t.ticket_state}</td>
+            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.parent_ticket || '—'}</td>
+            <td>{t.response_time || '—'}</td>
+            <td>{t.resolution_code || '—'}</td>
+            <td>{t.proactive_case || '—'}</td>
+            <td>
+              {admin ? (
+                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
+                  <option value="For Validation">For Validation</option>
+                  <option value="Valid">Valid</option>
+                  <option value="Invalid">Invalid</option>
+                </select>
+              ) : (
+                t.remarks
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+}
+
+// TICKET REPORTED — every record for the month from the same shared table, judged by
+// compliance_count instead of ticket_state. No upload here; use Ticket Monitoring's
+// Ticket Compliance upload, which feeds this tab automatically.
+// TICKET REPORTED — every record for the month from the shared table, judged by
+// whether Reported Time was ever recorded. A blank Reported Time is tagged as
+// Compliance. No upload here; use Ticket Compliance's upload, which feeds this
+// tab automatically.
+function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState('');
+
+  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+
+  const total=monthScoped.length;
+  // Tickets with no Reported Time value — tagged as Compliance.
+  const noReportedCount=monthScoped.filter(t=>!t.reported_at).length;
+  // Sum = Total tickets created - Total no-reported-date-and-time
+  const sum=total-noReportedCount;
+  // Ticket reported grade = Sum / Total tickets created
+  const reported=total>0?(sum/total)*100:100;
+
+  // Table shows the tickets tagged Compliance (i.e. no Reported Time recorded).
+  const noReportedData=monthScoped.filter(t=>!t.reported_at);
+
+  return <div className="content">
+    <section className="ticket-kpis">
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="No reported date & time" value={String(noReportedCount)} note="Tag as Compliance" tone="green"/>
+      <Card title="Ticket reported grade" value={pct(reported)} note={`${total} created − ${noReportedCount} no-reported = ${sum}, then ${sum} / ${total}`} tone="purple"/>
+    </section>
+    {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
+    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Ticket reported</h3>
+          <p>Tickets with no Reported Time value (tagged Compliance), for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+        </div>
+      </div>
+      {noReportedData.length
+        ? <ReportedTable rows={noReportedData}/>
+        : <p className="empty">No compliant tickets (blank Reported Time) found for {month}{agentId?` for the selected agent`:''}.</p>}
+    </section>
+  </div>
+}
+
+function ReportedTable({rows}:{rows:TicketRecord[]}){
+  return <div className="ticket-table-wrap">
+    <table className="ticket-table">
+      <thead>
+        <tr>
+          <th>Ticket #</th><th>Agent</th><th>Channel</th><th>Account</th><th>Classification</th>
+          <th>Category</th><th>Short Description</th><th>Assignment Group</th>
+          <th>Opened</th><th>Reported Time</th><th>Parent</th><th>Response Time</th>
+          <th>Compliance Count</th><th>Resolution Code</th><th>Proactive Case</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <td><b>{t.ticket_number}</b></td>
+            <td>{t.profiles?.full_name || 'My ticket'}</td>
+            <td>{t.channel || '—'}</td>
+            <td>{t.account_name || '—'}</td>
+            <td>{t.classification || '—'}</td>
+            <td>{t.category || '—'}</td>
+            <td>{t.short_description || '—'}</td>
+            <td>{t.assignment_group || '—'}</td>
+            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+            <td>{t.parent_ticket || '—'}</td>
+            <td>{t.response_time || '—'}</td>
+            <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
+            <td>{t.resolution_code || '—'}</td>
+            <td>{t.proactive_case || '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+}
+function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFilter,setStateFilter}:{admin:boolean;members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;agentId:string;setAgentId:(v:string)=>void;stateFilter?:string;setStateFilter?:(v:string)=>void}){
+  return <section className="reliability-calendar-controls" style={{marginBottom:4}}>
+    <label className="field-label">Reporting month
+      <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
+    </label>
+    {admin&&<label className="field-label">Agent
+      <select value={agentId} onChange={e=>setAgentId(e.target.value)}>
+        <option value="">All agents</option>
+        {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+      </select>
+    </label>}
+    {admin&&setStateFilter&&<label className="field-label">Ticket state
+      <select value={stateFilter||''} onChange={e=>setStateFilter(e.target.value)}>
+        <option value="">All states</option>
+        {ticketStates.map(s=><option key={s} value={s}>{s}</option>)}
+      </select>
+    </label>}
+  </section>
+}
+  function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const rows=useMemo(()=>combinedRanking(scores,jobScores,month),[scores,jobScores,month]);
+  return <div className="content">
+    <div className="roster-title">
+      <div><p className="eyebrow">ADMIN VIEW</p><h2>All team KPI scorecards</h2><p>Full metric breakdown for every team member, by reporting month.</p></div>
+      <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+    </div>
+    <section className="scorecards-grid">
+      {members.map(m=>{
+        const row=rows.find(r=>r.profile_id===m.id);
+        const jobTitle=m.job_title;
+        const raw:Record<string,unknown>|undefined = jobTitle==='Service Desk Agent'
+          ? scores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month)
+          : jobScores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month);
+        const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+        const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(raw,field),w] as [string,number,string]);
+        const kpi=Number(row?.kpi_score??0);
+        return <article className="panel" key={m.id}>
+          <div className="panel-head">
+            <div><h3>{m.full_name}</h3><p>{jobTitle}</p></div>
+            <span className={raw&&kpi>=90?'status good':raw?'status risk':''}>{raw?pct(kpi):'No score'}</span>
+          </div>
+          {jobTitle==='Service Desk Agent'&&raw&&<p style={{margin:'-4px 0 14px',fontSize:12,color:'#8c98aa'}}>KPI grade: <b style={{color:'#26344c'}}>{(raw as Score).kpi_grade!=null?Number((raw as Score).kpi_grade).toFixed(2):'—'}</b> · {gradeStatus((raw as Score).kpi_grade??null).text}</p>}
+          <div className="metric-list">
+            {raw?metrics.map(([l,v,w])=><div className="metric" key={String(l)}><div><b>{l}</b><small>{w}</small></div><div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div><strong>{pct(Number(v??0))}</strong></div>):<p className="empty">No KPI scorecard recorded for {month}.</p>}
+          </div>
+        </article>
+      })}
+      {!members.length&&<p className="empty">No team members yet.</p>}
+    </section>
+  </div>
+}
+/* ---------- END TICKET COMPLIANCE ---------- */
+
+/* ---------- MERGED RELIABILITY PANEL ---------- */
+function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[];attendance:Attendance[]}){
+  const router=useRouter();
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [person,setPerson]=useState(admin?'':(user?.id||''));
+  const [shift,setShift]=useState(shiftOptions[0]);
+  const [code,setCode]=useState('SHIFT');
+  const [selected,setSelected]=useState<number[]>([]);
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+
+  const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
+  const affected=['SL','EL','ABS','HD EL'];
+
+  const first=new Date(`${month}-01T00:00:00`);
+  const days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  const start=first.getDay();
+  const visible=schedules.filter(s=>s.profile_id===person&&s.shift_date.startsWith(month));
+  const visibleAttendance=attendance.filter(a=>a.profile_id===person&&a.work_date.startsWith(month));
+  const running=useMemo(()=>computeRunningReliability(schedules,attendance,person,month),[schedules,attendance,person,month]);
+
+  async function applyCalendar(){
+    if(!person||!selected.length){setMessage('Select a team member and one or more calendar dates.');return}
+    const parts=shift.split(' — ');
+    const rows=selected.map(day=>({profile_id:person,shift_date:`${month}-${String(day).padStart(2,'0')}`,shift_name:code==='SHIFT'?shift:code,start_time:code==='SHIFT'?parts[0]:null,end_time:code==='SHIFT'?parts[1]:null,attendance_code:code==='SHIFT'?null:code}));
+    const {error}=await createClient().from('schedules').upsert(rows,{onConflict:'profile_id,shift_date'});
+    setMessage(error?error.message:`Applied ${code==='SHIFT'?shift:code} to ${selected.length} date(s).`);
+    if(!error){setSelected([]);router.refresh()}
+  }
+  function toggleDay(day:number){setSelected(x=>x.includes(day)?x.filter(d=>d!==day):[...x,day])}
+
+  async function saveManual(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const form=e.currentTarget;
+    const f=new FormData(form);
+    const profile_id=person;
+    const work_date=String(f.get('work_date')||'');
+    const timeIn=String(f.get('login_time')||'');
+    const timeOut=String(f.get('logout_time')||'');
+    if(!profile_id||!work_date||!timeIn||!timeOut){setMessage('Select a team member above, then fill in date, time in, and time out.');return}
+    const login_at=new Date(`${work_date}T${timeIn}:00Z`).toISOString();
+    const logout_at=new Date(`${work_date}T${timeOut}:00Z`).toISOString();
+    const {error}=await createClient().from('attendance_logs').upsert({profile_id,work_date,login_at,logout_at,source_file:'manual'},{onConflict:'profile_id,work_date'});
+    setMessage(error?error.message:'Attendance log saved. Reliability will update automatically.');
+    if(!error){form.reset();router.refresh()}
+  }
+
+  async function uploadExcel(e:React.ChangeEvent<HTMLInputElement>){
+    const file=e.target.files?.[0];
+    if(!file)return;
+    setBusy(true);
+    setMessage('Reading workbook…');
+    try{
+      const XLSX=await import('xlsx');
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+      const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(wb.Sheets[wb.SheetNames[0]],{defval:null});
+
+      if(!rows.length){
+        setMessage('The workbook has no data rows. Check that the first sheet contains your attendance data with a header row.');
+        setBusy(false);
+        return;
+      }
+
+      const toDatePart=(v:unknown):string|null=>{
+        if(v instanceof Date && !isNaN(v.getTime())) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+        if(v==null||v==='') return null;
+        const s=String(v).trim();
+        const iso=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if(iso) return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+        const mdy=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if(mdy) return `${mdy[3]}-${mdy[1].padStart(2,'0')}-${mdy[2].padStart(2,'0')}`;
+        const d=new Date(s);
+        return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      };
+      const toTimeString=(v:unknown):string|null=>{
+        if(v instanceof Date && !isNaN(v.getTime())){
+          const h=String(v.getHours()).padStart(2,'0');
+          const m=String(v.getMinutes()).padStart(2,'0');
+          const sec=String(v.getSeconds()).padStart(2,'0');
+          return `${h}:${m}:${sec}`;
+        }
+        if(v==null||v==='') return null;
+        const s=String(v).trim();
+        const match=s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/);
+        if(match){
+          let h=Number(match[1]);
+          const m=Number(match[2]);
+          const sec=Number(match[3]||0);
+          const suffix=match[4]?.toLowerCase();
+          if(suffix==='pm'&&h<12) h+=12;
+          if(suffix==='am'&&h===12) h=0;
+          return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+        }
+        return null;
+      };
+
+      let noMatch=0, noDate=0, noTime=0;
+      const unmatchedNames=new Set<string>();
+
+      const records=rows.map(r=>{
+        const name=String(getField(r,'Employee')||getField(r,'Name')||getField(r,'Created by')||'');
+        const excelWords=name?excelNameToWords(name):[];
+        const found=findMemberMatch(excelWords,members);
+        const work_date=toDatePart(getField(r,'Date')||getField(r,'Work Date'));
+        const inTime=toTimeString(getField(r,'Time In')||getField(r,'Login')||getField(r,'Time-In'));
+        const outTime=toTimeString(getField(r,'Time Out')||getField(r,'Logout')||getField(r,'Time-Out'));
+        if(!found){noMatch++; if(name) unmatchedNames.add(name);}
+        if(!work_date) noDate++;
+        if(!inTime||!outTime) noTime++;
+        return {
+          profile_id:found?.id,
+          work_date,
+          login_at: work_date&&inTime?new Date(`${work_date}T${inTime}Z`).toISOString():null,
+          logout_at: work_date&&outTime?new Date(`${work_date}T${outTime}Z`).toISOString():null,
+          source_file:file.name
+        };
+      }).filter(r=>r.profile_id&&r.work_date&&r.login_at&&r.logout_at);
+
+      if(!records.length){
+        const sampleNames=[...unmatchedNames].slice(0,3).join(', ');
+        setMessage(
+          `No rows imported out of ${rows.length} read. `+
+          `Unmatched employee: ${noMatch}, missing/invalid date: ${noDate}, missing/invalid time: ${noTime}. `+
+          `Make sure the sheet has columns named "Employee", "Date", "Time In", "Time Out".`+
+          (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
+        );
+        setBusy(false);
+        return;
+      }
+
+      const {error}=await createClient().from('attendance_logs').upsert(records,{onConflict:'profile_id,work_date'});
+      if(error)throw error;
+
+      const skipped=rows.length-records.length;
+      setMessage(
+        `${records.length} of ${rows.length} attendance log(s) imported successfully.`+
+        (skipped?` ${skipped} row(s) skipped (unmatched employee, missing date, or missing time).`:'')+
+        ' Reliability will update automatically.'
+      );
+      router.refresh();
+    }catch(err){
+      setMessage(`Import failed: ${extractErrorMessage(err)}`);
+    }finally{
+      setBusy(false);
+      e.target.value='';
+    }
+  }
+
+  return <div className="content">
+    <section className="panel reliability-unified">
+      <div className="panel-head">
+        <div>
+          <p className="eyebrow">{admin?'ADMIN RELIABILITY CONTROL':'RELIABILITY'}</p>
+          <h3>Attendance &amp; monthly shift calendar</h3>
+          <p>Working shift: 9 hours total, 1-hour break, 8 working hours.</p>
+        </div>
+        <div className="reliability-controls">
+          <input type="month" value={month} onChange={e=>{setMonth(e.target.value);setSelected([])}}/>
+          <select value={person} onChange={e=>setPerson(e.target.value)}>
+            <option value="">Select team member</option>
+            {members.map(m=><option key={m.id} value={m.id}>{m.full_name} — {m.job_title}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {admin&&<div className="reliability-attendance-entry">
+        <p className="calendar-controls-title">Attendance</p>
+        <form className="entry-form" onSubmit={saveManual} key={person}>
+          <label className="field-label">Date
+            <input name="work_date" type="date" required/>
+          </label>
+          <label className="field-label">Time In
+            <input name="login_time" type="text" inputMode="numeric" placeholder="HH:MM" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-hour time, e.g. 14:30" required/>
+          </label>
+          <label className="field-label">Time Out
+            <input name="logout_time" type="text" inputMode="numeric" placeholder="HH:MM" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-hour time, e.g. 14:30" required/>
+          </label>
+          <button className="primary compact" disabled={!person}>Save attendance</button>
+        </form>
+        {!person&&<p className="form-hint">Select a team member above to enable attendance entry.</p>}
+        <div className="upload-attendance">
+          <FileUp/>
+          <div>
+            <b>Upload Time In / Time Out Excel</b>
+            <small>Mapped from: Employee (or Name), Date, Time In, Time Out.</small>
+          </div>
+          <input type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
+        </div>
+      </div>}
+
+      {message&&<p className="form-message">{message}</p>}
+
+      {admin&&<div className="reliability-calendar-controls">
+        <p className="calendar-controls-title">Monthly Shift Scheduled</p>
+        <label className="field-label">Shift Type
+          <select value={code} onChange={e=>setCode(e.target.value)}>
+            <option value="SHIFT">Scheduled shift</option>
+            <optgroup label="No reliability impact">{excused.map(x=><option key={x}>{x}</option>)}</optgroup>
+            <optgroup label="Reliability affected">{affected.map(x=><option key={x}>{x}</option>)}</optgroup>
+          </select>
+        </label>
+        {code==='SHIFT'&&<label className="field-label">Shift time
+          <select value={shift} onChange={e=>setShift(e.target.value)}>{shiftOptions.map(s=><option key={s}>{s}</option>)}</select>
+        </label>}
+        <button className="primary compact" onClick={applyCalendar}>Apply to {selected.length} date(s)</button>
+      </div>}
+
+      {person&&<div style={{maxWidth:300,margin:'18px 0'}}>
+        <Card title="Running reliability" value={pct(running.score)} note={running.scheduledDays?`${running.scheduledDays} scheduled day(s) in ${month} — updates instantly as attendance is logged`:`No shifts scheduled for ${month} yet`} tone={running.score>=90?'green':'orange'}/>
+      </div>}
+
+      <div className="reliability-legend">
+        <span className="legend-shift">Shift (8 work hours)</span>
+        <span className="legend-excused">No impact: {excused.join(', ')}</span>
+        <span className="legend-affected">Affected: {affected.join(', ')}</span>
+      </div>
+
+      <div className="calendar-panel">
+        <div className="calendar-weekdays">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><b key={d}>{d}</b>)}</div>
+        <div className="calendar-grid">
+          {Array.from({length:start},(_,i)=><span key={`empty${i}`}/>)}
+			{Array.from({length:days},(_,i)=>{
+			  const day=i+1,dateStr=`${month}-${String(day).padStart(2,'0')}`,rec=visible.find(s=>s.shift_date===dateStr),tag=rec?.attendance_code,att=visibleAttendance.find(a=>a.work_date===dateStr);
+			  const timeIn=att?.login_at?formatClock(att.login_at):null;
+			  const timeOut=att?.logout_at?formatClock(att.logout_at):null;
+			  return <button key={day} className={`calendar-day ${selected.includes(day)?'selected':''} ${tag&&excused.includes(tag)?'excused':''} ${tag&&affected.includes(tag)?'affected':''} ${rec&&!tag?'assigned':''}`} disabled={!admin} onClick={()=>toggleDay(day)}>
+				<b>{day}</b>
+				<div className="cd-fields">
+				  <small className="cd-scheduled">Scheduled: <span>{tag||rec?.shift_name||'—'}</span></small>
+				  <small className="cd-timein">Time In: <span>{timeIn||'—'}</span></small>
+				  <small className="cd-timeout">Time Out: <span>{timeOut||'—'}</span></small>
+				</div>
+			  </button>
+			})}
+        </div>
+      </div>
+    </section>
+  </div>
+}
+/* ---------- KNOWLEDGE CHECK: builder (admin) + take-exam flow (agents) ---------- */
+function Exams({admin,user,exams,examQuestions,examQuestionsPublic,examAttempts,takeExamId,setTakeExamId}:{admin:boolean;user:Profile;exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+  return admin
+    ? <AdminExams exams={exams} examQuestions={examQuestions} examAttempts={examAttempts} user={user}/>
+    : <AgentExams exams={exams} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} user={user} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>;
+}
+
+function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQuestions:ExamQuestion[];examAttempts:ExamAttempt[];user:Profile}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [activeExamId,setActiveExamId]=useState<string|null>(null);
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [deletingId,setDeletingId]=useState<string|null>(null);
+  const [creating,setCreating]=useState(false);
+
+  // Optimistic local copies so a just-created exam is available to render
+  // on the SAME click — before router.refresh() has re-fetched exams from the server.
+  const [justCreated,setJustCreated]=useState<Exam[]>([]);
+  const [justDeletedIds,setJustDeletedIds]=useState<string[]>([]);
+
+  const allExams=[...exams,...justCreated.filter(je=>!exams.some(x=>x.id===je.id))]
+    .filter(x=>!justDeletedIds.includes(x.id));
+
+  async function add(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    setCreating(true);
+    setMessage('');
+    const form=e.currentTarget;
+    const f=new FormData(form);
+    const examMonth=String(f.get('exam_month')||month);
+    const {data,error}=await createClient().from('knowledge_exams').insert({
+      title:f.get('title'),
+      description:f.get('description')||null,
+      is_published:f.get('is_published')==='on',
+      exam_month:`${examMonth}-01`,
+      created_by:user?.id
+    }).select().single();
+    setCreating(false);
+    if(error){
+      setMessage(error.message);
+      return;
+    }
+    // This is the part that makes the builder show immediately:
+    // data.id becomes activeExamId, and data itself goes into justCreated so
+    // allExams.find(...) finds it on this very render — no refresh needed.
+    setMessage('Knowledge exam created. Add questions below.');
+    setJustCreated(j=>[...j,data as Exam]);
+    setMonth(examMonth);
+    setActiveExamId(data.id);
+    form.reset();
+    router.refresh();
+  }
+
+  async function togglePublish(examId:string,current:boolean){
+    const {error}=await createClient().from('knowledge_exams').update({is_published:!current}).eq('id',examId);
+    setMessage(error?error.message:`Exam ${!current?'published':'unpublished'}. Agents will ${!current?'now':'no longer'} see it in their notifications.`);
+    if(!error)router.refresh();
+  }
+
+  async function deleteExam(examId:string,title:string){
+    if(!window.confirm(`Delete "${title}"? This also deletes its questions and any agent results. This cannot be undone.`)) return;
+    setDeletingId(examId);
+    const {error}=await createClient().from('knowledge_exams').delete().eq('id',examId);
+    setDeletingId(null);
+    if(error){
+      setMessage(error.message);
+      return;
+    }
+    setMessage(`"${title}" deleted.`);
+    setJustDeletedIds(d=>[...d,examId]);
+    setJustCreated(j=>j.filter(x=>x.id!==examId));
+    if(activeExamId===examId) setActiveExamId(null);
+    router.refresh();
+  }
+
+  const monthExams=allExams.filter(x=>x.exam_month?.slice(0,7)===month);
+  const activeExam=allExams.find(x=>x.id===activeExamId);
+  const activeQuestions=examQuestions.filter(q=>q.exam_id===activeExamId);
+  const activeAttempts=examAttempts.filter(a=>a.exam_id===activeExamId);
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head">
+        <div><h3>Knowledge checks</h3><p>Create assessments for a specific month and publish them to the team.</p></div>
+        <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>{setMonth(e.target.value);setActiveExamId(null)}}/></label>
+      </div>
+      <form className="entry-form" onSubmit={add}>
+        <input name="title" placeholder="Exam title" required/>
+        <input name="description" placeholder="Short description"/>
+        <input name="exam_month" type="month" defaultValue={month} required/>
+        <label className="check"><input type="checkbox" name="is_published"/>Publish now</label>
+        <button className="primary compact" disabled={creating}>{creating?'Creating…':'Create exam'}</button>
+      </form>
+      {message&&<p className="form-message">{message}</p>}
+      <div className="data-table">
+        {monthExams.length?monthExams.map(x=>{
+          const qs=examQuestions.filter(q=>q.exam_id===x.id);
+          const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
+          const attempts=examAttempts.filter(a=>a.exam_id===x.id);
+          return <div className="data-row ticket-row" key={x.id}>
+            <b>{x.title}</b>
+            <span>{qs.length} question(s), {totalPoints} pt(s) · {attempts.length} agent(s) completed</span>
+            <span>{x.description||'No description'}</span>
+            <strong className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</strong>
+            <div style={{display:'flex',gap:6}}>
+              <button className="small-button" onClick={()=>setActiveExamId(x.id===activeExamId?null:x.id)}>{x.id===activeExamId?'Close':'Manage questions'}</button>
+              <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
+              <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
+            </div>
+          </div>
+        }):<p className="empty">No knowledge exams created for {month} yet.</p>}
+      </div>
+    </section>
+    {activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions} attempts={activeAttempts}/>}
+  </div>
+}
+
+type DraftQuestion = { question: string; choices: string[]; correct_answer: string; points: number };
+
+function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion[];attempts:ExamAttempt[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [draft,setDraft]=useState<DraftQuestion[]>([]);
+  const [saving,setSaving]=useState(false);
+  const [justSaved,setJustSaved]=useState<ExamQuestion[]>([]); // optimistic, until parent props catch up
+
+  // Merge server-confirmed questions with anything we just saved that the parent
+  // hasn't refreshed into props yet (deduped by id once it does).
+  const allQuestions = [...questions, ...justSaved.filter(js=>!questions.some(q=>q.id===js.id))];
+  const totalPoints=allQuestions.reduce((s,q)=>s+(Number(q.points)||0),0);
+  const draftPoints=draft.reduce((s,q)=>s+(Number(q.points)||0),0);
+
+  function addQuestion(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const f=new FormData(e.currentTarget);
+    const choices=['choice_a','choice_b','choice_c','choice_d'].map(k=>String(f.get(k)||'').trim()).filter(Boolean);
+    if(choices.length<2){setMessage('Enter at least two choices.');return}
+    const correctLetter=String(f.get('correct_answer')||'');
+    const letterIndex=({A:0,B:1,C:2,D:3} as Record<string,number>)[correctLetter];
+    const correct_answer=letterIndex!=null?choices[letterIndex]:null;
+    if(!correct_answer){setMessage('Pick a correct answer that matches a filled-in choice.');return}
+    setDraft(d=>[...d,{question:String(f.get('question')||''),choices,correct_answer,points:Number(f.get('points')||1)}]);
+    setMessage('Added to draft below. Keep adding, then click "Save Questions" when done.');
+    e.currentTarget.reset();
+  }
+
+  function removeDraft(index:number){
+    setDraft(d=>d.filter((_,i)=>i!==index));
+  }
+
+  // Batch-saves every drafted question, then shows the confirmed rows immediately
+  // (rather than waiting on router.refresh() to update this component's props).
+  async function saveQuestions(){
+    if(!draft.length) return;
+    setSaving(true);
+    const {data,error}=await createClient().from('exam_questions').insert(
+      draft.map(d=>({exam_id:exam.id,question:d.question,choices:d.choices,correct_answer:d.correct_answer,points:d.points}))
+    ).select();
+    setSaving(false);
+    if(error){
+      setMessage(error.message);
+      return;
+    }
+    setMessage(`${data?.length ?? draft.length} question(s) saved.`);
+    setJustSaved(j=>[...j,...(data as ExamQuestion[] ?? [])]);
+    setDraft([]);
+    router.refresh();
+  }
+
+  async function removeQuestion(id:string){
+    const {error}=await createClient().from('exam_questions').delete().eq('id',id);
+    setMessage(error?error.message:'Question removed.');
+    if(!error){
+      setJustSaved(j=>j.filter(q=>q.id!==id));
+      router.refresh();
+    }
+  }
+
+  return <section className="panel exam-builder">
+    <div className="panel-head">
+      <div><h3>Exam builder — {exam.title}</h3><p>Add multiple-choice questions, assign points, and mark the correct answer.</p></div>
+      <span className="status good">Exam total: {totalPoints} pt(s)</span>
+    </div>
+
+    <form onSubmit={addQuestion} className="exam-question-form">
+      <label className="field-label">Questions
+        <textarea name="question" placeholder="Enter question text" required/>
+      </label>
+      <label className="field-label exam-points-field">Points
+        <input name="points" type="number" min="1" placeholder="1" defaultValue={1} required/>
+      </label>
+      <div className="exam-choices-block">
+        <p className="calendar-controls-title">Choices</p>
+        <div className="exam-choices-grid">
+          <label className="field-label">A.<input name="choice_a" placeholder="Choice A" required/></label>
+          <label className="field-label">B.<input name="choice_b" placeholder="Choice B" required/></label>
+          <label className="field-label">C.<input name="choice_c" placeholder="Choice C"/></label>
+          <label className="field-label">D.<input name="choice_d" placeholder="Choice D"/></label>
+        </div>
+      </div>
+      <label className="field-label exam-correct-answer">Correct Answer
+        <select name="correct_answer" required defaultValue="">
+          <option value="" disabled>Select correct answer</option>
+          <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+        </select>
+      </label>
+      <button className="primary compact exam-add-question-btn">Add New Question</button>
+    </form>
+
+    {message&&<p className="form-message">{message}</p>}
+
+    {draft.length>0&&<div className="data-table" style={{marginTop:14}}>
+      <p className="calendar-controls-title">Drafted questions — not yet saved ({draftPoints} pt(s))</p>
+      {draft.map((q,i)=>
+        <div className="data-row" key={i}>
+          <b>Draft {i+1}. {q.question}</b>
+          <span>{q.choices.map((c,ci)=>`${String.fromCharCode(65+ci)}. ${c}${c===q.correct_answer?' ✓':''}`).join('  ')}</span>
+          <strong>{q.points} pt(s)</strong>
+          <button className="small-button" onClick={()=>removeDraft(i)}>Remove</button>
+        </div>
+      )}
+      <button className="primary compact" style={{marginTop:10}} onClick={saveQuestions} disabled={saving}>
+        {saving?'Saving…':`Save Questions (${draft.length})`}
+      </button>
+    </div>}
+
+    <div className="data-table" style={{marginTop:14}}>
+      <p className="calendar-controls-title">Saved questions</p>
+      {allQuestions.length?allQuestions.map((q,i)=>
+        <div className="data-row" key={q.id}>
+          <b>Q{i+1}. {q.question}</b>
+          <span>{q.choices.map((c,ci)=>`${String.fromCharCode(65+ci)}. ${c}${c===q.correct_answer?' ✓':''}`).join('  ')}</span>
+          <strong>{q.points} pt(s)</strong>
+          <button className="small-button" onClick={()=>removeQuestion(q.id)}>Remove</button>
+        </div>
+      ):<p className="empty">No questions saved yet. Add some above, then click "Save Questions".</p>}
+    </div>
+    <p className="form-hint">Exam Results Points — maximum score a team member can earn: {totalPoints}.</p>
+    {attempts.length>0&&<div className="data-table" style={{marginTop:14}}>
+      <p className="calendar-controls-title">Agent results</p>
+      {attempts.map(a=><div className="data-row" key={a.id}><b>{a.profiles?.full_name||'Agent'}</b><span>{new Date(a.completed_at).toLocaleString()}</span><strong className={a.score_percentage>=90?'published':'invalid'}>{a.score_percentage}% ({a.earned_points}/{a.total_points})</strong></div>)}
+    </div>}
+  </section>
+}
+
+// Agent-facing list: shows every published exam, whether it's been completed, and lets
+// the agent open the exam-taking form. Pairs with the bell notification in the header.
+function AgentExams({exams,examQuestionsPublic,examAttempts,user,takeExamId,setTakeExamId}:{exams:Exam[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];user:Profile;takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+  const published=exams.filter(x=>x.is_published);
+  const myAttempts=examAttempts.filter(a=>a.profile_id===user?.id);
+  const activeExam=published.find(x=>x.id===takeExamId);
+  const activeQuestions=examQuestionsPublic.filter(q=>q.exam_id===takeExamId);
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head"><div><h3>Knowledge checks</h3><p>Published learning assessments.</p></div></div>
+      <div className="data-table">
+        {published.length?published.map(x=>{
+          const attempt=myAttempts.find(a=>a.exam_id===x.id);
+          return <div className="data-row ticket-row" key={x.id}>
+				<b>{x.title}</b>
+				<span>{x.description||'No description'} · {x.exam_month?.slice(0,7)}</span>
+            <span>{attempt?`Completed — ${attempt.score_percentage}% (${attempt.earned_points}/${attempt.total_points} pts)`:'Not yet taken'}</span>
+            <strong className={attempt?'published':'draft'}>{attempt?'Done':'Pending'}</strong>
+            <button className="small-button" onClick={()=>setTakeExamId(x.id===takeExamId?null:x.id)}>{x.id===takeExamId?'Close':attempt?'Retake':'Take exam'}</button>
+          </div>
+        }):<p className="empty">No published knowledge checks yet.</p>}
+      </div>
+    </section>
+    {activeExam&&<ExamTaker exam={activeExam} questions={activeQuestions} onDone={()=>setTakeExamId(null)}/>}
+  </div>
+}
+
+function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPublic[];onDone:()=>void}){
+  const router=useRouter();
+  const [answers,setAnswers]=useState<Record<string,string>>({});
+  const [selectedIndex,setSelectedIndex]=useState<Record<string,number>>({});
+  const [submitting,setSubmitting]=useState(false);
+  const [message,setMessage]=useState('');
+  const [result,setResult]=useState<{earned_points:number;total_points:number;score_percentage:number}|null>(null);
+
+  async function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(Object.keys(answers).length<questions.length){setMessage('Answer every question before submitting.');return}
+    setSubmitting(true);setMessage('');
+    const {data,error}=await createClient().rpc('submit_exam_attempt',{p_exam_id:exam.id,p_answers:answers});
+    setSubmitting(false);
+    if(error){setMessage(error.message);return}
+    setResult(data);
+    setMessage('Exam submitted.');
+    router.refresh();
+  }
+
+  if(result){
+    return <section className="panel exam-builder">
+      <div className="panel-head"><div><h3>{exam.title} — Results</h3><p>Your submitted attempt has been recorded.</p></div></div>
+      <div className="score-result">
+        <div><small>SCORE</small><strong>{result.score_percentage}%</strong></div>
+        <div><small>POINTS EARNED</small><strong>{result.earned_points} / {result.total_points}</strong></div>
+        <div className={result.score_percentage>=90?'pass':'fail'}><small>RESULT</small><strong>{result.score_percentage>=90?'PASS':'FOR REVIEW'}</strong></div>
+      </div>
+      <button className="primary compact" onClick={onDone}>Close</button>
+    </section>
+  }
+
+  return <section className="panel exam-builder">
+    <div className="panel-head"><div><h3>Taking: {exam.title}</h3><p>{exam.description||'Answer every question, then submit.'}</p></div></div>
+    <form onSubmit={submit}>
+      {questions.length?questions.map((q,i)=>
+        <div className="rubric-row" key={q.id} style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
+          <b>Q{i+1}. {q.question} <small style={{fontWeight:400,color:'#8c98aa'}}>({q.points} pt{q.points===1?'':'s'})</small></b>
+          <div style={{display:'grid',gap:6}}>
+            {q.choices.map((c,ci)=>
+              <label key={ci} className="check">
+                <input
+                  type="radio"
+                  name={`q_${q.id}`}
+                  value={c}
+                  checked={selectedIndex[q.id]===ci}
+                  onChange={()=>{
+                    setSelectedIndex(s=>({...s,[q.id]:ci}));
+                    setAnswers(a=>({...a,[q.id]:c}));
+                  }}
+                />
+                {String.fromCharCode(65+ci)}. {c}
+              </label>
+            )}
+          </div>
+        </div>
+      ):<p className="empty">This exam has no questions yet.</p>}
+      {message&&<p className="form-message">{message}</p>}
+      <div style={{display:'flex',gap:10,marginTop:14}}>
+        <button className="primary compact" disabled={submitting||!questions.length}>{submitting?'Submitting…':'Submit exam'}</button>
+        <button type="button" className="secondary" onClick={onDone}>Take later</button>
+      </div>
+    </form>
+  </section>
+}
+/* ---------- END KNOWLEDGE CHECK ---------- */
+
+function CommunicationTemplate({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const router=useRouter();const [message,setMessage]=useState('');async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget),n=(x:string)=>Number(f.get(x));const {error}=await createClient().from('communication_qa_reviews').insert({profile_id:f.get('profile_id'),reviewed_by:user?.id,review_date:f.get('review_date'),channel:f.get('channel'),reference_number:f.get('reference_number')||null,documentation:n('documentation'),resolution:n('resolution'),ticket_state:n('ticket_state'),data_privacy:n('data_privacy'),courtesy:n('courtesy'),remarks:f.get('remarks')||null});setMessage(error?error.message:'QA form saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div>{admin?<form className="qa-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta"><label>Employee<select name="profile_id" required><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>Date<input name="review_date" type="date" required/></label><label>Channel<select name="channel"><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input name="reference_number"/></label></div><div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria & Description</b><b>Weight</b><b>Score<br/><small>Passing: 90%</small></b><b>Remarks</b></div><Rubric name="Documentation" weight="50%" field="documentation" text="Clear and complete ticket details: accurate concern probing, case details, investigation, work notes, action taken, reference number, and correct format."/><Rubric name="Resolution" weight="20%" field="resolution" text="Effective troubleshooting, action, and recommendation based on the investigation and support feedback."/><Rubric name="Ticket State" weight="10%" field="ticket_state" text="Accurate status updates, proper categorization, correct escalation, and complete ticket information up to closing."/><Rubric name="Data Privacy" weight="10%" field="data_privacy" text="Compliance with security and privacy guidelines. No sensitive customer, node, address, or system data disclosed."/><Rubric name="Courtesy" weight="10%" field="courtesy" text="Courteous, accommodating, and professional communication. No rude language, sarcasm, or call avoidance."/></div><div className="qa-remarks"><label>Overall remarks<textarea name="remarks" placeholder="Document the QA findings, strengths, and improvement opportunities."/></label><div className="rating"><b>Rating scale</b><span>1 Exceptional — 100</span><span>2 Exceeds Expectation — 95</span><span>3 Meets Expectation — 90</span><span>4 Needs Improvement — 85</span><span>5 Unsatisfactory — below 85</span></div></div><button className="primary qa-save">Save QA form</button></form>:<QAResults qaReviews={qaReviews.filter(q=>q.profile_id===user?.id)}/>}<section className="panel qa-history"><h3>Completed QA reviews</h3><QAResults qaReviews={admin?qaReviews:qaReviews.filter(q=>q.profile_id===user?.id)}/></section><section className="coaching-paper"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><p>This workspace uses the same coaching structure from your template: Reality, SMART Goal, Action Plan, Wrap, and Agreements.</p><div className="coach-history">{coachingLogs.map(c=><div key={c.id}><b>{c.profiles?.full_name||'Employee'}</b><span>{c.coaching_date}</span><p><strong>Goal:</strong> {c.smart_goal||'Not recorded'}</p></div>)}{!coachingLogs.length&&<p>No coaching logs yet. Coaching records can be added in the standard workflow.</p>}</div></section>{message&&<p className="form-message">{message}</p>}</div>}
+function EnhancedTemplate({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const router=useRouter();const [v,setV]=useState([0,0,0,0,0]);const [message,setMessage]=useState('');const total=v.reduce((s,x,i)=>s+x*[.5,.2,.1,.1,.1][i],0);const rating=total>=100?['1','Exceptional']:total>=95?['2','Exceeds Expectation']:total>=90?['3','Meets Expectation']:total>=85?['4','Needs Improvement']:['5','Unsatisfactory'];const fields=[['Documentation','Clear and complete ticket details, investigation, work notes, action taken, and correct format.','50%'],['Resolution','Effective troubleshooting, action, and resolution recommendation.','20%'],['Ticket State','Accurate status updates, categorization, escalation, and closing details.','10%'],['Data Privacy','Security and privacy compliance; no sensitive information disclosed.','10%'],['Courtesy','Courteous, professional communication without call avoidance.','10%']];async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await createClient().from('communication_qa_reviews').insert({profile_id:f.get('profile_id'),reviewed_by:user?.id,review_date:f.get('review_date'),channel:f.get('channel'),reference_number:f.get('reference_number')||null,documentation:v[0],resolution:v[1],ticket_state:v[2],data_privacy:v[3],courtesy:v[4],remarks:f.get('remarks')||null});setMessage(error?error.message:'QA form saved.');if(!error)router.refresh()}return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA & Coaching Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div>{admin&&<form className="qa-paper enhanced-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta"><label>Employee<select name="profile_id" required><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>Date<input name="review_date" type="date" required/></label><label>Channel<select name="channel"><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input name="reference_number"/></label></div><div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria & Description</b><b>Weight</b><b>Score</b><b>Remarks</b></div>{fields.map(([name,text,weight],i)=><div className="rubric-row" key={name}><b>{name}</b><p>{text}</p><span>{weight}</span><input type="number" min="0" max="100" value={v[i]||''} onChange={e=>setV(v.map((x,n)=>n===i?Number(e.target.value):x))} placeholder="0–100" required/><textarea name={`${name}_remarks`} placeholder="Remarks / observations"/></div>)}</div><div className="score-result"><div><small>TOTAL SCORE</small><strong>{total.toFixed(2)}%</strong></div><div><small>ACTUAL RATING SCORE</small><strong>{rating[0]} — {rating[1]}</strong></div><div className={total>=90?'pass':'fail'}><small>RESULT</small><strong>{total>=90?'PASS':'FOR COACHING'}</strong></div></div><label className="overall-remarks">Overall QA remarks<textarea name="remarks" placeholder="Summarize strengths, opportunities, and specific feedback."/></label><button className="primary qa-save">Save QA form</button></form>}<section className="coaching-paper complete-coaching"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><div className="coach-meta"><b>Employee Name</b><span>________________________</span><b>Coach</b><span>________________________</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>________________</span></div><div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>Communication QA</span><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea placeholder="Attach or describe relevant ticket, call, chat, or supporting evidence."/></div><div className="coach-columns"><label><b>Reality</b><textarea placeholder="What is currently happening? Include facts, impact, and root cause."/></label><label><b>Goal (S.M.A.R.T)</b><textarea placeholder="Specific, measurable, achievable, relevant, time-bound goal."/></label><label><b>Action Plan</b><textarea placeholder="Actions, owner, support needed, and due date."/></label><label><b>Wrap</b><textarea placeholder="Summary, follow-up, and employee commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>EMPLOYEE SIGNATURE / PRINTED NAME</span><span>COACH</span><span>HEAD</span></div></section><section className="panel qa-history"><h3>Completed QA reviews</h3><QAResults qaReviews={admin?qaReviews:qaReviews.filter(q=>q.profile_id===user?.id)}/></section>{message&&<p className="form-message">{message}</p>}</div>}
+function CoachingAwareTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){const latest=p.qaReviews[0];return <><EnhancedTemplate {...p}/><div className="content auto-coach-wrap"><section className="coaching-paper auto-coach"><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div>{latest?<><div className="coach-meta"><b>Employee Name</b><span>{latest.profiles?.full_name||'Employee'}</span><b>Coach</b><span>{p.user?.full_name||'Administrator'}</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>{latest.review_date}</span></div><div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>Communication QA — {latest.total_score.toFixed(2)}% ({latest.total_score>=90?'Pass':'For coaching'})</span><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea defaultValue={latest.remarks||''} placeholder="QA remarks automatically carried from the employee review. Add coaching observation here."/></div><div className="coach-columns"><label><b>Reality</b><textarea placeholder="Current QA performance facts and impact."/></label><label><b>Goal (S.M.A.R.T)</b><textarea placeholder="Specific, measurable improvement goal."/></label><label><b>Action Plan</b><textarea placeholder="Actions, owner, support, and due date."/></label><label><b>Wrap</b><textarea placeholder="Summary, follow-up, and commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>{latest.profiles?.full_name||'EMPLOYEE'}<br/>SIGNATURE / PRINTED NAME</span><span>{p.user?.full_name||'COACH'}<br/>COACH</span><span>HEAD</span></div></>:<p className="empty">Complete a Communication QA review first. The employee name and date will then appear here automatically.</p>}</section></div></>}
+function WeeklyRoster({user,members,schedules}:{user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const [date,setDate]=useState(new Date().toISOString().slice(0,10));const seed=new Date(`${date}T00:00:00`);const monday=new Date(seed);monday.setDate(seed.getDate()-(seed.getDay()+6)%7);const week=Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);return d});const iso=(d:Date)=>d.toISOString().slice(0,10);const people=user?.role==='admin'?members:members.filter(m=>m.id===user?.id);const agent=people.filter(p=>p.job_title==='Service Desk Agent'||p.job_title==='Sr. Service Desk Agent'),support=people.filter(p=>!agent.includes(p));const cell=(p:Exclude<Profile,null>,d:Date)=>schedules.find(s=>s.profile_id===p.id&&s.shift_date===iso(d));const codes=['RD','VL','SL','EL','ABS','HO'];const summary=[...shiftOptions,'RD','VL','SL','EL','ABS','HO'].map(label=>({label,counts:week.map(d=>people.filter(p=>{const x=cell(p,d);return label.includes('—')?x?.shift_name===label:x?.attendance_code===label}).length)}));return <div className="content roster-page"><section className="roster-title"><div><p className="eyebrow">WORKFORCE PLANNING</p><h2>Weekly ServiceDesk Schedule</h2><p>View staffing allocation, rest days, leave codes, and daily shift coverage.</p></div><input type="date" value={date} onChange={e=>setDate(e.target.value)}/></section><section className="roster-sheet"><div className="roster-header"><span>SUP/OIC</span><span>AGENT</span>{week.map(d=><span key={iso(d)}>{d.toLocaleDateString('en-PH',{day:'numeric',month:'short'})}<small>{d.toLocaleDateString('en-PH',{weekday:'long'})}</small></span>)}<span>Count on RD</span></div><RosterGroup title="SERVICE DESK" people={agent} week={week} cell={cell}/><RosterGroup title="SUPPORT / LEADERSHIP" people={support} week={week} cell={cell}/><div className="roster-summary"><div className="summary-header">SHIFT COVERAGE</div>{summary.map(s=><div className="summary-row" key={s.label}><b>{s.label}</b>{s.counts.map((n,i)=><span key={i}>{n}</span>)}</div>)}<div className="summary-row total"><b>SCHEDULED / ON DUTY</b>{week.map((_,i)=><span key={i}>{people.length-summary.find(s=>s.label==='RD')!.counts[i]-summary.find(s=>s.label==='VL')!.counts[i]-summary.find(s=>s.label==='HO')!.counts[i]}</span>)}</div><div className="summary-row total"><b>HEADCOUNT</b>{week.map((_,i)=><span key={i}>{people.length}</span>)}</div></div></section></div>}
+function RosterGroup({title,people,week,cell}:{title:string;people:Exclude<Profile,null>[];week:Date[];cell:(p:Exclude<Profile,null>,d:Date)=>Schedule|undefined}){return <><div className="roster-group">{title}</div>{people.length?people.map(p=>{const rest=week.filter(d=>cell(p,d)?.attendance_code==='RD').length;return <div className="roster-row" key={p.id}><span>{p.job_title==='Shift Supervisor'||p.job_title==='Head'?p.full_name:'—'}</span><b>{p.full_name}</b>{week.map(d=>{const x=cell(p,d),v=x?.attendance_code||x?.shift_name||'—';return <span className={`roster-cell ${x?.attendance_code?.toLowerCase()||x?'shift':''}`} key={d.toISOString()}>{v}</span>})}<span>{rest}</span></div>}):<div className="roster-empty">No team members available.</div>}</>}
+function formatClock(iso:string):string{const d=new Date(iso);return `${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`}
+function CoachingConnectedTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){return <><EnhancedTemplate {...p}/>{p.admin&&<CoachingLogForm user={p.user} members={p.members} qaReviews={p.qaReviews}/>}</>}
+function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[]}){const router=useRouter();const [message,setMessage]=useState('');const coaches=members.filter(m=>m.job_title==='Shift Supervisor'||m.job_title==='Head');async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const review=qaReviews.find(q=>q.id===f.get('qa_review_id'));const {error}=await createClient().from('coaching_logs').insert({qa_review_id:f.get('qa_review_id'),employee_id:review?.profile_id,coach_id:f.get('coach_id'),head_id:f.get('head_id')||null,coaching_date:f.get('coaching_date'),performance_category:'Communication QA',incident_observation:f.get('incident_observation')||null,reality:f.get('reality')||null,smart_goal:f.get('smart_goal')||null,action_plan:f.get('action_plan')||null,wrap_up:f.get('wrap_up')||null});setMessage(error?error.message:'Coaching Log saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content coach-save-wrap"><form className="coaching-paper auto-coach" onSubmit={save}><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><div className="coach-meta"><label>Communication QA review<select name="qa_review_id" required><option value="">Select completed QA</option>{qaReviews.map(q=><option key={q.id} value={q.id}>{q.profiles?.full_name||'Employee'} — {q.review_date} ({q.total_score.toFixed(2)}%)</option>)}</select></label><label>Coach<select name="coach_id" required defaultValue={user?.id}><option value="">Select Shift Supervisor / Head</option>{coaches.map(c=><option key={c.id} value={c.id}>{c.full_name} — {c.job_title}</option>)}</select></label><label>Head<select name="head_id"><option value="">Select Head (optional)</option>{members.filter(m=>m.job_title==='Head').map(h=><option key={h.id} value={h.id}>{h.full_name} — Head</option>)}</select></label><label>Date<input name="coaching_date" type="date" required/></label></div><div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" placeholder="Describe the incident, QA findings, and supporting evidence."/></div><div className="coach-columns"><label><b>Reality</b><textarea name="reality" placeholder="Current performance facts and impact."/></label><label><b>Goal (S.M.A.R.T)</b><textarea name="smart_goal" placeholder="Specific, measurable improvement goal."/></label><label><b>Action Plan</b><textarea name="action_plan" placeholder="Actions, owner, support required, and due date."/></label><label><b>Wrap</b><textarea name="wrap_up" placeholder="Summary, follow-up, and employee commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>EMPLOYEE SIGNATURE / PRINTED NAME</span><span>COACH</span><span>HEAD</span></div><button className="primary qa-save">Save Coaching Log</button>{message&&<p className="form-message">{message}</p>}</form></div>}
+function Rubric({name,weight,field,text}:{name:string;weight:string;field:string;text:string}){return <div className="rubric-row"><b>{name}</b><p><strong>{name==='Documentation'?'Clear and complete ticket details':name}</strong><br/>{text}</p><span>{weight}</span><input name={field} type="number" min="0" max="100" placeholder="0–100" required/><span className="rubric-note">Rate this category</span></div>}
+function QAResults({qaReviews}:{qaReviews:QaReview[]}){return <div className="data-table">{qaReviews.length?qaReviews.map(q=><div className="data-row qa-row" key={q.id}><b>{q.profiles?.full_name||'My review'}<small>{q.review_date} · {q.channel}</small></b><span>{q.reference_number||'No reference'}</span><span>Doc {pct(q.documentation)} · Resolution {pct(q.resolution)} · State {pct(q.ticket_state)}</span><strong className={q.total_score>=90?'published':'invalid'}>{pct(q.total_score)}</strong></div>):<p className="empty">No Communication QA reviews yet.</p>}</div>}
+function CommunicationQA({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){return <CommunicationTemplate admin={admin} user={user} members={members} qaReviews={qaReviews} coachingLogs={coachingLogs}/>}
+const jobTitleOptions=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'] as const;
+type NewUserRow={full_name:string;job_title:typeof jobTitleOptions[number];role:'admin'|'standard';email:string;password:string};
+function emptyUserRow():NewUserRow{return {full_name:'',job_title:'Service Desk Agent',role:'standard',email:'',password:''}}
+function AddUsersForm(){
+  const router=useRouter();
+  const [rows,setRows]=useState<NewUserRow[]>([emptyUserRow()]);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const [results,setResults]=useState<{email:string;success:boolean;error?:string}[]|null>(null);
+
+  function updateRow(i:number,patch:Partial<NewUserRow>){setRows(rs=>rs.map((r,n)=>n===i?{...r,...patch}:r))}
+  function addRow(){setRows(rs=>[...rs,emptyUserRow()])}
+  function removeRow(i:number){setRows(rs=>rs.length>1?rs.filter((_,n)=>n!==i):rs)}
+
+  async function submit(e:FormEvent){
+    e.preventDefault();
+    setBusy(true);setMessage('');setResults(null);
+    try{
+      const res=await fetch('/api/admin/create-users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({users:rows})});
+      const data=await res.json();
+      if(!res.ok){
+        setMessage(data.error||'Failed to create accounts.');
+      }else{
+        setResults(data.results);
+        const succeeded=data.results.filter((r:{success:boolean})=>r.success).length;
+        setMessage(`${succeeded} of ${data.results.length} account(s) created.`+(succeeded<data.results.length?' See details below for what to fix.':''));
+        if(succeeded){setRows([emptyUserRow()]);router.refresh()}
+      }
+    }catch(err){
+      setMessage(err instanceof Error?err.message:'Request failed. Check your connection and try again.');
+    }finally{
+      setBusy(false);
+    }
+  }
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head">
+        <div><h3>Add team members</h3><p>Create one or more accounts at once. Each row creates a sign-in account and a linked profile.</p></div>
+      </div>
+      <form onSubmit={submit} className="bulk-user-form">
+        <div className="bulk-user-head">
+          <span>Agent name</span><span>Job title</span><span>Account role</span><span>Email</span><span>Password</span><span/>
+        </div>
+        {rows.map((r,i)=>
+          <div className="bulk-user-row" key={i}>
+            <input required placeholder="Full name" value={r.full_name} onChange={e=>updateRow(i,{full_name:e.target.value})}/>
+            <select value={r.job_title} onChange={e=>updateRow(i,{job_title:e.target.value as NewUserRow['job_title']})}>
+              {jobTitleOptions.map(j=><option key={j}>{j}</option>)}
+            </select>
+            <select value={r.role} onChange={e=>updateRow(i,{role:e.target.value as NewUserRow['role']})}>
+              <option value="standard">standard</option>
+              <option value="admin">admin</option>
+            </select>
+            <input required type="email" placeholder="name@company.com" value={r.email} onChange={e=>updateRow(i,{email:e.target.value})}/>
+            <input required type="password" placeholder="Temporary password" minLength={6} value={r.password} onChange={e=>updateRow(i,{password:e.target.value})}/>
+            <button type="button" className="small-button" onClick={()=>removeRow(i)} disabled={rows.length===1} title="Remove row"><Trash2 size={14}/></button>
+          </div>
+        )}
+        <div className="bulk-user-actions">
+          <button type="button" className="secondary" onClick={addRow}><Plus size={14}/> Add another row</button>
+          <button className="primary compact" disabled={busy}>{busy?'Creating…':'Create accounts'}</button>
+        </div>
+      </form>
+      {message&&<p className="form-message">{message}</p>}
+      {results&&<div className="data-table">
+        {results.map((r,i)=>
+          <div className="data-row" key={i}>
+            <b>{r.email}</b>
+            <span>{r.success?'Account created.':r.error}</span>
+            <strong className={r.success?'published':'invalid'}>{r.success?'Success':'Failed'}</strong>
+          </div>
+        )}
+      </div>}
+    </section>
+  </div>
+}
+function Accounts({members,user}:{members:Exclude<Profile,null>[];user:Profile}){
+  const router=useRouter();
+  const [busyId,setBusyId]=useState<string|null>(null);
+  const [message,setMessage]=useState('');
+  const [passwords,setPasswords]=useState<Record<string,string>>({});
+
+  async function updateRole(id:string,role:string){
+    setBusyId(id);setMessage('');
+    try{
+      const res=await fetch('/api/admin/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,role})});
+      const data=await res.json();
+      setMessage(res.ok?'Role updated.':data.error||'Failed to update role.');
+      if(res.ok)router.refresh();
+    }catch(err){
+      setMessage(err instanceof Error?err.message:'Request failed.');
+    }finally{
+      setBusyId(null);
+    }
+  }
+
+  async function updatePassword(id:string){
+    const password=passwords[id]||'';
+    if(password.length<6){setMessage('Password must be at least 6 characters.');return}
+    setBusyId(id);setMessage('');
+    try{
+      const res=await fetch('/api/admin/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,password})});
+      const data=await res.json();
+      setMessage(res.ok?'Password updated.':data.error||'Failed to update password.');
+      if(res.ok)setPasswords(p=>({...p,[id]:''}));
+    }catch(err){
+      setMessage(err instanceof Error?err.message:'Request failed.');
+    }finally{
+      setBusyId(null);
+    }
+  }
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head"><div><h3>Team accounts</h3><p>Change a team member&apos;s role or reset their password. Changes apply immediately.</p></div></div>
+      {message&&<p className="form-message">{message}</p>}
+      <div className="data-table">
+        {members.map(m=>
+          <div className="bulk-user-row" key={m.id}>
+            <b>{m.full_name}</b>
+            <span>{m.job_title}</span>
+            <select value={m.role} disabled={busyId===m.id||m.id===user?.id} onChange={e=>updateRole(m.id,e.target.value)}>
+              <option value="standard">standard</option>
+              <option value="admin">admin</option>
+            </select>
+            <input type="password" placeholder="New password" minLength={6} value={passwords[m.id]||''} onChange={e=>setPasswords(p=>({...p,[m.id]:e.target.value}))}/>
+            <button className="small-button" disabled={busyId===m.id||(passwords[m.id]||'').length<6} onClick={()=>updatePassword(m.id)}>{busyId===m.id?'Saving…':'Set password'}</button>
+          </div>
+        )}
+        {!members.length&&<p className="empty">No team members yet.</p>}
+      </div>
+    </section>
+  </div>
+}
+function KpiForm({admin,user,members,tab}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];tab:string}){const router=useRouter();const [message,setMessage]=useState('');async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const n=(x:string)=>Number(f.get(x)||0);const {error}=await createClient().from('kpi_scores').upsert({profile_id:f.get('profile_id'),score_month:`${f.get('score_month')}-01`,reliability:n('reliability'),knowledge_check:n('knowledge_check'),ticket_compliance:n('ticket_compliance'),communication_qa:n('communication_qa'),mttr:n('mttr'),first_response_time:n('first_response_time')},{onConflict:'profile_id,score_month'});setMessage(error?error.message:'KPI scorecard saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>{tab}</h3><p>{admin?'Add or update the monthly KPI scorecard for a team member.':'Your KPI results are displayed in the Overview page.'}</p></div></div>{admin?<form className="entry-form score-form" onSubmit={add}><select name="profile_id" required><option value="">Team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input type="month" name="score_month" required/><input type="number" min="0" max="100" name="reliability" placeholder="Reliability %" required/><input type="number" min="0" max="100" name="knowledge_check" placeholder="Knowledge %" required/><input type="number" min="0" max="100" name="ticket_compliance" placeholder="Ticket compliance %" required/><input type="number" min="0" max="100" name="communication_qa" placeholder="Communication QA %" required/><input type="number" min="0" max="100" name="mttr" placeholder="MTTR %" required/><input type="number" min="0" max="100" name="first_response_time" placeholder="First response %" required/><button className="primary compact">Save KPI scorecard</button></form>:<p className="empty">Your role has view-only access. Contact an administrator to update your KPI records.</p>}{message&&<p className="form-message">{message}</p>}</section></div>}
+function Card({title,value,note,tone}:{title:string;value:string;note:string;tone:string}){return <article className={`stat-card ${tone}`}><p>{title}</p><h3>{value}</h3><small>{note}</small></article>}
