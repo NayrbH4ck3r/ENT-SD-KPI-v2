@@ -123,10 +123,11 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
     const code=s.attendance_code||'';
     // Excused codes are excluded from the computation entirely — 0 contribution on
     // both sides — rather than counted as full credit on both sides.
-    if(excused.includes(code)) continue;
-    scheduledHours += code==='HD EL' ? 4 : 8;
-    if(code==='HD EL'){ workedHours+=4; continue }
-    if(affected.includes(code)){ continue }
+	if(excused.includes(code)) continue;
+	const isHalfDay = code==='HD EL' || code==='HD SL';
+	scheduledHours += isHalfDay ? 4 : 8;
+	if(isHalfDay){ workedHours+=4; continue }
+	if(affected.includes(code)){ continue }
 	 const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
 		if(!att?.login_at||!att?.logout_at) continue;
 		const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
@@ -1013,7 +1014,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   const [busy,setBusy]=useState(false);
 
   const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
-  const affected=['SL','EL','ABS','HD EL'];
+  const affected=['SL','EL','ABS','HD EL','HD SL'];
 
   const first=new Date(`${month}-01T00:00:00`);
   const days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
