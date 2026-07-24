@@ -554,6 +554,14 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   // Ticket Compliance grade: average of the Monitoring and Reported grades.
   const complianceGrade=(monitoringGrade+reportedGrade)/2;
 
+// 1-5 KPI rating for the Ticket Compliance grade (same bands used on Overview's
+  // scorecard): 100→1, >96→2, >=95→3, >=91→4, else 5.
+  const complianceRating=total>0?ratingCompliancePct(complianceGrade):null;
+
+  // 1-5 KPI rating for First Response, based on the average response time in minutes.
+  const avgResponseMinutes=avgResponseSeconds!=null?avgResponseSeconds/60:null;
+  const responseRating=avgResponseMinutes!=null?ratingFirstResponseMinutes(avgResponseMinutes):null;
+  
   // Response Time: average of every ticket's recorded Response Time this month.
   const responseSeconds=stateScoped.map(t=>parseDurationToSeconds(t.response_time)).filter((n):n is number=>n!==null);
   const avgResponseSeconds=responseSeconds.length?responseSeconds.reduce((a,b)=>a+b,0)/responseSeconds.length:null;
@@ -681,8 +689,8 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
       <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${total} created − ${invalidTagged} invalid = ${monitoringSum}`} tone="orange"/>
       <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`${total} created − ${noReportedCount} no-reported = ${reportedSum}`} tone="orange"/>
-      <Card title="Ticket compliance grade" value={pct(complianceGrade)} note="Average of Monitoring and Reported grades" tone="green"/>
-      <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
+      <Card title="Ticket compliance grade" value={pct(complianceGrade)} note={complianceRating!=null?`${complianceRating} — ${RATING_LABELS[complianceRating]} · Average of Monitoring and Reported grades`:'Average of Monitoring and Reported grades'} tone="green"/>
+      <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={responseRating!=null?`${responseRating} — ${RATING_LABELS[responseRating]} · Average across ${responseSeconds.length} ticket(s) with a recorded time`:`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
     </section>
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
     {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
