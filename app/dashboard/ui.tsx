@@ -764,6 +764,10 @@ function MonitoringTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:b
 // TICKET REPORTED — every record for the month from the same shared table, judged by
 // compliance_count instead of ticket_state. No upload here; use Ticket Monitoring's
 // Ticket Compliance upload, which feeds this tab automatically.
+// TICKET REPORTED — every record for the month from the shared table, judged by
+// whether Reported Time was ever recorded. A blank Reported Time is tagged as
+// Compliance. No upload here; use Ticket Compliance's upload, which feeds this
+// tab automatically.
 function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
@@ -773,17 +777,21 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
 
   const total=monthScoped.length;
-  const nonCompliant=monthScoped.filter(t=>t.compliance_count!=null&&String(t.compliance_count).trim()!=='').length;
-  const compliantCount=total-nonCompliant;
-  const reported=total?(compliantCount/total)*100:0;
+  // Tickets with no Reported Time value — tagged as Compliance.
+  const noReportedCount=monthScoped.filter(t=>!t.reported_at).length;
+  // Sum = Total tickets created - Total no-reported-date-and-time
+  const sum=total-noReportedCount;
+  // Ticket reported grade = Total tickets created / Sum
+  const reported=sum>0?(total/sum)*100:100;
 
-  // Table only shows tickets with NO value in Compliance Count (i.e. blank = compliant).
-  const noComplianceData=monthScoped.filter(t=>t.compliance_count==null||String(t.compliance_count).trim()==='');
+  // Table shows the tickets tagged Compliance (i.e. no Reported Time recorded).
+  const noReportedData=monthScoped.filter(t=>!t.reported_at);
 
   return <div className="content">
     <section className="ticket-kpis">
-      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="No reported date & time" value={String(noReportedCount)} note="Tag as Compliance" tone="green"/>
+      <Card title="Ticket reported grade" value={pct(reported)} note={`${total} created − ${noReportedCount} no-reported = ${sum}, then ${total} / ${sum||0}`} tone="purple"/>
     </section>
     {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
@@ -791,12 +799,12 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
       <div className="panel-head">
         <div>
           <h3>Ticket reported</h3>
-          <p>Tickets with no Compliance Count value (compliant), for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+          <p>Tickets with no Reported Time value (tagged Compliance), for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
         </div>
       </div>
-      {noComplianceData.length
-        ? <ReportedTable rows={noComplianceData}/>
-        : <p className="empty">No compliant tickets (blank Compliance Count) found for {month}{agentId?` for the selected agent`:''}.</p>}
+      {noReportedData.length
+        ? <ReportedTable rows={noReportedData}/>
+        : <p className="empty">No compliant tickets (blank Reported Time) found for {month}{agentId?` for the selected agent`:''}.</p>}
     </section>
   </div>
 }
