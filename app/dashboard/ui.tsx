@@ -294,10 +294,9 @@ function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;mem
   }
 
   return <div className="content">
-	<section className="ticket-kpis">
-      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Compliant tickets" value={String(compliantCount)} note="Blank Compliance Count in the uploaded Excel" tone="green"/>
-      <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="purple"/>
+    <section className="ticket-kpis">
+      <Card title="Total tickets loaded" value={String(rows.length)} note={loading?'Loading…':'All records, unfiltered by month'} tone="blue"/>
+      <Card title="Matching filter" value={String(searched.length)} note={agentId||search?'Filtered view':'All tickets'} tone="purple"/>
     </section>
     <section className="reliability-calendar-controls" style={{marginBottom:4}}>
       {admin&&<label className="field-label">Agent
