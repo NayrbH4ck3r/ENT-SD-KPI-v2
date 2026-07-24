@@ -123,8 +123,8 @@ for(const s of monthSchedules){
   const code=s.attendance_code||'';
   if(excused.includes(code)) continue;
   const isHalfDay = code==='HD EL' || code==='HD SL';
-  scheduledHours += isHalfDay ? 4 : 8;
-  if(isHalfDay){ workedHours+=4; continue }
+  scheduledHours += 8; // half-day codes still count as a full scheduled day
+  if(isHalfDay){ workedHours+=4; continue } // but only 4 of 8 hours are credited = 50% for that day
   if(affected.includes(code)){ continue } // SL/EL/ABS = 0 credit
   // Present day: worked hours capped at 8, then reduced by minutes late
   // versus the scheduled start_time — standard late-deduction computation.
