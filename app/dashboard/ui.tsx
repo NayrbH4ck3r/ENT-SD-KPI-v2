@@ -150,14 +150,14 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
  },[exams,examAttempts,isAdmin,user]);
  const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
- return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span> ENT <i>KPI</i></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav><p className="nav-label">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav>{isAdmin&&<><p className="nav-label">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')}><ClipboardCheck size={18}/>All KPI Scorecards</button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')}><UserPlus size={18}/>Add team members</button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')}><Users size={18}/>Team accounts</button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')}><FileUp size={18}/>Import KPI data</button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
+ return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span> ENT <i>KPI</i></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav><p className="nav-label">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}}><Icon size={18}/>{label}</button>)}</nav>{isAdmin&&<><p className="nav-label">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')}><ClipboardCheck size={18}/>All KPI Scorecards</button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')}><UserPlus size={18}/>Add team members</button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')}><Users size={18}/>Team accounts</button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')}><FileUp size={18}/>Import KPI data</button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
 }
 
 // Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
 // "Take exam" jumps straight to the Knowledge Check tab and opens that exam. "Later"
 // just dismisses it for this browser session — it reappears next time they sign in,
 // since it's still genuinely pending.
-function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:string)=>void;onLater:(id:string)=>void}){
+function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:	string)=>void;onLater:(id:string)=>void}){
   const [open,setOpen]=useState(false);
   return <div style={{position:'relative'}}>
     <button className="bell" onClick={()=>setOpen(o=>!o)}>
@@ -179,22 +179,95 @@ function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:
     </div>}
   </div>
 }
-
-function Overview({user,scores,jobScores,month,setMonth}:{user:Profile;scores:Score[];jobScores:JobScore[];month:string;setMonth:(x:string)=>void}){
+function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];month:string;setMonth:(x:string)=>void}){
+  const isAdmin=user?.role==='admin';
   const combined=combinedRanking(scores,jobScores,month);
-  const own=user?.role==='admin'?combined:combined.filter(s=>s.profile_id===user?.id);
-  const current=own[0];
+
+  const [selectedAgentId,setSelectedAgentId]=useState<string>(isAdmin?(members[0]?.id||''):(user?.id||''));
+
+  // Keep the selection valid if the team list changes (e.g. a member is removed).
+  useEffect(()=>{
+    if(isAdmin && members.length && !members.some(m=>m.id===selectedAgentId)){
+      setSelectedAgentId(members[0].id);
+    }
+  },[members,isAdmin,selectedAgentId]);
+
+  const currentProfileId=isAdmin?selectedAgentId:user?.id;
+  const selectedMember=members.find(m=>m.id===currentProfileId);
+  const current=combined.find(s=>s.profile_id===currentProfileId);
+  const currentJobTitle=current?.job_title||selectedMember?.job_title||user?.job_title||'Service Desk Agent';
+
   const top=[...combined].sort((a,b)=>b.kpi_score-a.kpi_score).slice(0,5);
   const average=combined.length?combined.reduce((a,s)=>a+s.kpi_score,0)/combined.length:0;
-  const currentJobTitle=current?.job_title||user?.job_title||'Service Desk Agent';
-  const currentRaw:Record<string,unknown>|undefined = currentJobTitle==='Service Desk Agent'
-    ? scores.find(s=>s.id===current?.id)
-    : jobScores.find(s=>s.id===current?.id);
-  const metricConfig=JOB_METRIC_CONFIG[currentJobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
-  const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(currentRaw,field),w] as [string,number,string]);
-  return <div className="content"><div className="welcome"><div><p className="eyebrow">{user?.role==='admin'?'TEAM PERFORMANCE':'PERSONAL PERFORMANCE'}</p><h2>{user?.role==='admin'?'ServiceDesk KPI command center':'Your monthly KPI scorecard'}</h2><p>Monitor performance, identify risks, and take action.</p></div><label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label></div><section className="summary-grid"><Card title="KPI score" value={pct(current?.kpi_score??0)} note="Overall weighted score" tone="blue"/>{currentJobTitle==='Service Desk Agent'&&<Card title="KPI grade" value={(currentRaw as Score|undefined)?.kpi_grade!=null?Number((currentRaw as Score).kpi_grade).toFixed(2):'—'} note={gradeStatus((currentRaw as Score|undefined)?.kpi_grade??null).text} tone="purple"/>}<Card title={user?.role==='admin'?'Team average':'Current rank'} value={user?.role==='admin'?pct(average):`#${Math.max(1,combined.findIndex(s=>s.profile_id===user?.id)+1)}`} note="Current reporting month" tone="purple"/><Card title="Top performer" value={top[0]?.full_name?.split(' ')[0]||'—'} note={top[0]?pct(top[0].kpi_score):'No scores yet'} tone="green"/><Card title="Needs review" value={combined.filter(s=>s.kpi_score<90).length.toString()} note="Scores below 90%" tone="orange"/></section><section className="grid-two"><article className="panel"><div className="panel-head"><div><h3>KPI scorecard</h3><p>{currentJobTitle} — monthly measure breakdown</p></div><span className="status good">On track</span></div><div className="metric-list">{metricConfig.map(([l,field,w])=>{   const v=metricValue(currentRaw,field);   const rating=getMetricRating(currentJobTitle,field,currentRaw);   return <div className="metric" key={String(l)}>     <div><b>{l}</b><small>{w}</small></div>     <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>     <strong>{pct(Number(v??0))}{rating?` · ${rating.rating} — ${rating.label}`:''}</strong>   </div> })}</div></article><article className="panel ai-panel"><div className="ai-badge">AI</div><p className="eyebrow">INTELLIGENCE BRIEF</p><h3>Performance summary</h3><p>{Number(current?.kpi_score??0)>=90?'Performance is steady. Continue protecting response-time and reliability standards.':'Record KPI data to generate tailored performance insights.'}</p><ul><li>Review open ticket aging weekly.</li><li>Protect attendance and shift compliance.</li><li>Keep first response below target.</li></ul></article></section><Ranking scores={top}/></div>}
-function Ranking({scores}:{scores:RankRow[]}){return <section className="panel ranking"><div className="panel-head"><div><h3>Team ranking</h3><p>Ranked by weighted KPI score</p></div></div><div className="rank-table"><div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>{scores.length?scores.map((s,i)=><div className="table-row" key={s.id}><b>0{i+1}</b><span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span><span>{s.job_title||'ServiceDesk Agent'}</span><b>{pct(s.kpi_score)}</b><span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span></div>):<p className="empty">No KPI scores recorded for this period.</p>}</div></section>}
 
+  // Scorecard automatically switches source table AND metric config based on
+  // the selected agent's job title (kpi_scores for Service Desk Agent, job_kpi_scores
+  // for Sr. Agent / Shift Supervisor / Head).
+  const currentRaw:Record<string,unknown>|undefined = currentJobTitle==='Service Desk Agent'
+    ? scores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month)
+    : jobScores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month);
+
+  const metricConfig=JOB_METRIC_CONFIG[currentJobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+
+  return <div className="content">
+    <div className="welcome">
+      <div>
+        <p className="eyebrow">{isAdmin?'TEAM PERFORMANCE':'PERSONAL PERFORMANCE'}</p>
+        <h2>{isAdmin?'ServiceDesk KPI command center':'Your monthly KPI scorecard'}</h2>
+        <p>Monitor performance, identify risks, and take action.</p>
+      </div>
+      <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+        {isAdmin&&<label className="month-select">Agent name
+          <select value={selectedAgentId} onChange={e=>setSelectedAgentId(e.target.value)}>
+            {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+          </select>
+        </label>}
+        <label className="month-select">Job title
+          <input value={currentJobTitle} disabled/>
+        </label>
+        <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+      </div>
+    </div>
+    <section className="summary-grid">
+      <Card title="KPI score" value={pct(current?.kpi_score??0)} note="Overall weighted score" tone="blue"/>
+      {currentJobTitle==='Service Desk Agent'&&<Card title="KPI grade" value={(currentRaw as Score|undefined)?.kpi_grade!=null?Number((currentRaw as Score).kpi_grade).toFixed(2):'—'} note={gradeStatus((currentRaw as Score|undefined)?.kpi_grade??null).text} tone="purple"/>}
+      <Card title={isAdmin?'Team average':'Current rank'} value={isAdmin?pct(average):`#${Math.max(1,combined.findIndex(s=>s.profile_id===user?.id)+1)}`} note="Current reporting month" tone="purple"/>
+      <Card title="Top performer" value={top[0]?.full_name?.split(' ')[0]||'—'} note={top[0]?pct(top[0].kpi_score):'No scores yet'} tone="green"/>
+      <Card title="Needs review" value={combined.filter(s=>s.kpi_score<90).length.toString()} note="Scores below 90%" tone="orange"/>
+    </section>
+    <section className="grid-two">
+      <article className="panel">
+        <div className="panel-head">
+          <div>
+            <h3>KPI scorecard</h3>
+            <p>{currentJobTitle} — monthly measure breakdown{isAdmin&&selectedMember?` — ${selectedMember.full_name}`:''}</p>
+          </div>
+          <span className="status good">On track</span>
+        </div>
+        <div className="metric-list">
+          {metricConfig.map(([l,field,w])=>{
+            const v=metricValue(currentRaw,field);
+            const rating=getMetricRating(currentJobTitle,field,currentRaw);
+            return <div className="metric" key={String(l)}>
+              <div><b>{l}</b><small>{w}</small></div>
+              <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>
+              <strong>{pct(Number(v??0))}{rating?` · ${rating.rating} — ${rating.label}`:''}</strong>
+            </div>
+          })}
+        </div>
+      </article>
+      <article className="panel ai-panel">
+        <div className="ai-badge">AI</div>
+        <p className="eyebrow">INTELLIGENCE BRIEF</p>
+        <h3>Performance summary</h3>
+        <p>{Number(current?.kpi_score??0)>=90?'Performance is steady. Continue protecting response-time and reliability standards.':'Record KPI data to generate tailored performance insights.'}</p>
+        <ul><li>Review open ticket aging weekly.</li><li>Protect attendance and shift compliance.</li><li>Keep first response below target.</li></ul>
+      </article>
+    </section>
+    <Ranking scores={top}/>
+  </div>
+}
+function Ranking({scores}:{scores:RankRow[]}){return <section className="panel ranking"><div className="panel-head"><div><h3>Team ranking</h3><p>Ranked by weighted KPI score</p></div></div><div className="rank-table"><div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>{scores.length?scores.map((s,i)=><div className="table-row" key={s.id}><b>0{i+1}</b><span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span><span>{s.job_title||'ServiceDesk Agent'}</span><b>{pct(s.kpi_score)}</b><span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span></div>):<p className="empty">No KPI scores recorded for this period.</p>}</div></section>}
 function RankingByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const all=combinedRanking(scores,jobScores,month);
