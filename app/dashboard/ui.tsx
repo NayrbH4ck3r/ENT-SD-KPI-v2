@@ -454,16 +454,16 @@ function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,set
         return isNaN(d.getTime())?null:d.toISOString();
       };
       const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
-      const formatDuration=(v:unknown):string|null=>{
-        if(v instanceof Date && !isNaN(v.getTime())){
-          const h=v.getUTCHours();
-          const m=String(v.getUTCMinutes()).padStart(2,'0');
-          const s=String(v.getUTCSeconds()).padStart(2,'0');
-          return `${h}:${m}:${s}`;
-        }
-        if(v==null||v==='') return null;
-        return String(v).trim();
-      };
+	  const formatDuration=(v:unknown):string|null=>{
+	   if(v instanceof Date && !isNaN(v.getTime())){
+		 const h=v.getHours();
+		 const m=String(v.getMinutes()).padStart(2,'0');
+		 const s=String(v.getSeconds()).padStart(2,'0');
+		   return `${h}:${m}:${s}`;
+		}
+		  if(v==null||v==='') return null;
+		  return String(v).trim();
+		};
       let noMatch=0, noNumber=0, noDate=0, wrongMonth=0, formulaIgnored=0;
       const unmatchedNames=new Set<string>();
 
