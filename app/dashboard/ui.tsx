@@ -532,8 +532,6 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
 
-  // Scoped to the selected reporting month, then narrowed further by ticket
-  // state if one is selected. Month + Agent + State all apply together.
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
   const stateScoped = stateFilter
     ? monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
