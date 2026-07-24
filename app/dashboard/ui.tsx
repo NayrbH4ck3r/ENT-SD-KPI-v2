@@ -119,26 +119,26 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   const monthSchedules=schedules.filter(s=>s.profile_id===profileId && s.shift_date.slice(0,7)===month);
   if(!monthSchedules.length) return {score:100,scheduledDays:0};
   let scheduledHours=0, workedHours=0;
-  for(const s of monthSchedules){
-    const code=s.attendance_code||'';
-    // Excused codes are excluded from the computation entirely — 0 contribution on
-    // both sides — rather than counted as full credit on both sides.
-	if(excused.includes(code)) continue;
-	const isHalfDay = code==='HD EL' || code==='HD SL';
-	scheduledHours += isHalfDay ? 4 : 8;
-	if(isHalfDay){ workedHours+=4; continue }
-	if(affected.includes(code)){ continue }
-	 const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
-		if(!att?.login_at||!att?.logout_at) continue;
-		const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
-			let hrs=Math.min(8,(logoutAt.getTime()-loginAt.getTime())/3600000); // cap raw worked time first
-		if(s.start_time){
-		  const [sh,sm]=s.start_time.split(':').map(Number);
-		  const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
-		  hrs-=lateMinutes/60; // then apply the late penalty
-		}
-		workedHours+=Math.max(0,hrs);
+for(const s of monthSchedules){
+  const code=s.attendance_code||'';
+  if(excused.includes(code)) continue;
+  const isHalfDay = code==='HD EL' || code==='HD SL';
+  scheduledHours += isHalfDay ? 4 : 8;
+  if(isHalfDay){ workedHours+=4; continue }
+  if(affected.includes(code)){ continue } // SL/EL/ABS = 0 credit
+  // Present day: worked hours capped at 8, then reduced by minutes late
+  // versus the scheduled start_time — standard late-deduction computation.
+  const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
+  if(!att?.login_at||!att?.logout_at) continue;
+  const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
+  let hrs=Math.min(8,(logoutAt.getTime()-loginAt.getTime())/3600000);
+  if(s.start_time){
+    const [sh,sm]=s.start_time.split(':').map(Number);
+    const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
+    hrs-=lateMinutes/60;
   }
+  workedHours+=Math.max(0,hrs);
+}
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
 }
 
