@@ -678,9 +678,12 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
   const total=monthScoped.length;
   const stillOpened=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
   const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
-  // New formula: Total tickets created / Invalid-tagged tickets. No invalid-tagged
-  // tickets yet -> nothing to divide by, so default to 100 (no penalty until data exists).
-  const monitoring=invalidTagged>0?(total/invalidTagged)*100:100;
+  // Sum = Total tickets created - Invalid remarks
+  const sum=total-invalidTagged;
+  // Ticket monitoring grade = Total tickets created / Sum. If every ticket was
+  // tagged Invalid, Sum is 0 — nothing left to divide by, so default to 100
+  // (no penalty) rather than dividing by zero.
+  const monitoring=sum>0?(total/sum)*100:100;
 
   // Table pool: every ticket tagged Invalid this month (optionally narrowed by state).
   const invalidPool=monthScoped.filter(t=>t.remarks==='Invalid');
@@ -697,7 +700,7 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
       <Card title="Total invalid remarks" value={String(invalidTagged)} note="Tickets tagged Invalid on Ticket Compliance" tone="orange"/>
-      <Card title="Ticket monitoring grade" value={pct(monitoring)} note="Total tickets created / invalid remarks" tone="green"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoring)} note={`${total} created − ${invalidTagged} invalid = ${sum}, then ${total} / ${sum||0}`} tone="green"/>
     </section>
 	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
 		{message&&<p className="form-message">{message}</p>}
