@@ -784,8 +784,7 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
   return <div className="content">
     <section className="ticket-kpis">
       <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Compliant tickets" value={String(compliantCount)} note="Blank Compliance Count in the uploaded Excel" tone="green"/>
-      <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="purple"/>
+      <Card title="Reported" value={pct(reported)} note={`${nonCompliant} ticket(s) with a Compliance Count value`} tone="green"/>
     </section>
     {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
