@@ -516,58 +516,6 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     </section>
   </div>
 }
-// TICKET COMPLIANCE — parent dashboard: upload happens here only. Shows every
-// uploaded ticket for the month in full detail, plus a summary of total tickets
-// created and a breakdown by ticket state. Ticket Monitoring and Ticket Reported
-// below are read-only filtered views of this same uploaded data.
-function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
-  const router=useRouter();
-  const [message,setMessage]=useState('');
-  const [busy,setBusy]=useState(false);
-
-  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
-  const [agentId,setAgentId]=useState('');
-  const [stateFilter,setStateFilter]=useState('');
-
-  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
-  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
-
-  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-  const stateScoped = stateFilter
-    ? monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
-    : monthScoped;
-
-  const total=stateScoped.length;
-  const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
-
-  async function updateRemarks(id:string,value:string){
-    const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
-    setMessage(error?error.message:`Remarks updated to "${value}".`);
-    if(!error)router.refresh();
-  }
-
-  return <div className="content">
-	<section className="ticket-kpis">
-      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}${stateFilter?` · ${stateFilter}`:''}`} tone="blue"/>
-      <Card title="Total still opened ticket" value={String(stillOpened)} note="Tickets in an open state" tone="purple"/>
-    </section>
-    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
-    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
-    {message&&<p className="form-message">{message}</p>}
-    <section className="panel">
-      <div className="panel-head">
-        <div>
-          <h3>Ticket compliance data</h3>
-          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}, matching every column from the uploaded Excel file.</p>
-        </div>
-      </div>
-      {stateScoped.length
-        ? <FullTicketTable rows={stateScoped} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No ticket data uploaded for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
-    </section>
-  </div>
-}
-
 // Full-detail table for the "Ticket compliance data" panel — mirrors every column
 // captured from the uploaded Excel workbook (Channels, Created by, Number,
 // Configuration item, Account, Classification, Category, Short description,
