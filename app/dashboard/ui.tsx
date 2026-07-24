@@ -936,20 +936,18 @@ function ReportedTable({rows}:{rows:TicketRecord[]}){
     </table>
   </div>
 }
-
 function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFilter,setStateFilter}:{admin:boolean;members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;agentId:string;setAgentId:(v:string)=>void;stateFilter?:string;setStateFilter?:(v:string)=>void}){
-  if(!admin) return null;
   return <section className="reliability-calendar-controls" style={{marginBottom:4}}>
     <label className="field-label">Reporting month
       <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
     </label>
-    <label className="field-label">Agent
+    {admin&&<label className="field-label">Agent
       <select value={agentId} onChange={e=>setAgentId(e.target.value)}>
         <option value="">All agents</option>
         {members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
       </select>
-    </label>
-    {setStateFilter&&<label className="field-label">Ticket state
+    </label>}
+    {admin&&setStateFilter&&<label className="field-label">Ticket state
       <select value={stateFilter||''} onChange={e=>setStateFilter(e.target.value)}>
         <option value="">All states</option>
         {ticketStates.map(s=><option key={s} value={s}>{s}</option>)}
@@ -957,7 +955,6 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
     </label>}
   </section>
 }
-
   function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const rows=useMemo(()=>combinedRanking(scores,jobScores,month),[scores,jobScores,month]);
