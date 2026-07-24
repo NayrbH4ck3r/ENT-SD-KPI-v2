@@ -647,12 +647,13 @@ function FullTicketTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:b
     </table>
   </div>
 }
-// TICKET MONITORING — a filtered view (open states only) over the shared
-// ticket_compliance_records table.
+// TICKET MONITORING — 4 KPI cards (Total Created, Total Open by state, Total
+// Invalid Remarks, Grade %), all scoped to the selected month + agent. Table below
+// lists every ticket tagged Invalid on Ticket Compliance.
 function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
-  
+
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
   const [stateFilter,setStateFilter]=useState('');
@@ -660,12 +661,15 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
   const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
   const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
-  const openPool=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null);
-  const monitorPool=stateFilter?openPool.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter):openPool;
 
   const total=monthScoped.length;
+  const stillOpened=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
   const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
   const monitoring=total?(invalidTagged/total)*100:0;
+
+  // Table pool: every ticket tagged Invalid this month (optionally narrowed by state).
+  const invalidPool=monthScoped.filter(t=>t.remarks==='Invalid');
+  const monitorPool=stateFilter?invalidPool.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter):invalidPool;
 
   async function updateRemarks(id:string,value:string){
      const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
@@ -675,8 +679,10 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
 
   return <div className="content">
     <section className="ticket-kpis">
-      <Card title="Tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Monitoring" value={pct(monitoring)} note={`${invalidTagged} of ${total} ticket(s) created tagged Invalid`} tone="purple"/>
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+      <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
+      <Card title="Total invalid remarks" value={String(invalidTagged)} note="Tickets tagged Invalid on Ticket Compliance" tone="orange"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoring)} note="Invalid ticket remarks / total tickets created" tone="green"/>
     </section>
 	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
 		{message&&<p className="form-message">{message}</p>}
@@ -684,12 +690,12 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
 		  <div className="panel-head">
 			<div>
 			  <h3>Ticket monitoring</h3>
-          <p>Validate tickets still in an open state for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>
+          <p>Tickets tagged Invalid on Ticket Compliance for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>
         </div>
       </div>
       {monitorPool.length
         ? <MonitoringTable rows={monitorPool} admin={admin} updateRemarks={updateRemarks}/>
-        : <p className="empty">No tickets in an open state for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
+        : <p className="empty">No tickets tagged Invalid for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
     </section>
   </div>
 }
