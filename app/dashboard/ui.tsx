@@ -1167,9 +1167,10 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
   const [activeExamId,setActiveExamId]=useState<string|null>(null);
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [deletingId,setDeletingId]=useState<string|null>(null);
+  const [creating,setCreating]=useState(false);
 
-  // Optimistic local copies so a just-created exam shows (and its builder opens)
-  // immediately, without waiting for props to catch up from router.refresh().
+  // Optimistic local copies so a just-created exam is available to render
+  // on the SAME click — before router.refresh() has re-fetched exams from the server.
   const [justCreated,setJustCreated]=useState<Exam[]>([]);
   const [justDeletedIds,setJustDeletedIds]=useState<string[]>([]);
 
@@ -1178,7 +1179,10 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
 
   async function add(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
-    const f=new FormData(e.currentTarget);
+    setCreating(true);
+    setMessage('');
+    const form=e.currentTarget;
+    const f=new FormData(form);
     const examMonth=String(f.get('exam_month')||month);
     const {data,error}=await createClient().from('knowledge_exams').insert({
       title:f.get('title'),
@@ -1187,14 +1191,20 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
       exam_month:`${examMonth}-01`,
       created_by:user?.id
     }).select().single();
-    setMessage(error?error.message:'Knowledge exam created. Add questions below.');
-    if(!error && data){
-      e.currentTarget.reset();
-      setJustCreated(j=>[...j,data as Exam]);
-      setMonth(examMonth);        // jump the list to the month you just created for
-      setActiveExamId(data.id);   // open the builder immediately
-      router.refresh();
+    setCreating(false);
+    if(error){
+      setMessage(error.message);
+      return;
     }
+    // This is the part that makes the builder show immediately:
+    // data.id becomes activeExamId, and data itself goes into justCreated so
+    // allExams.find(...) finds it on this very render — no refresh needed.
+    setMessage('Knowledge exam created. Add questions below.');
+    setJustCreated(j=>[...j,data as Exam]);
+    setMonth(examMonth);
+    setActiveExamId(data.id);
+    form.reset();
+    router.refresh();
   }
 
   async function togglePublish(examId:string,current:boolean){
@@ -1235,7 +1245,7 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
         <input name="description" placeholder="Short description"/>
         <input name="exam_month" type="month" defaultValue={month} required/>
         <label className="check"><input type="checkbox" name="is_published"/>Publish now</label>
-        <button className="primary compact">Create exam</button>
+        <button className="primary compact" disabled={creating}>{creating?'Creating…':'Create exam'}</button>
       </form>
       {message&&<p className="form-message">{message}</p>}
       <div className="data-table">
