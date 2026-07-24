@@ -490,6 +490,117 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     setMessage(error?error.message:`Remarks updated to "${value}".`);
     if(!error)router.refresh();
   }
+ function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,setMessage}:{members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;busy:boolean;setBusy:(v:boolean)=>void;message:string;setMessage:(v:string)=>void}){
+  const router=useRouter();
+
+  async function uploadExcel(e:React.ChangeEvent<HTMLInputElement>){
+    const file=e.target.files?.[0];
+    if(!file)return;
+    setBusy(true);
+    setMessage('Reading workbook…');
+    try{
+      const XLSX=await import('xlsx');
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+      const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(wb.Sheets[wb.SheetNames[0]],{defval:null});
+
+      if(!rows.length){
+        setMessage('The workbook has no data rows. Check that the first sheet contains your ticket data with a header row.');
+        setBusy(false);
+        return;
+      }
+
+      const toISODateTime=(v:unknown):string|null=>{
+        if(v instanceof Date && !isNaN(v.getTime())) return v.toISOString();
+        if(v==null||v==='') return null;
+        const d=new Date(String(v).trim());
+        return isNaN(d.getTime())?null:d.toISOString();
+      };
+      const toDurationText=(v:unknown):string|null=>{
+        if(v==null||v==='') return null;
+        if(v instanceof Date && !isNaN(v.getTime())){
+          const h=v.getHours(), m=v.getMinutes(), s=v.getSeconds();
+          return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+        if(typeof v==='number'){
+          const totalSeconds=Math.round(v*24*3600);
+          const h=Math.floor(totalSeconds/3600), m=Math.floor((totalSeconds%3600)/60), s=totalSeconds%60;
+          return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+        return String(v).trim();
+      };
+      const str=(v:unknown):string|null=>v==null||v===''?null:String(v).trim();
+
+      let noMatch=0, noNumber=0, noOpened=0;
+      const unmatchedNames=new Set<string>();
+
+      const records=rows.map(r=>{
+        const name=String(getField(r,'Created by')||getField(r,'Employee')||getField(r,'Assigned to')||getField(r,'Name')||'');
+        const excelWords=name?excelNameToWords(name):[];
+        const found=findMemberMatch(excelWords,members);
+        const ticket_number=String(getField(r,'Number')||getField(r,'Ticket Number')||'').trim();
+        const opened_at=toISODateTime(getField(r,'Opened'));
+        if(!found){noMatch++; if(name) unmatchedNames.add(name);}
+        if(!ticket_number) noNumber++;
+        if(!opened_at) noOpened++;
+        return {
+          profile_id:found?.id,
+          ticket_number,
+          ticket_state:String(getField(r,'State')||'Opened').trim(),
+          opened_at,
+          reported_at:toISODateTime(getField(r,'Reported Time')||getField(r,'Reported')),
+          compliance_count:str(getField(r,'Compliance Count')),
+          channel:str(getField(r,'Channel')),
+          configuration_item:str(getField(r,'Configuration Item')),
+          account_name:str(getField(r,'Account')),
+          classification:str(getField(r,'Classification')),
+          category:str(getField(r,'Category')),
+          short_description:str(getField(r,'Short Description')),
+          assignment_group:str(getField(r,'Assignment Group')),
+          parent_ticket:str(getField(r,'Parent')),
+          response_time:toDurationText(getField(r,'Response Time')),
+          resolution_code:str(getField(r,'Resolution Code')),
+          proactive_case:str(getField(r,'Proactive Case')),
+        };
+      }).filter(r=>r.profile_id&&r.ticket_number&&r.opened_at);
+
+      if(!records.length){
+        const sampleNames=[...unmatchedNames].slice(0,3).join(', ');
+        setMessage(
+          `No rows imported out of ${rows.length} read. `+
+          `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, missing opened date: ${noOpened}. `+
+          `Make sure the sheet has columns named "Number", "Created by", and "Opened".`+
+          (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
+        );
+        setBusy(false);
+        return;
+      }
+
+      const {error}=await createClient().from('ticket_compliance_records').upsert(records,{onConflict:'ticket_number'});
+      if(error)throw error;
+
+      const skipped=rows.length-records.length;
+      setMessage(
+        `${records.length} of ${rows.length} ticket(s) imported successfully.`+
+        (skipped?` ${skipped} row(s) skipped (unmatched employee, missing ticket number, or missing opened date).`:'')
+      );
+      router.refresh();
+    }catch(err){
+      setMessage(`Import failed: ${extractErrorMessage(err)}`);
+    }finally{
+      setBusy(false);
+      e.target.value='';
+    }
+  }
+
+  return <div className="upload-attendance ticket-upload">
+    <FileUp/>
+    <div>
+      <b>Upload Ticket Compliance Excel</b>
+      <small>Mapped from: Number, Created by, State, Opened, Reported Time, Compliance Count, and other ticket columns.</small>
+    </div>
+    <input type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
+  </div>
+}
 
   return <div className="content">
 	<section className="ticket-kpis">
