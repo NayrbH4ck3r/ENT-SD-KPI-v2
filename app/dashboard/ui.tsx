@@ -541,10 +541,11 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const total=stateScoped.length;
   const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
 
-  // Ticket Monitoring grade: Total created - Invalid remarks = Sum; grade = Total / Sum.
+  // Ticket Monitoring grade: Total created - Invalid remarks = Sum; grade = Sum / Total.
+  // (Matches the formula used on the Ticket Monitoring tab, so both views agree.)
   const invalidTagged=stateScoped.filter(t=>t.remarks==='Invalid').length;
   const monitoringSum=total-invalidTagged;
-  const monitoringGrade=monitoringSum>0?(total/monitoringSum)*100:100;
+  const monitoringGrade=total>0?(monitoringSum/total)*100:100;
 
   // Ticket Reported grade: Total created - No reported date/time = Sum; grade = Total / Sum.
   const noReportedCount=stateScoped.filter(t=>!t.reported_at).length;
