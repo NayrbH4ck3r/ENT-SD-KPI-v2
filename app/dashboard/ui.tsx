@@ -424,135 +424,97 @@ function findMemberMatch(excelWords:string[], members:Exclude<Profile,null>[]):E
 // and upserts into the single ticket_compliance_records table. Available from either
 // tab — both write to the same rows (upsert on ticket_number), so uploading from either
 // tab keeps Monitoring and Reported in sync.
-function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,setMessage}:{members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;busy:boolean;setBusy:(v:boolean)=>void;message:string;setMessage:(v:string)=>void}){
+// Parses a stored response_time string like "0:16:09" or "16:09" into total seconds.
+function parseDurationToSeconds(v?:string|null):number|null{
+  if(!v) return null;
+  const parts=v.split(':').map(Number);
+  if(parts.some(n=>isNaN(n))) return null;
+  if(parts.length===3){const [h,m,s]=parts; return h*3600+m*60+s;}
+  if(parts.length===2){const [m,s]=parts; return m*60+s;}
+  return null;
+}
+function formatSecondsToDuration(sec:number):string{
+  const total=Math.round(sec);
+  const h=Math.floor(total/3600);
+  const m=Math.floor((total%3600)/60);
+  const s=total%60;
+  return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+// TICKET COMPLIANCE — parent dashboard: upload happens here only. Shows every
+// uploaded ticket for the month in full detail, plus KPI cards for creation volume,
+// open-state breakdown, Monitoring/Reported grades, their averaged Compliance grade,
+// and the average Response Time across all agents. Ticket Monitoring and Ticket
+// Reported below are read-only filtered views of this same uploaded data.
+function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
   const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
 
-  async function upload(e:React.ChangeEvent<HTMLInputElement>){
-    const file=e.target.files?.[0];
-    if(!file)return;
-    setBusy(true);
-    setMessage('Reading workbook…');
-    try{
-      const XLSX=await import('xlsx');
-      const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
-      const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(wb.Sheets[wb.SheetNames[0]],{defval:null});
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [agentId,setAgentId]=useState('');
+  const [stateFilter,setStateFilter]=useState('');
 
-      if(!rows.length){
-        setMessage('The workbook has no data rows. Check that the first sheet contains your ticket data with a header row.');
-        setBusy(false);
-        return;
-      }
+  const roleScoped=admin?ticketRecords:ticketRecords.filter(t=>t.profile_id===user?.id);
+  const ownScoped=admin&&agentId?roleScoped.filter(t=>t.profile_id===agentId):roleScoped;
 
-      const toDate=(v:unknown)=>{
-        if(v instanceof Date && !isNaN(v.getTime())){
-          const y=v.getFullYear(), mo=String(v.getMonth()+1).padStart(2,'0'), da=String(v.getDate()).padStart(2,'0');
-          const h=String(v.getHours()).padStart(2,'0'), mi=String(v.getMinutes()).padStart(2,'0'), se=String(v.getSeconds()).padStart(2,'0');
-          return new Date(`${y}-${mo}-${da}T${h}:${mi}:${se}Z`).toISOString();
-        }
-        if(v==null||v==='') return null;
-        const d=new Date(String(v));
-        return isNaN(d.getTime())?null:d.toISOString();
-      };
-      const str=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
-		const formatDuration=(v:unknown):string|null=>{
-		  if(v instanceof Date && !isNaN(v.getTime())){
-			const h=v.getHours();
-			const m=String(v.getMinutes()).padStart(2,'0');
-			const s=String(v.getSeconds()).padStart(2,'0');
-			return `${h}:${m}:${s}`;
-		  }
-		  if(v==null||v==='') return null;
-		  return String(v).trim();
-		};
-		// Displays exactly what was in the Excel cell for Compliance Count. A blank cell
-		// means compliant; any other value (date or text) is shown as-is — no special-casing.
-		const formatComplianceValue=(v:unknown):string|null=>{
-		  if(v instanceof Date && !isNaN(v.getTime())){
-			return v.toLocaleString('en-PH',{dateStyle:'short',timeStyle:'short'});
-		  }
-		  if(v==null||v==='') return null;
-		  return String(v).trim();
-		};
-		let noMatch=0, noNumber=0, noDate=0, wrongMonth=0;
-		const unmatchedNames=new Set<string>();
+  // Scoped to the selected reporting month, then narrowed further by ticket
+  // state if one is selected. Month + Agent + State all apply together.
+  const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+  const stateScoped = stateFilter
+    ? monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
+    : monthScoped;
 
-		const records=rows.map(r=>{
-		  const name=String(getField(r,'Created by')||'');
-		  const excelWords=name?excelNameToWords(name):[];
-		  const found=findMemberMatch(excelWords,members);
-		  const ticket_number=String(getField(r,'Number')||'').trim();
-		  const opened_at=toDate(getField(r,'Opened'));
-		  const reported_at=toDate(getField(r,'Reported Time'));
-		  const compliance_count=formatComplianceValue(getField(r,'Compliance Count'));
+  const total=stateScoped.length;
+  const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
 
-		  if(!found){noMatch++; if(name) unmatchedNames.add(name);}
-        if(!ticket_number) noNumber++;
-        if(!opened_at) noDate++;
-        else if(opened_at.slice(0,7)!==month) wrongMonth++;
+  // Ticket Monitoring grade: Total created - Invalid remarks = Sum; grade = Total / Sum.
+  const invalidTagged=stateScoped.filter(t=>t.remarks==='Invalid').length;
+  const monitoringSum=total-invalidTagged;
+  const monitoringGrade=monitoringSum>0?(total/monitoringSum)*100:100;
 
-        return {
-          profile_id:found?.id,
-          ticket_number,
-          ticket_state:String(getField(r,'State')||'Opened'),
-          opened_at,
-          reported_at,
-          compliance_count,
-          channel:str(getField(r,'Channels')),
-          configuration_item:str(getField(r,'Configuration item')),
-          account_name:str(getField(r,'Account')),
-          classification:str(getField(r,'Classification')),
-          category:str(getField(r,'Category')),
-          short_description:str(getField(r,'Short description')),
-          assignment_group:str(getField(r,'Assignment group')),
-          parent_ticket:str(getField(r,'Parent')),
-          response_time:formatDuration(getField(r,'Response Time')),
-          resolution_code:str(getField(r,'Resolution code')),
-          proactive_case:str(getField(r,'Proactive Case'))
-        };
-      }).filter(r=>r.profile_id&&r.ticket_number&&r.opened_at);
+  // Ticket Reported grade: Total created - No reported date/time = Sum; grade = Total / Sum.
+  const noReportedCount=stateScoped.filter(t=>!t.reported_at).length;
+  const reportedSum=total-noReportedCount;
+  const reportedGrade=reportedSum>0?(total/reportedSum)*100:100;
 
-      if(!records.length){
-        const sampleNames=[...unmatchedNames].slice(0,3).join(', ');
-        setMessage(
-          `No rows imported out of ${rows.length} read. `+
-          `Unmatched employee: ${noMatch}, missing ticket number: ${noNumber}, invalid/missing Opened date: ${noDate}. `+
-          `Make sure the sheet has columns named "Created by", "Number", "State", "Opened", "Reported Time", "Compliance Count".`+
-          (sampleNames?` Example unmatched name(s): ${sampleNames}.`:'')
-        );
-        setBusy(false);
-        return;
-      }
+  // Ticket Compliance grade: average of the Monitoring and Reported grades.
+  const complianceGrade=(monitoringGrade+reportedGrade)/2;
 
-      const {error}=await createClient().from('ticket_compliance_records').upsert(records,{onConflict:'ticket_number'});
-      if(error)throw error;
+  // Response Time: average of every ticket's recorded Response Time this month.
+  const responseSeconds=stateScoped.map(t=>parseDurationToSeconds(t.response_time)).filter((n):n is number=>n!==null);
+  const avgResponseSeconds=responseSeconds.length?responseSeconds.reduce((a,b)=>a+b,0)/responseSeconds.length:null;
 
-      const skipped=rows.length-records.length;
-      setMessage(
-        `${records.length} of ${rows.length} ticket(s) imported successfully into Ticket Compliance.`+
-        (skipped?` ${skipped} row(s) skipped (unmatched employee name, missing ticket number, or invalid Opened date).`:'')+
-        (wrongMonth?` Note: ${wrongMonth} imported ticket(s) have an Opened date outside ${month} — switch the reporting month above to review them.`:'')+
-        ' Both Ticket Monitoring and Ticket Reported now reflect this upload.'
-      );
-      router.refresh();
-    }catch(err){
-      setMessage(`Import failed: ${extractErrorMessage(err)}`);
-    }finally{
-      setBusy(false);
-      e.target.value='';
-    }
+  async function updateRemarks(id:string,value:string){
+    const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
+    setMessage(error?error.message:`Remarks updated to "${value}".`);
+    if(!error)router.refresh();
   }
 
-  return <section className="upload-attendance ticket-upload">
-    <FileUp/>
-    <div>
-      <b>Upload Ticket Compliance Excel</b>
-      <small>One monthly file powers both Ticket Monitoring and Ticket Reported. Columns captured: Date, Channels, Created by, Number, Configuration item, Account, Classification, Category, Short description, Assignment group, State, Opened, Reported Time, Parent, Response Time, Compliance Count, Resolution code, Proactive Case.</small>
-    </div>
-    <label className="month-select">Reporting month
-      <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
-    </label>
-    <input type="file" accept=".xlsx,.xls" onChange={upload} disabled={busy}/>
-  </section>
+  return <div className="content">
+	<section className="ticket-kpis">
+      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}${stateFilter?` · ${stateFilter}`:''}`} tone="blue"/>
+      <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${total} created − ${invalidTagged} invalid = ${monitoringSum}`} tone="orange"/>
+      <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`${total} created − ${noReportedCount} no-reported = ${reportedSum}`} tone="orange"/>
+      <Card title="Ticket compliance grade" value={pct(complianceGrade)} note="Average of Monitoring and Reported grades" tone="green"/>
+      <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
+    </section>
+    <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
+    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
+    {message&&<p className="form-message">{message}</p>}
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Ticket compliance data</h3>
+          <p>Every ticket uploaded for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}{stateFilter?` in state "${stateFilter}"`:''}, matching every column from the uploaded Excel file.</p>
+        </div>
+      </div>
+      {stateScoped.length
+        ? <FullTicketTable rows={stateScoped} admin={admin} updateRemarks={updateRemarks}/>
+        : <p className="empty">No ticket data uploaded for {month}{agentId?` for the selected agent`:''}{stateFilter?` in state "${stateFilter}"`:''}.</p>}
+    </section>
+  </div>
 }
 // TICKET COMPLIANCE — parent dashboard: upload happens here only. Shows every
 // uploaded ticket for the month in full detail, plus a summary of total tickets
