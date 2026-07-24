@@ -127,16 +127,16 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
     scheduledHours += code==='HD EL' ? 4 : 8;
     if(code==='HD EL'){ workedHours+=4; continue }
     if(affected.includes(code)){ continue }
-    const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
-    if(!att?.login_at||!att?.logout_at) continue;
-    const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
-    let hrs=(logoutAt.getTime()-loginAt.getTime())/3600000;
-    if(s.start_time){
-      const [sh,sm]=s.start_time.split(':').map(Number);
-      const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
-      hrs-=lateMinutes/60;
-    }
-    workedHours+=Math.max(0,Math.min(8,hrs));
+	 const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
+		if(!att?.login_at||!att?.logout_at) continue;
+		const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
+			let hrs=Math.min(8,(logoutAt.getTime()-loginAt.getTime())/3600000); // cap raw worked time first
+		if(s.start_time){
+		  const [sh,sm]=s.start_time.split(':').map(Number);
+		  const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
+		  hrs-=lateMinutes/60; // then apply the late penalty
+		}
+		workedHours+=Math.max(0,hrs);
   }
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
 }
