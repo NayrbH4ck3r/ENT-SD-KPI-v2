@@ -11,7 +11,7 @@ type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;s
 // tabs. A single "Ticket Compliance" upload populates every field here; Monitoring
 // filters by ticket_state (open states only), Reported looks at compliance_count.
 type TicketRecord={id:string;profile_id:string;ticket_number:string;ticket_state:string;opened_at:string;reported_at?:string|null;compliance_count?:string|null;remarks:string;channel?:string|null;configuration_item?:string|null;account_name?:string|null;classification?:string|null;category?:string|null;short_description?:string|null;assignment_group?:string|null;parent_ticket?:string|null;response_time?:string|null;resolution_code?:string|null;proactive_case?:string|null;profiles?:{full_name:string}};
-type Exam={id:string;title:string;description?:string;is_published:boolean;created_at:string};
+type Exam={id:string;title:string;description?:string;is_published:boolean;exam_month:string;created_at:string};
 type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];correct_answer:string;points:number};
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
 type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:number;total_points:number;score_percentage:number;answers:Record<string,string>;completed_at:string;profiles?:{full_name:string}};
@@ -1165,15 +1165,26 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [activeExamId,setActiveExamId]=useState<string|null>(null);
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
 
   async function add(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const f=new FormData(e.currentTarget);
-    const {data,error}=await createClient().from('knowledge_exams').insert({title:f.get('title'),description:f.get('description')||null,is_published:f.get('is_published')==='on',created_by:user?.id}).select().single();
+    const examMonth=String(f.get('exam_month')||month);
+    const {data,error}=await createClient().from('knowledge_exams').insert({
+      title:f.get('title'),
+      description:f.get('description')||null,
+      is_published:f.get('is_published')==='on',
+      exam_month:`${examMonth}-01`,
+      created_by:user?.id
+    }).select().single();
     setMessage(error?error.message:'Knowledge exam created. Add questions below.');
     if(!error){
       e.currentTarget.reset();
-      if(data) setActiveExamId(data.id);
+      if(data){
+        setActiveExamId(data.id);
+        setMonth(examMonth); // jump the list to the month you just created for
+      }
       router.refresh();
     }
   }
@@ -1184,22 +1195,27 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
     if(!error)router.refresh();
   }
 
+  const monthExams=exams.filter(x=>x.exam_month?.slice(0,7)===month);
   const activeExam=exams.find(x=>x.id===activeExamId);
   const activeQuestions=examQuestions.filter(q=>q.exam_id===activeExamId);
   const activeAttempts=examAttempts.filter(a=>a.exam_id===activeExamId);
 
   return <div className="content">
     <section className="panel">
-      <div className="panel-head"><div><h3>Knowledge checks</h3><p>Create assessments and publish them to the team.</p></div></div>
+      <div className="panel-head">
+        <div><h3>Knowledge checks</h3><p>Create assessments for a specific month and publish them to the team.</p></div>
+        <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>{setMonth(e.target.value);setActiveExamId(null)}}/></label>
+      </div>
       <form className="entry-form" onSubmit={add}>
         <input name="title" placeholder="Exam title" required/>
         <input name="description" placeholder="Short description"/>
+        <input name="exam_month" type="month" defaultValue={month} required/>
         <label className="check"><input type="checkbox" name="is_published"/>Publish now</label>
         <button className="primary compact">Create exam</button>
       </form>
       {message&&<p className="form-message">{message}</p>}
       <div className="data-table">
-        {exams.length?exams.map(x=>{
+        {monthExams.length?monthExams.map(x=>{
           const qs=examQuestions.filter(q=>q.exam_id===x.id);
           const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
           const attempts=examAttempts.filter(a=>a.exam_id===x.id);
@@ -1213,7 +1229,7 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
               <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
             </div>
           </div>
-        }):<p className="empty">No knowledge exams yet.</p>}
+        }):<p className="empty">No knowledge exams created for {month} yet.</p>}
       </div>
     </section>
     {activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions} attempts={activeAttempts}/>}
@@ -1363,8 +1379,8 @@ function AgentExams({exams,examQuestionsPublic,examAttempts,user,takeExamId,setT
         {published.length?published.map(x=>{
           const attempt=myAttempts.find(a=>a.exam_id===x.id);
           return <div className="data-row ticket-row" key={x.id}>
-            <b>{x.title}</b>
-            <span>{x.description||'No description'}</span>
+				<b>{x.title}</b>
+				<span>{x.description||'No description'} · {x.exam_month?.slice(0,7)}</span>
             <span>{attempt?`Completed — ${attempt.score_percentage}% (${attempt.earned_points}/${attempt.total_points} pts)`:'Not yet taken'}</span>
             <strong className={attempt?'published':'draft'}>{attempt?'Done':'Pending'}</strong>
             <button className="small-button" onClick={()=>setTakeExamId(x.id===takeExamId?null:x.id)}>{x.id===takeExamId?'Close':attempt?'Retake':'Take exam'}</button>
