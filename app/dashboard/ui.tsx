@@ -554,17 +554,17 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   // Ticket Compliance grade: average of the Monitoring and Reported grades.
   const complianceGrade=(monitoringGrade+reportedGrade)/2;
 
-// 1-5 KPI rating for the Ticket Compliance grade (same bands used on Overview's
+  // Response Time: average of every ticket's recorded Response Time this month.
+  const responseSeconds=stateScoped.map(t=>parseDurationToSeconds(t.response_time)).filter((n):n is number=>n!==null);
+  const avgResponseSeconds=responseSeconds.length?responseSeconds.reduce((a,b)=>a+b,0)/responseSeconds.length:null;
+
+  // 1-5 KPI rating for the Ticket Compliance grade (same bands used on Overview's
   // scorecard): 100→1, >96→2, >=95→3, >=91→4, else 5.
   const complianceRating=total>0?ratingCompliancePct(complianceGrade):null;
 
   // 1-5 KPI rating for First Response, based on the average response time in minutes.
   const avgResponseMinutes=avgResponseSeconds!=null?avgResponseSeconds/60:null;
   const responseRating=avgResponseMinutes!=null?ratingFirstResponseMinutes(avgResponseMinutes):null;
-  
-  // Response Time: average of every ticket's recorded Response Time this month.
-  const responseSeconds=stateScoped.map(t=>parseDurationToSeconds(t.response_time)).filter((n):n is number=>n!==null);
-  const avgResponseSeconds=responseSeconds.length?responseSeconds.reduce((a,b)=>a+b,0)/responseSeconds.length:null;
 
   async function updateRemarks(id:string,value:string){
     const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
