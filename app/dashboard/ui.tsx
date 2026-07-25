@@ -119,29 +119,39 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   const monthSchedules=schedules.filter(s=>s.profile_id===profileId && s.shift_date.slice(0,7)===month);
   if(!monthSchedules.length) return {score:100,scheduledDays:0};
   let scheduledHours=0, workedHours=0;
-for(const s of monthSchedules){
-  const code=s.attendance_code||'';
-  if(excused.includes(code)) continue;
-  const isHalfDay = code==='HD EL' || code==='HD SL';
-  scheduledHours += 8; // half-day codes still count as a full scheduled day
-  if(isHalfDay){ workedHours+=4; continue } // but only 4 of 8 hours are credited = 50% for that day
-  if(affected.includes(code)){ continue } // SL/EL/ABS = 0 credit
-  // Present day: worked hours capped at 8, then reduced by minutes late
-  // versus the scheduled start_time — standard late-deduction computation.
-  const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
-  if(!att?.login_at||!att?.logout_at) continue;
-  const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
-  let hrs=Math.min(8,(logoutAt.getTime()-loginAt.getTime())/3600000);
-  if(s.start_time){
-    const [sh,sm]=s.start_time.split(':').map(Number);
-    const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
-    hrs-=lateMinutes/60;
+  for(const s of monthSchedules){
+    const code=s.attendance_code||'';
+    const isHalfDay = code==='HD EL' || code==='HD SL';
+
+    // Excused codes: full 8h scheduled, full 8h credited back — matches SQL exactly.
+    // (Previously this branch did `continue`, which skipped adding to EITHER side —
+    // that's not the same thing as crediting 8/8, and was the main source of drift
+    // against the SQL-computed kpi_scores.reliability value.)
+    if(excused.includes(code)){
+      scheduledHours += 8;
+      workedHours += 8;
+      continue;
+    }
+
+    scheduledHours += 8; // half-day and affected codes still count as a full scheduled day
+    if(isHalfDay){ workedHours+=4; continue } // half-day = 4 of 8 hours credited = 50%
+    if(affected.includes(code)){ continue } // SL/EL/ABS = 0 credit
+
+    // Present day: worked hours capped at 8, then reduced by minutes late
+    // versus the scheduled start_time — standard late-deduction computation.
+    const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
+    if(!att?.login_at||!att?.logout_at) continue;
+    const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
+    let hrs=Math.min(8,(logoutAt.getTime()-loginAt.getTime())/3600000);
+    if(s.start_time){
+      const [sh,sm]=s.start_time.split(':').map(Number);
+      const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
+      hrs-=lateMinutes/60;
+    }
+    workedHours+=Math.max(0,hrs);
   }
-  workedHours+=Math.max(0,hrs);
-}
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
 }
-
 export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
  const [takeExamId,setTakeExamId]=useState<string|null>(null);
  const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
