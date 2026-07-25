@@ -96,7 +96,16 @@ function gradeStatus(grade: number | null): { text: string; className: string } 
   if (grade <= 3.5) return { text: 'Watchlist', className: 'status risk' };
   return { text: 'Needs Coaching', className: 'status risk' };
 }
-
+function computeKpiGrade(jobTitle:string, metricConfig:[string,string,string][], raw:Record<string,unknown>|undefined):number|null{
+  if(!raw) return null;
+  const ratings:number[]=[];
+  for(const [,field] of metricConfig){
+    const rating=getMetricRating(jobTitle,field,raw);
+    if(!rating) return null;
+    ratings.push(rating.rating);
+  }
+  return ratings.length ? Math.round((ratings.reduce((a,b)=>a+b,0)/ratings.length)*100)/100 : null;
+}
 function getMetricRating(jobTitle:string, field:string, row:Record<string,unknown>|undefined):{rating:number;label:string}|null{
   if(!row) return null; // no scorecard for this month yet — don't fabricate a rating
   const num=(k:string)=>Number((row as Record<string,unknown>|undefined)?.[k] ?? NaN);
@@ -224,7 +233,8 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
   const currentRaw:Record<string,unknown>|undefined = currentJobTitle==='Service Desk Agent'
     ? scores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month)
     : jobScores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month);
-
+	
+  const kpiGrade=computeKpiGrade(currentJobTitle,metricConfig,currentRaw);
   const metricConfig=JOB_METRIC_CONFIG[currentJobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
 
   return <div className="content">
@@ -248,7 +258,7 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
     </div>
     <section className="summary-grid">
       <Card title="KPI score" value={pct(current?.kpi_score??0)} note="Overall weighted score" tone="blue"/>
-      {currentJobTitle==='Service Desk Agent'&&<Card title="KPI grade" value={(currentRaw as Score|undefined)?.kpi_grade!=null?Number((currentRaw as Score).kpi_grade).toFixed(2):'—'} note={gradeStatus((currentRaw as Score|undefined)?.kpi_grade??null).text} tone="purple"/>}
+      <Card title="KPI grade" value={kpiGrade!=null?kpiGrade.toFixed(2):'—'} note={gradeStatus(kpiGrade).text} tone="purple"/>
       <Card title={isAdmin?'Team average':'Current rank'} value={isAdmin?pct(average):`#${Math.max(1,combined.findIndex(s=>s.profile_id===user?.id)+1)}`} note="Current reporting month" tone="purple"/>
       <Card title="Top performer" value={top[0]?.full_name?.split(' ')[0]||'—'} note={top[0]?pct(top[0].kpi_score):'No scores yet'} tone="green"/>
       <Card title="Needs review" value={combined.filter(s=>s.kpi_score<90).length.toString()} note="Scores below 90%" tone="orange"/>
@@ -997,6 +1007,7 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
         const raw:Record<string,unknown>|undefined = jobTitle==='Service Desk Agent'
           ? scores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month)
           : jobScores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month);
+		const kpiGrade=computeKpiGrade(jobTitle,metricConfig,raw);
         const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
         const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(raw,field),w] as [string,number,string]);
         const kpi=Number(row?.kpi_score??0);
@@ -1005,7 +1016,7 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
             <div><h3>{m.full_name}</h3><p>{jobTitle}</p></div>
             <span className={raw&&kpi>=90?'status good':raw?'status risk':''}>{raw?pct(kpi):'No score'}</span>
           </div>
-          {jobTitle==='Service Desk Agent'&&raw&&<p style={{margin:'-4px 0 14px',fontSize:12,color:'#8c98aa'}}>KPI grade: <b style={{color:'#26344c'}}>{(raw as Score).kpi_grade!=null?Number((raw as Score).kpi_grade).toFixed(2):'—'}</b> · {gradeStatus((raw as Score).kpi_grade??null).text}</p>}
+          {raw&&<p style={{margin:'-4px 0 14px',fontSize:12,color:'#8c98aa'}}>KPI grade: <b style={{color:'#26344c'}}>{kpiGrade!=null?kpiGrade.toFixed(2):'—'}</b> · {gradeStatus(kpiGrade).text}</p>}
           <div className="metric-list">
             {raw?metrics.map(([l,v,w])=><div className="metric" key={String(l)}><div><b>{l}</b><small>{w}</small></div><div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div><strong>{pct(Number(v??0))}</strong></div>):<p className="empty">No KPI scorecard recorded for {month}.</p>}
           </div>
