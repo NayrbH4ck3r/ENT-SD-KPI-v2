@@ -1679,9 +1679,13 @@ function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPubl
   const [message,setMessage]=useState('');
   const [result,setResult]=useState<{earned_points:number;total_points:number;score_percentage:number}|null>(null);
 
+  const answeredCount=Object.keys(answers).length;
+  const totalPoints=questions.reduce((s,q)=>s+(Number(q.points)||0),0);
+  const allAnswered=answeredCount>=questions.length && questions.length>0;
+
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
-    if(Object.keys(answers).length<questions.length){setMessage('Answer every question before submitting.');return}
+    if(!allAnswered){setMessage('Answer every question before submitting.');return}
     setSubmitting(true);setMessage('');
     const {data,error}=await createClient().rpc('submit_exam_attempt',{p_exam_id:exam.id,p_answers:answers});
     setSubmitting(false);
@@ -1692,7 +1696,7 @@ function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPubl
   }
 
   if(result){
-    return <section className="panel exam-builder">
+    return <section className="panel exam-builder exam-result-panel">
       <div className="panel-head"><div><h3>{exam.title} — Results</h3><p>Your submitted attempt has been recorded.</p></div></div>
       <div className="score-result">
         <div><small>SCORE</small><strong>{result.score_percentage}%</strong></div>
@@ -1703,15 +1707,35 @@ function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPubl
     </section>
   }
 
-  return <section className="panel exam-builder">
-    <div className="panel-head"><div><h3>Taking: {exam.title}</h3><p>{exam.description||'Answer every question, then submit.'}</p></div></div>
+  return <section className="panel exam-builder exam-taker">
+    <div className="panel-head">
+      <div>
+        <h3>Taking: {exam.title}</h3>
+        <p>{exam.description||'Answer every question, then submit.'}</p>
+      </div>
+      <span className="exam-taker-points">{totalPoints} pt{totalPoints===1?'':'s'} total</span>
+    </div>
+
+    <div className="exam-taker-progress">
+      <div className="exam-taker-progress-bar">
+        <i style={{width:questions.length?`${(answeredCount/questions.length)*100}%`:'0%'}}/>
+      </div>
+      <span>{answeredCount} of {questions.length} answered</span>
+    </div>
+
     <form onSubmit={submit}>
-      {questions.length?questions.map((q,i)=>
-        <div className="rubric-row" key={q.id} style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
-          <b>Q{i+1}. {q.question} <small style={{fontWeight:400,color:'#8c98aa'}}>({q.points} pt{q.points===1?'':'s'})</small></b>
-          <div style={{display:'grid',gap:6}}>
+      {questions.length?questions.map((q,i)=>{
+        const isAnswered=answers[q.id]!=null;
+        return <div className={`exam-taker-question ${isAnswered?'answered':''}`} key={q.id}>
+          <div className="exam-taker-question-head">
+            <span className="exam-taker-qnum">Q{i+1}</span>
+            <b>{q.question}</b>
+            <span className="exam-question-points">{q.points} pt{q.points===1?'':'s'}</span>
+            {isAnswered&&<CheckCircle2 size={16} className="exam-taker-check"/>}
+          </div>
+          <div className="exam-taker-choices">
             {q.choices.map((c,ci)=>
-              <label key={ci} className="check">
+              <label key={ci} className={`exam-taker-choice ${selectedIndex[q.id]===ci?'picked':''}`}>
                 <input
                   type="radio"
                   name={`q_${q.id}`}
@@ -1722,15 +1746,20 @@ function ExamTaker({exam,questions,onDone}:{exam:Exam;questions:ExamQuestionPubl
                     setAnswers(a=>({...a,[q.id]:c}));
                   }}
                 />
-                {String.fromCharCode(65+ci)}. {c}
+                <span className="exam-taker-letter">{String.fromCharCode(65+ci)}</span>
+                <span>{c}</span>
               </label>
             )}
           </div>
         </div>
-      ):<p className="empty">This exam has no questions yet.</p>}
+      }):<p className="empty">This exam has no questions yet.</p>}
+
       {message&&<p className="form-message">{message}</p>}
-      <div style={{display:'flex',gap:10,marginTop:14}}>
-        <button className="primary compact" disabled={submitting||!questions.length}>{submitting?'Submitting…':'Submit exam'}</button>
+
+      <div className="exam-taker-footer">
+        <button className="primary compact" disabled={submitting||!allAnswered}>
+          {submitting?'Submitting…':allAnswered?'Submit exam':`Answer all questions (${answeredCount}/${questions.length})`}
+        </button>
         <button type="button" className="secondary" onClick={onDone}>Take later</button>
       </div>
     </form>
