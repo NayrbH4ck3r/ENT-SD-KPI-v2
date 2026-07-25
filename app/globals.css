@@ -181,3 +181,28 @@ h1,h2,h3{letter-spacing:-.01em}
 .settings-tab-btn.active{background:#eaf2ff;border-color:#a8c7ff;color:#2564bf}
 .export-kpi-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:14px 0}
 .export-kpi-controls select,.export-kpi-controls input{min-width:210px}
+
+/* ---------- Knowledge check / Exam builder enhancements ---------- */
+.exam-builder-hint{font-size:12px;color:#8c98aa;margin:-6px 0 14px}
+
+.exam-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:4px}
+.exam-card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px;transition:border-color .15s ease,box-shadow .15s ease}
+.exam-card:hover{border-color:#c3d6f7;box-shadow:0 4px 16px #14244a0d}
+.exam-card.active{border-color:#a8c7ff;box-shadow:0 0 0 3px #2768f51a}
+.exam-card-top{display:flex;justify-content:space-between;align-items:center}
+.exam-card-questions{font-size:11px;color:#8c98aa}
+.exam-card h4{font-size:15px;margin:0}
+.exam-card p{margin:0;font-size:12.5px;color:#69758a;line-height:1.5;min-height:20px}
+.exam-card-meta{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#8c98aa;padding-top:8px;border-top:1px solid #f0f3f7}
+.exam-card-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+
+.exam-question-list{display:grid;gap:10px}
+.exam-question-card{border:1px solid #e5ebf4;border-radius:9px;padding:14px;background:#fff}
+.exam-question-card.draft{background:#fdfaf1;border-color:#f0dfa8}
+.exam-question-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.exam-question-num{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#7d8ba0}
+.exam-question-points{font-size:11px;font-weight:700;color:#2564bf;background:#eaf2ff;padding:3px 9px;border-radius:20px}
+.exam-question-text{font-size:13.5px;font-weight:600;color:#1c2c47;margin:0 0 10px}
+.exam-choice-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.exam-choice-pill{font-size:11.5px;padding:5px 10px;border-radius:6px;background:#f5f8fd;color:#4c596f;border:1px solid #e5ebf4}
+.exam-choice-pill.correct{background:#e6f7f0;color:#14825d;border-color:#b8e6cf;font-weight:700}
