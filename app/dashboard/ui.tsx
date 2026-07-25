@@ -1144,12 +1144,12 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
 
   const noReportedData=monthScoped.filter(t=>!t.compliance_count||t.compliance_count.trim()==='');
 
-  return <div className="content">
-    <section className="ticket-kpis">
-      <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="No reported date & time" value={String(noReportedCount)} note="Tag as Compliance" tone="green"/>
-      <Card title="Ticket reported grade" value={pct(reported)} note={`${total} created − ${noReportedCount} no-reported = ${sum}, then ${sum} / ${total}`} tone="purple"/>
-    </section>
+	return <div className="content">
+	  <section className="ticket-kpis">
+		<Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
+		<Card title="No reported date & time" value={String(noReportedData.length)} note="Tag as Compliance" tone="green"/>
+		<Card title="Ticket reported grade" value={pct(reported)} note={`${total} created − ${noReportedData.length} no-reported = ${sum}, then ${sum} / ${total}`} tone="purple"/>
+	  </section>
     {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
     <section className="panel">
