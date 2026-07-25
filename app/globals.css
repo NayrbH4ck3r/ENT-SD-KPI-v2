@@ -62,3 +62,58 @@
 .cd-timeout{color:#ed8a34;font-weight:600}
 .cd-timeout span{color:#29415f;font-weight:400;margin-left:3px}
 @media(max-width:700px){.calendar-day{min-height:96px}}
+
+/* ---------- UI/UX READABILITY + AUTO-HIDE SIDEBAR (append to end of app/globals.css) ---------- */
+
+/* Base typography: slightly larger, more breathing room */
+body{font-size:14.5px;line-height:1.55}
+.content{line-height:1.6}
+.data-row,.metric,.table-row{line-height:1.5}
+h1,h2,h3{letter-spacing:-.01em}
+
+/* ---- Table readability: bigger cells, wrap instead of clip, zebra rows, aligned numbers ---- */
+.ticket-table th,.ticket-table td{font-size:12.5px;padding:12px 14px;line-height:1.45}
+.ticket-table td{white-space:normal;overflow-wrap:break-word;max-width:260px;text-overflow:clip}
+.ticket-table th{letter-spacing:.5px}
+.ticket-table tbody tr:nth-child(even){background:#fafbfd}
+.ticket-table tbody tr:nth-child(even):hover{background:#f2f6fb}
+
+.quarterly-table th,.quarterly-table td{font-size:12.5px;padding:12px 14px;line-height:1.45}
+.quarterly-table tbody tr:nth-child(even){background:#fafbfd}
+.quarterly-table tbody tr:nth-child(even):hover{background:#f2f6fb}
+
+/* KPI/percentage/date columns line up cleaner */
+.ticket-table td,.quarterly-table td,.data-row strong,.metric strong{font-variant-numeric:tabular-nums}
+
+.roster-header,.roster-row{font-size:11.5px}
+.roster-row>*{padding:7px 5px}
+
+/* ---- Filter controls: bigger targets, clearer labels, visible focus ---- */
+.field-label{font-size:10.5px;letter-spacing:.6px;gap:5px}
+.field-label input,.field-label select,
+.reliability-controls input,.reliability-controls select,
+.entry-form input,.entry-form select,
+.month-select input,.month-select select{
+  font-size:13px;padding:10px 12px;transition:border-color .15s ease,box-shadow .15s ease
+}
+.field-label input:focus,.field-label select:focus,
+.reliability-controls input:focus,.reliability-controls select:focus,
+.entry-form input:focus,.entry-form select:focus,
+.month-select input:focus{
+  outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #2768f51f
+}
+.reliability-calendar-controls,.ticket-kpis+.reliability-calendar-controls{row-gap:12px}
+
+/* ---------- Sidebar: auto-hide on desktop, expands on hover, collapses when cursor leaves ---------- */
+@media(min-width:701px){
+  .sidebar{width:72px;overflow-x:hidden;transition:width .22s ease;z-index:30}
+  .sidebar:hover{width:248px;overflow-x:visible;box-shadow:14px 0 34px #0a173a26}
+  .sidebar .side-text{opacity:0;white-space:nowrap;transition:opacity .15s ease .04s;pointer-events:none}
+  .sidebar:hover .side-text{opacity:1;pointer-events:auto}
+  .sidebar .side-head{padding:0 0 0 25px}
+  .sidebar nav button{white-space:nowrap;overflow:hidden}
+  .sidebar .nav-label{white-space:nowrap;overflow:hidden}
+  .sidebar .side-user{overflow:hidden}
+  .mobile-close{display:none}
+  .workspace{margin-left:72px;transition:margin-left .22s ease}
+}
