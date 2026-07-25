@@ -261,7 +261,15 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
   const currentJobTitle=current?.job_title||selectedMember?.job_title||user?.job_title||'Service Desk Agent';
 
   const top=[...combined].sort((a,b)=>b.kpi_score-a.kpi_score).slice(0,5);
-  const average=combined.length?combined.reduce((a,s)=>a+s.kpi_score,0)/combined.length:0;
+
+  // Job-title-scoped ranking for the summary cards below: same rank order used on
+  // the KPI ranking tab (grade first, response time as the tiebreaker).
+  const jobTitleGroup=combined.filter(s=>s.job_title===currentJobTitle);
+  const jobTitleRanked=sortByGradeThenResponse(jobTitleGroup);
+  const gradedRows=jobTitleRanked.filter((s):s is typeof s & {kpi_grade:number}=>s.kpi_grade!=null);
+  const teamGradeAvg=gradedRows.length?Math.round((gradedRows.reduce((a,s)=>a+s.kpi_grade,0)/gradedRows.length)*100)/100:null;
+  const myRank=jobTitleRanked.findIndex(s=>s.profile_id===currentProfileId)+1;
+  const topPerformerRow=jobTitleRanked[0];
 
   // Scorecard automatically switches source table AND metric config based on
   // the selected agent's job title (kpi_scores for Service Desk Agent, job_kpi_scores
@@ -293,11 +301,10 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
       </div>
     </div>
     <section className="summary-grid">
-      <Card title="KPI score" value={pct(current?.kpi_score??0)} note="Overall weighted score" tone="blue"/>
+      <Card title="Team KPI grade average" value={teamGradeAvg!=null?teamGradeAvg.toFixed(2):'—'} note="Entire job title KPI grade average" tone="purple"/>
+      <Card title="Rank" value={myRank>0?`#${myRank}`:'—'} note={`of ${jobTitleRanked.length} — ${currentJobTitle}`} tone="blue"/>
       <Card title="KPI grade" value={kpiGrade!=null?kpiGrade.toFixed(2):'—'} note={gradeStatus(kpiGrade).text} tone="purple"/>
-      <Card title={isAdmin?'Team average':'Current rank'} value={isAdmin?pct(average):`#${Math.max(1,combined.findIndex(s=>s.profile_id===user?.id)+1)}`} note="Current reporting month" tone="purple"/>
-      <Card title="Top performer" value={top[0]?.full_name?.split(' ')[0]||'—'} note={top[0]?pct(top[0].kpi_score):'No scores yet'} tone="green"/>
-      <Card title="Needs review" value={combined.filter(s=>s.kpi_score<90).length.toString()} note="Scores below 90%" tone="orange"/>
+      <Card title="Top performer" value={topPerformerRow?.full_name?.split(' ')[0]||'—'} note={topPerformerRow?.kpi_grade!=null?`Grade ${topPerformerRow.kpi_grade.toFixed(2)}`:'No scores yet'} tone="green"/>
     </section>
     <section className="grid-two">
       <article className="panel">
