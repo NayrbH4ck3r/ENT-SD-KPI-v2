@@ -67,12 +67,12 @@ export default async function DashboardPage() {
     supabase.from('agent_teams').select('*').order('created_at', { ascending: true }),
     supabase.from('agent_team_members').select('*, profiles(full_name, job_title)')
   ]);
-  return <Dashboard
+return <Dashboard
     user={profile}
     scores={scores.data ?? []}
     jobScores={jobScores.data ?? []}
     members={members.data ?? []}
-    schedules={schedules}                 {/* was: schedules.data ?? [] */}
+    schedules={schedules}
     ticketRecords={ticketRecordsArray}
     exams={exams.data ?? []}
     examQuestions={examQuestions.data ?? []}
