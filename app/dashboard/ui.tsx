@@ -1007,8 +1007,8 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
         const raw:Record<string,unknown>|undefined = jobTitle==='Service Desk Agent'
           ? scores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month)
           : jobScores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month);
-		const kpiGrade=computeKpiGrade(jobTitle,metricConfig,raw);
         const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+		const kpiGrade=computeKpiGrade(jobTitle,metricConfig,raw);
         const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(raw,field),w] as [string,number,string]);
         const kpi=Number(row?.kpi_score??0);
         return <article className="panel" key={m.id}>
