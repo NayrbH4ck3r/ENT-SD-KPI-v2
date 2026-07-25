@@ -1495,25 +1495,28 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         <span className="legend-affected">Affected: {affected.join(', ')}</span>
       </div>
 
-      <div className="calendar-panel">
-        <div className="calendar-weekdays">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><b key={d}>{d}</b>)}</div>
-        <div className="calendar-grid">
-          {Array.from({length:start},(_,i)=><span key={`empty${i}`}/>)}
-			{Array.from({length:days},(_,i)=>{
-			  const day=i+1,dateStr=`${month}-${String(day).padStart(2,'0')}`,rec=visible.find(s=>s.shift_date===dateStr),tag=rec?.attendance_code,att=visibleAttendance.find(a=>a.work_date===dateStr);
-			  const timeIn=att?.login_at?formatClock(att.login_at):null;
-			  const timeOut=att?.logout_at?formatClock(att.logout_at):null;
-			  return <button key={day} className={`calendar-day ${selected.includes(day)?'selected':''} ${tag&&excused.includes(tag)?'excused':''} ${tag&&affected.includes(tag)?'affected':''} ${rec&&!tag?'assigned':''}`} disabled={!admin} onClick={()=>toggleDay(day)}>
-				<b>{day}</b>
-				<div className="cd-fields">
-				  <small className="cd-scheduled">Scheduled: <span>{tag||rec?.shift_name||'—'}</span></small>
-				  <small className="cd-timein">Time In: <span>{timeIn||'—'}</span></small>
-				  <small className="cd-timeout">Time Out: <span>{timeOut||'—'}</span></small>
-				</div>
-			  </button>
-			})}
-        </div>
-      </div>
+	<div className="calendar-panel">
+			<div className="calendar-weekdays">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><b key={d}>{d}</b>)}</div>
+			<div className="calendar-grid">
+			  {Array.from({length:start},(_,i)=><span key={`empty${i}`}/>)}
+				{Array.from({length:days},(_,i)=>{
+				  const day=i+1,dateStr=`${month}-${String(day).padStart(2,'0')}`,rec=visible.find(s=>s.shift_date===dateStr),tag=rec?.attendance_code,att=visibleAttendance.find(a=>a.work_date===dateStr);
+				  const isExcused=!!tag&&excused.includes(tag);
+				  const timeIn=att?.login_at?formatClock(att.login_at):null;
+				  const timeOut=att?.logout_at?formatClock(att.logout_at):null;
+				  return <button key={day} className={`calendar-day ${selected.includes(day)?'selected':''} ${isExcused?'excused':''} ${tag&&affected.includes(tag)?'affected':''} ${rec&&!tag?'assigned':''}`} disabled={!admin} onClick={()=>toggleDay(day)}>
+					<b>{day}</b>
+					<div className="cd-fields">
+					  <small className="cd-scheduled">Scheduled: <span>{tag||rec?.shift_name||'—'}</span></small>
+					  {!isExcused&&<>
+						<small className="cd-timein">Time In: <span>{timeIn||'—'}</span></small>
+						<small className="cd-timeout">Time Out: <span>{timeOut||'—'}</span></small>
+					  </>}
+					</div>
+				  </button>
+				})}
+			</div>
+		  </div>
     </section>
   </div>
 }
