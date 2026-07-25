@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileUp, LayoutDashboard, LogOut, Menu, Plus, ShieldCheck, TicketCheck, Trash2, Trophy, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileDown, FileUp, LayoutDashboard, LogOut, Menu, Plus, ShieldCheck, TicketCheck, Trash2, Trophy, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
@@ -213,7 +213,7 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
  },[exams,examAttempts,isAdmin,user]);
  const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
- return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')} title="Import KPI data"><FileUp size={18}/><span className="side-text">Import KPI data</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
+ return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Data Extraction'?'nav-active':''} onClick={()=>setTab('Data Extraction')} title="Data Extraction"><FileUp size={18}/><span className="side-text">Data Extraction</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
 }
 
 // Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
@@ -385,7 +385,7 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
   if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;
   if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
-  if(p.tab==='Import KPI data')return <ImportKpiData admin={p.admin} members={p.members}/>;
+  if(p.tab==='Data Extraction')return <DataExtraction admin={p.admin} members={p.members} scores={p.scores} jobScores={p.jobScores}/>;
   return <KpiForm {...p}/>
 }
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>} 
@@ -1967,6 +1967,121 @@ function Accounts({members,user}:{members:Exclude<Profile,null>[];user:Profile})
       </div>
     </section>
   </div>
+}
+// Columns covering every job title's metrics, so one flat export shape works across
+// Service Desk Agent (kpi_scores) and Sr. Agent / Shift Supervisor / Head (job_kpi_scores).
+// A metric not used by a given agent's job title is left blank in that row.
+const EXPORT_METRIC_COLUMNS:[string,string][] = [
+  ['Reliability','reliability'],
+  ['Knowledge Check','knowledge_check'],
+  ['Ticket Compliance','ticket_compliance'],
+  ['Communication QA','communication_qa'],
+  ['MTTR','mttr'],
+  ['First Response','first_response_time'],
+  ['Escalation Support Responsiveness','escalation_support_responsiveness'],
+  ['Service Level & Responsiveness','service_level_responsiveness'],
+  ['Ticket Quality / Resolution Time','ticket_quality_resolution'],
+  ['Team Attendance Reliability','team_attendance_reliability'],
+  ['Coaching Monitoring Compliance','coaching_monitoring_compliance'],
+  ['Ticket Handling & Quality','ticket_handling_quality'],
+];
+
+function buildExportRowsForMonth(month:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):Record<string,unknown>[]{
+  return members.map(m=>{
+    const jobTitle=m.job_title;
+    const raw:Record<string,unknown>|undefined = jobTitle==='Service Desk Agent'
+      ? (scores.find(s=>s.profile_id===m.id && s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined)
+      : (jobScores.find(s=>s.profile_id===m.id && s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined);
+    if(!raw) return null;
+    const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+    const applicable=new Set(metricConfig.map(([,field])=>field));
+    const kpiGrade=computeKpiGrade(jobTitle,metricConfig,raw);
+    const row:Record<string,unknown>={
+      'Employee':m.full_name,
+      'Job Title':jobTitle,
+      'Reporting Month':monthLabelFull(month),
+    };
+    EXPORT_METRIC_COLUMNS.forEach(([label,field])=>{
+      row[label]=applicable.has(field)?Number(raw[field]??0):'';
+    });
+    row['KPI Score (%)']=Number(raw['kpi_score']??0);
+    row['KPI Grade (1–5)']=kpiGrade??'';
+    row['Status']=gradeStatus(kpiGrade).text;
+    return row;
+  }).filter((r):r is Record<string,unknown>=>r!=null);
+}
+
+// Combined admin page: Import KPI data (unchanged) and the new Export KPI data,
+// switched via an internal toggle under one "Data Extraction" sidebar entry.
+function DataExtraction({admin,members,scores,jobScores}:{admin:boolean;members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
+  const [view,setView]=useState<'import'|'export'>('import');
+  return <div className="content">
+    <div className="template-toolbar">
+      <div><p className="eyebrow">ADMINISTRATION</p><h2>Data extraction</h2></div>
+      <div style={{display:'flex',gap:8}}>
+        <button type="button" className={`settings-tab-btn ${view==='import'?'active':''}`} onClick={()=>setView('import')}><FileUp size={14}/> Import KPI data</button>
+        <button type="button" className={`settings-tab-btn ${view==='export'?'active':''}`} onClick={()=>setView('export')}><FileDown size={14}/> Export KPI data</button>
+      </div>
+    </div>
+    {view==='import'?<ImportKpiData admin={admin} members={members}/>:<ExportKpiData members={members} scores={scores} jobScores={jobScores}/>}
+  </div>
+}
+
+function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
+  const [range,setRange]=useState<'all'|'single'>('all');
+  const [singleMonth,setSingleMonth]=useState(new Date().toISOString().slice(0,7));
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+
+  const allMonths=useMemo(()=>{
+    const keys=new Set([...scores.map(s=>s.score_month?.slice(0,7)),...jobScores.map(s=>s.score_month?.slice(0,7))].filter(Boolean) as string[]);
+    return [...keys].sort();
+  },[scores,jobScores]);
+
+  async function handleExport(){
+    setBusy(true);setMessage('Preparing workbook…');
+    try{
+      const XLSX=await import('xlsx');
+      const monthsToExport = range==='all' ? allMonths : [singleMonth];
+      if(!monthsToExport.length){setMessage('No KPI data available to export.');setBusy(false);return}
+
+      const wb=XLSX.utils.book_new();
+      monthsToExport.forEach(month=>{
+        const rows=buildExportRowsForMonth(month,members,scores,jobScores);
+        const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'Employee':'No KPI scorecards recorded for this month'}]);
+        const sheetName=(monthLabelFull(month).replace(/[\\/?*\[\]:]/g,'')).slice(0,31)||month;
+        XLSX.utils.book_append_sheet(wb,ws,sheetName);
+      });
+
+      const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
+      XLSX.writeFile(wb,filename);
+      setMessage(`Exported ${monthsToExport.length} month sheet(s) to "${filename}".`);
+    }catch(err){
+      setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
+    }finally{
+      setBusy(false);
+    }
+  }
+
+  return <section className="panel">
+    <div className="panel-head">
+      <div><h3>Export KPI data</h3><p>Download every team member&apos;s monthly KPI scorecard as an Excel workbook.</p></div>
+    </div>
+    <div className="export-kpi-controls">
+      <label className="field-label">Range
+        <select value={range} onChange={e=>setRange(e.target.value as 'all'|'single')}>
+          <option value="all">All months ({allMonths.length} sheet{allMonths.length===1?'':'s'})</option>
+          <option value="single">Specific month</option>
+        </select>
+      </label>
+      {range==='single'&&<label className="field-label">Reporting month
+        <input type="month" value={singleMonth} onChange={e=>setSingleMonth(e.target.value)}/>
+      </label>}
+      <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
+    </div>
+    {message&&<p className="form-message">{message}</p>}
+    <p className="form-hint">Each sheet lists every team member for that month with Reliability, Knowledge Check, Ticket Compliance, Communication QA, MTTR, First Response, the role-specific metrics for Sr. Agents / Shift Supervisors / Heads, plus overall KPI score, KPI grade, and status. Selecting "All months" produces one sheet per month found in your data.</p>
+  </section>
 }
 function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,null>[]}){
   const router=useRouter();
