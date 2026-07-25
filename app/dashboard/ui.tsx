@@ -2033,31 +2033,37 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
         <div><h3>Import KPI data</h3><p>Fields automatically switch to match the selected agent's job title, and post straight to their KPI scorecard with the 1–5 rating scale applied.</p></div>
       </div>
       {!admin?<p className="empty">Your role has view-only access. Contact an administrator to import KPI data.</p>:
-      <form onSubmit={submit} style={{display:'grid',gap:16}}>
-        <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
-          <select value={profileId} onChange={e=>{setProfileId(e.target.value);setValues({})}} required>
-            <option value="">Select team member</option>
-            {members.map(m=><option key={m.id} value={m.id}>{m.full_name} — {m.job_title}</option>)}
-          </select>
-          <input type="month" value={scoreMonth} onChange={e=>setScoreMonth(e.target.value)} required/>
+  <form onSubmit={submit} style={{display:'grid',gap:20}}>
+        <div className="import-kpi-select-row">
+          <label className="field-label" style={{flex:'1 1 260px'}}>Team member
+            <select value={profileId} onChange={e=>{setProfileId(e.target.value);setValues({})}} required>
+              <option value="">Select team member</option>
+              {members.map(m=><option key={m.id} value={m.id}>{m.full_name} — {m.job_title}</option>)}
+            </select>
+          </label>
+          <label className="field-label" style={{flex:'0 0 180px'}}>Reporting month
+            <input type="month" value={scoreMonth} onChange={e=>setScoreMonth(e.target.value)} required/>
+          </label>
         </div>
 
-        {jobTitle&&<div className="metric-list">
+        {jobTitle&&<div>
           {metricConfig.map(([label,field,weight])=>{
             const timeConf=TIME_BASED_FIELDS[field];
             const rating=getMetricRating(jobTitle,field,liveRow);
-            return <div key={field} style={{display:'grid',gridTemplateColumns:'1fr 160px 220px',gap:10,alignItems:'center',padding:'10px 0',borderBottom:'1px solid #f0f3f7'}}>
-              <div><b>{label}</b><br/><small style={{color:'#8c98aa'}}>{weight}</small></div>
+            return <div key={field} className="import-kpi-row">
+              <div className="import-kpi-label"><b>{label}</b><small>{weight}</small></div>
               {timeConf
                 ? <input type="text" placeholder="HH:MM:SS" pattern="^\d{1,2}:[0-5]\d:[0-5]\d$" title="e.g. 00:05:00" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>
                 : <input type="number" min="0" max="100" step="0.01" placeholder="0–100" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>}
-              <small style={{color:'#8c98aa'}}>{rating?`${rating.rating} — ${rating.label}`:'Enter a value to see rating'}</small>
+              <span className={`import-kpi-rating ${rating?'r'+rating.rating:'empty'}`}>
+                {rating?<><b>{rating.rating}</b>{' — '+rating.label}</>:'Enter a value to see rating'}
+              </span>
             </div>
           })}
         </div>}
 
-        {jobTitle&&<button className="primary compact" disabled={saving}>{saving?'Saving…':'Save & post to scorecard'}</button>}
-      </form>}
+        {jobTitle&&<button className="primary compact import-kpi-save" disabled={saving}>{saving?'Saving…':'Save & post to scorecard'}</button>}
+      </form>
       {message&&<p className="form-message">{message}</p>}
     </section>
   </div>
