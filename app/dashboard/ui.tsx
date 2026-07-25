@@ -47,8 +47,8 @@ function monthLabelFull(monthKey:string):string{
 const JOB_METRIC_CONFIG: Record<string,[string,string,string][]> = {
   'Service Desk Agent': [['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket compliance','ticket_compliance','20% weight'],['Communication QA','communication_qa','10% weight'],['MTTR','mttr','10% weight'],['First response','first_response_time','20% weight']],
   'Sr. Service Desk Agent': [['Escalation support responsiveness','escalation_support_responsiveness','20% weight'],['Service level & responsiveness','service_level_responsiveness','20% weight'],['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket quality / resolution time','ticket_quality_resolution','10% weight'],['MTTR','mttr','10% weight']],
-  'Shift Supervisor': [['Escalation support responsiveness','escalation_support_responsiveness','15% weight'],['Service level & responsiveness','service_level_responsiveness','25% weight'],['Team attendance & reliability','team_attendance_reliability','20% weight'],['Coaching monitoring compliance','coaching_monitoring_compliance','20% weight'],['MTTR','mttr','10% weight'],['Ticket quality / resolution time','ticket_quality_resolution','10% weight']],
-  'Head': [['Ticket handling & quality','ticket_handling_quality','30% weight'],['Team attendance & reliability','team_attendance_reliability','30% weight'],['Service level & responsiveness','service_level_responsiveness','25% weight'],['MTTR','mttr','15% weight']]
+  'Shift Supervisor': [['Escalation support responsiveness','escalation_support_responsiveness','15% weight'],['Service level & responsiveness','service_level_responsiveness','25% weight'],['Reliability','team_attendance_reliability','20% weight'],['Coaching monitoring compliance','coaching_monitoring_compliance','20% weight'],['MTTR','mttr','10% weight'],['Ticket quality / resolution time','ticket_quality_resolution','10% weight']],
+  'Head': [['Ticket handling & quality','ticket_handling_quality','30% weight'],['Service level & responsiveness','service_level_responsiveness','30% weight'],['Reliability','team_attendance_reliability','25% weight'],['MTTR','mttr','15% weight']]
 };
 function metricValue(row:Record<string,unknown>|undefined, field:string):number{return Number((row as Record<string,unknown>|undefined)?.[field] ?? 0)}
 type RankRow={id:string;profile_id:string;full_name:string;job_title:string;kpi_score:number;kpi_grade:number|null;response_minutes:number|null;score_month:string};
@@ -129,19 +129,24 @@ function gradeStatus(grade: number | null): { text: string; className: string } 
 }
 function computeKpiGrade(jobTitle:string, metricConfig:[string,string,string][], raw:Record<string,unknown>|undefined):number|null{
   if(!raw) return null;
-  const ratings:number[]=[];
-  for(const [,field] of metricConfig){
+  let weightedSum=0;
+  for(const [,field,weightLabel] of metricConfig){
     const rating=getMetricRating(jobTitle,field,raw);
     if(!rating) return null;
-    ratings.push(rating.rating);
+    const weight=parseFloat(weightLabel)/100;
+    weightedSum+=rating.rating*weight;
   }
-  return ratings.length ? Math.round((ratings.reduce((a,b)=>a+b,0)/ratings.length)*100)/100 : null;
+  return Math.round(weightedSum*100)/100;
 }
 function getMetricRating(jobTitle:string, field:string, row:Record<string,unknown>|undefined):{rating:number;label:string}|null{
   if(!row) return null; // no scorecard for this month yet — don't fabricate a rating
   const num=(k:string)=>Number((row as Record<string,unknown>|undefined)?.[k] ?? NaN);
   let rating:number|null=null;
   if(field==='reliability') rating = jobTitle==='Head' ? ratingHeadReliability(num('reliability')) : ratingReliability(num('reliability'));
+  else if(field==='team_attendance_reliability'){
+    const v=num('team_attendance_reliability');
+    if(!isNaN(v)) rating = jobTitle==='Head' ? ratingHeadReliability(v) : ratingReliability(v);
+  }
   else if(field==='first_response_time'){ const min=num('avg_response_minutes'); if(!isNaN(min)) rating=ratingFirstResponseMinutes(min); }
   else if(field==='service_level_responsiveness'){ const min=num('service_level_minutes'); if(!isNaN(min)) rating=ratingServiceLevelMinutes(min); }
   else if(field==='ticket_compliance'||field==='knowledge_check'||field==='ticket_quality_resolution'||field==='ticket_handling_quality'){ const v=num(field); if(!isNaN(v)) rating=ratingCompliancePct(v); }
