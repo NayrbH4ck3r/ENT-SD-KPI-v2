@@ -21,6 +21,29 @@ type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|n
 type JobScore={id:string;profile_id:string;score_month:string;escalation_support_responsiveness?:number;service_level_responsiveness?:number;service_level_minutes?:number|null;reliability?:number;knowledge_check?:number;ticket_quality_resolution?:number;team_attendance_reliability?:number;coaching_monitoring_compliance?:number;ticket_handling_quality?:number;mttr?:number;kpi_score?:number;profiles?:{full_name:string;job_title:string}};
 // Per job-title metric list: [label, field key, weight label]. Field keys map 1:1 to columns
 // on kpi_scores (Service Desk Agent) or job_kpi_scores (everyone else).
+// Time-based metrics store two columns: a 0-100 "score" (weighted into kpi_score,
+// via target/actual*100 capped at 100 — same formula the SQL response-time trigger
+// uses) and the raw minutes (feeds the 1-5 rating bands, e.g. ratingFirstResponseMinutes).
+const TIME_BASED_FIELDS: Record<string,{minutesField:string;targetMinutes:number}> = {
+  first_response_time:{minutesField:'avg_response_minutes',targetMinutes:15},
+  service_level_responsiveness:{minutesField:'service_level_minutes',targetMinutes:15},
+};
+function durationToMinutes(hhmmss:string):number|null{
+  const parts=hhmmss.split(':').map(Number);
+  if(parts.some(n=>isNaN(n))) return null;
+  let h=0,m=0,s=0;
+  if(parts.length===3)[h,m,s]=parts;
+  else if(parts.length===2)[m,s]=parts;
+  else return null;
+  return h*60+m+s/60;
+}
+function minutesToScore(minutes:number,targetMinutes:number):number{
+  if(minutes<=0) return 100;
+  return Math.round(Math.min(100,(targetMinutes/minutes)*100)*100)/100;
+}
+function monthLabelFull(monthKey:string):string{
+  return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('en-PH',{month:'long',year:'numeric'});
+}
 const JOB_METRIC_CONFIG: Record<string,[string,string,string][]> = {
   'Service Desk Agent': [['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket compliance','ticket_compliance','20% weight'],['Communication QA','communication_qa','10% weight'],['MTTR','mttr','10% weight'],['First response','first_response_time','20% weight']],
   'Sr. Service Desk Agent': [['Escalation support responsiveness','escalation_support_responsiveness','20% weight'],['Service level & responsiveness','service_level_responsiveness','20% weight'],['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket quality / resolution time','ticket_quality_resolution','10% weight'],['MTTR','mttr','10% weight']],
@@ -351,6 +374,7 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;
   if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
   if(p.tab==='Team accounts')return <Accounts {...p}/>;
+  if(p.tab==='Import KPI data')return <ImportKpiData admin={p.admin} members={p.members}/>;
   return <KpiForm {...p}/>
 }
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>} 
@@ -1830,6 +1854,114 @@ function Accounts({members,user}:{members:Exclude<Profile,null>[];user:Profile})
         )}
         {!members.length&&<p className="empty">No team members yet.</p>}
       </div>
+    </section>
+  </div>
+}
+function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,null>[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const [profileId,setProfileId]=useState('');
+  const [scoreMonth,setScoreMonth]=useState(new Date().toISOString().slice(0,7));
+  const [values,setValues]=useState<Record<string,string>>({});
+  const [saving,setSaving]=useState(false);
+
+  const member=members.find(m=>m.id===profileId);
+  const jobTitle=member?.job_title||'';
+  const metricConfig=jobTitle?(JOB_METRIC_CONFIG[jobTitle]||[]):[];
+
+  function updateValue(field:string,v:string){
+    setValues(x=>({...x,[field]:v}));
+  }
+
+  // Live "row" built from whatever's typed so far, so getMetricRating can show
+  // a rating badge before the form is even saved.
+  function buildLiveRow():Record<string,unknown>{
+    const row:Record<string,unknown>={};
+    metricConfig.forEach(([,field])=>{
+      const timeConf=TIME_BASED_FIELDS[field];
+      if(timeConf){
+        const minutes=durationToMinutes(values[field]||'');
+        if(minutes!=null){
+          row[field]=minutesToScore(minutes,timeConf.targetMinutes);
+          row[timeConf.minutesField]=minutes;
+        }
+      }else{
+        const v=Number(values[field]);
+        if(values[field]!==''&&!isNaN(v)) row[field]=v;
+      }
+    });
+    return row;
+  }
+  const liveRow=buildLiveRow();
+
+  async function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(!profileId||!jobTitle){setMessage('Select a team member first.');return}
+    setSaving(true);setMessage('');
+
+    const payload:Record<string,unknown>={profile_id:profileId,score_month:`${scoreMonth}-01`};
+    let hasError=false;
+    metricConfig.forEach(([,field])=>{
+      const timeConf=TIME_BASED_FIELDS[field];
+      if(timeConf){
+        const minutes=durationToMinutes(values[field]||'');
+        if(minutes==null){hasError=true;return}
+        payload[field]=minutesToScore(minutes,timeConf.targetMinutes);
+        payload[timeConf.minutesField]=minutes;
+      }else{
+        const v=Number(values[field]);
+        if(values[field]===''||isNaN(v)){hasError=true;return}
+        payload[field]=v;
+      }
+    });
+    if(hasError){
+      setSaving(false);
+      setMessage('Fill in every metric — use HH:MM:SS for time-based fields, and 0–100 for percentage fields.');
+      return;
+    }
+
+    const table=jobTitle==='Service Desk Agent'?'kpi_scores':'job_kpi_scores';
+    const {error}=await createClient().from(table).upsert(payload,{onConflict:'profile_id,score_month'});
+    setSaving(false);
+    setMessage(error?error.message:`Saved — posted to ${member?.full_name}'s ${monthLabelFull(scoreMonth)} scorecard.`);
+    if(!error){
+      setValues({});
+      router.refresh();
+    }
+  }
+
+  return <div className="content">
+    <section className="panel">
+      <div className="panel-head">
+        <div><h3>Import KPI data</h3><p>Fields automatically switch to match the selected agent's job title, and post straight to their KPI scorecard with the 1–5 rating scale applied.</p></div>
+      </div>
+      {!admin?<p className="empty">Your role has view-only access. Contact an administrator to import KPI data.</p>:
+      <form onSubmit={submit} style={{display:'grid',gap:16}}>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+          <select value={profileId} onChange={e=>{setProfileId(e.target.value);setValues({})}} required>
+            <option value="">Select team member</option>
+            {members.map(m=><option key={m.id} value={m.id}>{m.full_name} — {m.job_title}</option>)}
+          </select>
+          <input type="month" value={scoreMonth} onChange={e=>setScoreMonth(e.target.value)} required/>
+        </div>
+
+        {jobTitle&&<div className="metric-list">
+          {metricConfig.map(([label,field,weight])=>{
+            const timeConf=TIME_BASED_FIELDS[field];
+            const rating=getMetricRating(jobTitle,field,liveRow);
+            return <div key={field} style={{display:'grid',gridTemplateColumns:'1fr 160px 220px',gap:10,alignItems:'center',padding:'10px 0',borderBottom:'1px solid #f0f3f7'}}>
+              <div><b>{label}</b><br/><small style={{color:'#8c98aa'}}>{weight}</small></div>
+              {timeConf
+                ? <input type="text" placeholder="HH:MM:SS" pattern="^\d{1,2}:[0-5]\d:[0-5]\d$" title="e.g. 00:05:00" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>
+                : <input type="number" min="0" max="100" placeholder="0–100" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>}
+              <small style={{color:'#8c98aa'}}>{rating?`${rating.rating} — ${rating.label}`:'Enter a value to see rating'}</small>
+            </div>
+          })}
+        </div>}
+
+        {jobTitle&&<button className="primary compact" disabled={saving}>{saving?'Saving…':'Save & post to scorecard'}</button>}
+      </form>}
+      {message&&<p className="form-message">{message}</p>}
     </section>
   </div>
 }
