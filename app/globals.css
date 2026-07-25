@@ -109,24 +109,30 @@ h1,h2,h3{letter-spacing:-.01em}
   .sidebar{width:72px;overflow-x:hidden;transition:width .22s ease;z-index:30}
   .sidebar:hover{width:248px;overflow-x:visible;box-shadow:14px 0 34px #0a173a26}
 
-  /* text fades in/out; icons are untouched so they always stay visible */
-  .sidebar .side-text{opacity:0;white-space:nowrap;transition:opacity .15s ease .04s;pointer-events:none}
-  .sidebar:hover .side-text{opacity:1;pointer-events:auto}
+  /* collapsed: text is fully removed from flow so icons center on their own */
+  .sidebar:not(:hover) .side-text{display:none}
+  .sidebar .side-text{white-space:nowrap}
 
   /* collapsed state: center every icon instead of hugging the old left padding */
   .sidebar .side-head{padding:0 0 0 25px;transition:padding .22s ease}
   .sidebar:not(:hover) .side-head{padding:0;justify-content:center;display:flex}
-  .sidebar nav button{white-space:nowrap;overflow:hidden;transition:padding .22s ease,justify-content .22s ease}
-  .sidebar:not(:hover) nav button{justify-content:center;padding:10px 0}
+
+  .sidebar nav button{white-space:nowrap;overflow:hidden;gap:10px;transition:padding .22s ease,justify-content .22s ease}
+  .sidebar:not(:hover) nav button{justify-content:center;padding:10px 0;gap:0}
+
   .sidebar .nav-label{white-space:nowrap;overflow:hidden}
   .sidebar:not(:hover) .nav-label{padding:12px 0 5px;text-align:center}
+
   .sidebar .side-user{overflow:hidden;transition:padding .22s ease,justify-content .22s ease}
-  .sidebar:not(:hover) .side-user{justify-content:center;padding:14px 0 10px;margin:auto 0 12px}
+  .sidebar:not(:hover) .side-user{justify-content:center;padding:14px 0 10px;margin:auto 0 12px;gap:0}
+  .sidebar:not(:hover) .side-user button{display:none} /* logout hidden when collapsed; hover to reveal */
 
   .mobile-close{display:none}
 
   /* dashboard adjusts automatically: matches the collapsed rail by default, */
   /* and pushes over the moment the sidebar expands on hover */
   .workspace{margin-left:72px;transition:margin-left .22s ease}
+  .sidebar:hover + .workspace{margin-left:248px}
+}
   .sidebar:hover + .workspace{margin-left:248px}
 }
