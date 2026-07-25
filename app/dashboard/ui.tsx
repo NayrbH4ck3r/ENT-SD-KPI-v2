@@ -483,7 +483,7 @@ function RoleQuarterly({title,rows,quarter}:{title:string;rows:RankRow[];quarter
     <div className="panel-head"><div><h3>{title}</h3><p>{quarter.replace('-',' ')} — KPI grade per month, lower is better</p></div></div>
     {agents.length
       ? <div className="ticket-table-wrap">
-          <table className="ticket-table">
+          <table className="quarterly-table">
             <thead>
               <tr>
                 <th>Agent</th>
