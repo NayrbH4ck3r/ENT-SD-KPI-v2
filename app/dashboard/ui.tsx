@@ -1953,7 +1953,7 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
               <div><b>{label}</b><br/><small style={{color:'#8c98aa'}}>{weight}</small></div>
               {timeConf
                 ? <input type="text" placeholder="HH:MM:SS" pattern="^\d{1,2}:[0-5]\d:[0-5]\d$" title="e.g. 00:05:00" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>
-                : <input type="number" min="0" max="100" placeholder="0–100" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>}
+                : <input type="number" min="0" max="100" step="0.01" placeholder="0–100" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>}
               <small style={{color:'#8c98aa'}}>{rating?`${rating.rating} — ${rating.label}`:'Enter a value to see rating'}</small>
             </div>
           })}
