@@ -1662,7 +1662,7 @@ function AgentExams({exams,examQuestionsPublic,examAttempts,user,takeExamId,setT
 				<span>{x.description||'No description'} · {x.exam_month?.slice(0,7)}</span>
             <span>{attempt?`Completed — ${attempt.score_percentage}% (${attempt.earned_points}/${attempt.total_points} pts)`:'Not yet taken'}</span>
             <strong className={attempt?'published':'draft'}>{attempt?'Done':'Pending'}</strong>
-            <button className="small-button" onClick={()=>setTakeExamId(x.id===takeExamId?null:x.id)}>{x.id===takeExamId?'Close':attempt?'Retake':'Take exam'}</button>
+            {!attempt&&<button className="small-button" onClick={()=>setTakeExamId(x.id===takeExamId?null:x.id)}>{x.id===takeExamId?'Close':'Take exam'}</button>}
           </div>
         }):<p className="empty">No published knowledge checks yet.</p>}
       </div>
