@@ -162,10 +162,9 @@ function getMetricRating(jobTitle:string, field:string, row:Record<string,unknow
   return {rating,label:RATING_LABELS[rating]};
 }
 function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
-  // These are all true days off / excused absences — none of them should count
-  // toward reliability at all: not scheduled hours, not worked hours, and not
-  // the scheduled-day count.
-  const excludedEntirely=['RD','VL','ML','MDL','APE','HO','LWOP'];
+  // Excused / rest-day codes — none of these count toward reliability at all:
+  // not scheduled hours, not worked hours, not the scheduled-day count.
+  const excused=['RD','VL','ML','MDL','APE','HO','LWOP'];
   const affected=['SL','EL','ABS'];
   const monthSchedules=schedules.filter(s=>s.profile_id===profileId && s.shift_date.slice(0,7)===month);
   if(!monthSchedules.length) return {score:100,scheduledDays:0};
@@ -173,8 +172,8 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   let scheduledHours=0, workedHours=0, scheduledDays=0;
   for(const s of monthSchedules){
     const code=s.attendance_code||'';
-    if(excludedEntirely.includes(code)){
-      continue; // skipped completely — doesn't count as a scheduled day
+    if(excused.includes(code)){
+      continue; // skipped entirely — doesn't count as a scheduled day
     }
     scheduledDays++;
     const isHalfDay = code==='HD EL' || code==='HD SL';
