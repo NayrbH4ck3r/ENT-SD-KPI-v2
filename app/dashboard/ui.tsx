@@ -115,6 +115,7 @@ function ratingHeadReliability(pct:number):number{ if(pct>=98)return 1; if(pct>=
 function ratingFirstResponseMinutes(min:number):number{ if(min<=5)return 1; if(min<=10)return 2; if(min<=20)return 3; if(min<=30)return 4; return 5; }
 function ratingServiceLevelMinutes(min:number):number{ if(min<=15)return 1; if(min<=20)return 2; if(min<=30)return 3; if(min<=45)return 4; return 5; }
 function ratingCompliancePct(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=91)return 4; return 5; }
+function ratingKnowledgeCheck(pct:number):number{ if(pct>=100)return 1; if(pct>=90)return 2; if(pct>=80)return 3; if(pct>=70)return 4; return 5; }
 function ratingCommunicationQA(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
 function ratingMTTR(pct:number):number{ if(pct>=90)return 1; if(pct>=85)return 2; if(pct>=80)return 3; if(pct>=75)return 4; return 5; }
 function ratingEscalationSupport(pct:number):number{ if(pct>=100)return 1; if(pct>=98)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
@@ -151,7 +152,8 @@ function getMetricRating(jobTitle:string, field:string, row:Record<string,unknow
   }
   else if(field==='first_response_time'){ const min=num('avg_response_minutes'); if(!isNaN(min)) rating=ratingFirstResponseMinutes(min); }
   else if(field==='service_level_responsiveness'){ const min=num('service_level_minutes'); if(!isNaN(min)) rating=ratingServiceLevelMinutes(min); }
-  else if(field==='ticket_compliance'||field==='knowledge_check'||field==='ticket_quality_resolution'||field==='ticket_handling_quality'){ const v=num(field); if(!isNaN(v)) rating=ratingCompliancePct(v); }
+  else if(field==='ticket_compliance'||field==='ticket_quality_resolution'||field==='ticket_handling_quality'){ const v=num(field); if(!isNaN(v)) rating=ratingCompliancePct(v); }
+  else if(field==='knowledge_check'){ const v=num(field); if(!isNaN(v)) rating=ratingKnowledgeCheck(v); }
   else if(field==='communication_qa'){ const v=num(field); if(!isNaN(v)) rating=ratingCommunicationQA(v); }
   else if(field==='mttr'){ const v=num(field); if(!isNaN(v)) rating=ratingMTTR(v); }
   else if(field==='escalation_support_responsiveness'){ const v=num(field); if(!isNaN(v)) rating=ratingEscalationSupport(v); }
