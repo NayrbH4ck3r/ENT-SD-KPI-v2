@@ -149,3 +149,29 @@ h1,h2,h3{letter-spacing:-.01em}
 .qa-meta input:disabled{opacity:1;-webkit-text-fill-color:#26344c;color:#26344c;background:#f7f9fc}
 .coach-columns p{margin:0;padding:9px;font-size:12px;color:#3a4a63;line-height:1.5;min-height:74px}
 .month-select select{border:1px solid var(--line);border-radius:7px;padding:8px;background:white;color:var(--ink)}
+
+/* ---------- Import KPI data: metric rows ---------- */
+.import-kpi-select-row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;padding-bottom:18px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.import-kpi-select-row select,.import-kpi-select-row input{border:1px solid #d6dfeb;border-radius:8px;padding:11px 13px;font-size:13.5px;background:#fff;color:#26344c;min-width:220px}
+.import-kpi-select-row select:focus,.import-kpi-select-row input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #2768f51f}
+
+.import-kpi-row{display:grid;grid-template-columns:1fr 170px 200px;gap:16px;align-items:center;padding:16px 4px;border-bottom:1px solid #f0f3f7}
+.import-kpi-row:last-of-type{border-bottom:0}
+.import-kpi-label b{font-size:13.5px;color:#1c2c47}
+.import-kpi-label small{display:block;margin-top:3px;color:#8c98aa;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px}
+
+.import-kpi-row input{width:100%;border:1px solid #d6dfeb;border-radius:8px;padding:11px 13px;font-size:14px;font-weight:600;color:#26344c;text-align:center;transition:border-color .15s ease,box-shadow .15s ease}
+.import-kpi-row input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #2768f51f}
+.import-kpi-row input::placeholder{color:#b7c0cf;font-weight:400}
+
+.import-kpi-rating{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:7px 12px;border-radius:20px;white-space:nowrap;justify-self:start}
+.import-kpi-rating.empty{background:#f2f5fa;color:#9aa5b5;font-weight:500}
+.import-kpi-rating.r1,.import-kpi-rating.r2{background:#e6f7f0;color:#14825d}
+.import-kpi-rating.r3{background:#eaf2ff;color:#2564bf}
+.import-kpi-rating.r4,.import-kpi-rating.r5{background:#fff1e9;color:#c15a25}
+
+.import-kpi-save{margin-top:6px}
+@media(max-width:700px){
+  .import-kpi-row{grid-template-columns:1fr;gap:8px;padding:14px 0}
+  .import-kpi-select-row select,.import-kpi-select-row input{min-width:0;width:100%}
+}
