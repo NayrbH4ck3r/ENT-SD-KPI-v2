@@ -2249,7 +2249,13 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
     <p className="form-hint">Each sheet lists every team member for that month with Reliability, Knowledge Check, Ticket Compliance, Communication QA, MTTR, First Response, the role-specific metrics for Sr. Agents / Shift Supervisors / Heads, plus overall KPI score, KPI grade, and status. Selecting "All months" produces one sheet per month found in your data.</p>
   </section>
 }
+// These Service Desk Agent metrics already have SQL triggers computing them from
+// real data (attendance, tickets, exams, QA reviews). Letting the manual import
+// form also write to them causes exactly the drift bug we hit: whichever path
+// wrote last silently overwrites the other, with no warning.
+
 function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,null>[]}){
+  const AUTO_COMPUTED_SDA_FIELDS = new Set(['reliability','knowledge_check','ticket_compliance','communication_qa','first_response_time']);
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [profileId,setProfileId]=useState('');
@@ -2259,7 +2265,15 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
 
   const member=members.find(m=>m.id===profileId);
   const jobTitle=member?.job_title||'';
-  const metricConfig=jobTitle?(JOB_METRIC_CONFIG[jobTitle]||[]):[];
+  const fullMetricConfig=jobTitle?(JOB_METRIC_CONFIG[jobTitle]||[]):[];
+  // Service Desk Agent: only mttr is manually editable here — everything else is
+  // auto-synced from real data and shown read-only to prevent silent overwrites.
+  const metricConfig=jobTitle==='Service Desk Agent'
+    ? fullMetricConfig.filter(([,field])=>!AUTO_COMPUTED_SDA_FIELDS.has(field))
+    : fullMetricConfig;
+  const autoFields=jobTitle==='Service Desk Agent'
+    ? fullMetricConfig.filter(([,field])=>AUTO_COMPUTED_SDA_FIELDS.has(field))
+    : [];
 
   function updateValue(field:string,v:string){
     setValues(x=>({...x,[field]:v}));
@@ -2340,7 +2354,11 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
             <input type="month" value={scoreMonth} onChange={e=>setScoreMonth(e.target.value)} required/>
           </label>
         </div>
-
+		
+		{autoFields.length>0&&<div className="import-kpi-auto-note">
+		  <p className="form-hint" style={{margin:'0 0 10px'}}>These metrics are auto-synced from real activity and aren&apos;t editable here — update them on their source tab (Ticket compliance, Reliability, Knowledge check, Communication QA):</p>
+		  {autoFields.map(([label,,weight])=><span key={label} className="import-kpi-auto-pill">{label} <small>({weight})</small></span>)}
+	    </div>}
         {jobTitle&&<div>
           {metricConfig.map(([label,field,weight])=>{
             const timeConf=TIME_BASED_FIELDS[field];
