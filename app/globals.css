@@ -235,3 +235,8 @@ h1,h2,h3{letter-spacing:-.01em}
   .exam-taker-question-head{flex-wrap:wrap}
   .exam-taker-footer{flex-direction:column;align-items:stretch}
 }
+/* ---------- Team ranking ---------- */
+.team-assign-panel .entry-form{align-items:center}
+.team-rank-row{position:relative;grid-template-columns:60px 1.4fr 1.8fr .9fr .8fr 34px}
+.team-delete-btn{color:#c85f32;border-color:#f0b294;padding:6px 8px;justify-self:end}
+@media(max-width:700px){.team-rank-row{grid-template-columns:42px 1.3fr 1fr}.team-rank-row>span:nth-child(3),.team-rank-row .team-delete-btn{display:none}}
