@@ -435,54 +435,77 @@ function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;mem
 function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
   const all=combinedRanking(scores,jobScores);
   const jobTitles=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'];
+
+  const availableQuarters=useMemo(()=>{
+    const keys=new Set(all.map(r=>getQuarterKey(r.score_month)));
+    return [...keys].sort((a,b)=>b.localeCompare(a));
+  },[all]);
+
+  const [quarter,setQuarter]=useState(availableQuarters[0]||getQuarterKey(new Date().toISOString()));
+
   return <div className="content">
     <div className="roster-title">
-      <div><p className="eyebrow">QUARTERLY KPI</p><h2>Quarterly KPI review by role</h2><p>Average of published monthly scorecards, grouped by job title.</p></div>
+      <div><p className="eyebrow">QUARTERLY KPI</p><h2>Quarterly KPI review by role</h2><p>Monthly KPI grades per agent for the selected quarter, grouped by job title.</p></div>
+      <label className="month-select">Quarter
+        <select value={quarter} onChange={e=>setQuarter(e.target.value)}>
+          {availableQuarters.length
+            ? availableQuarters.map(q=><option key={q} value={q}>{q.replace('-',' ')}</option>)
+            : <option value={quarter}>{quarter.replace('-',' ')}</option>}
+        </select>
+      </label>
     </div>
     {jobTitles.map(title=>{
       const rows=all.filter(r=>r.job_title===title);
-      return <RoleQuarterly key={title} title={title} rows={rows}/>;
+      return <RoleQuarterly key={title} title={title} rows={rows} quarter={quarter}/>;
     })}
   </div>
-}
+}	
 
-function RoleQuarterly({title,rows}:{title:string;rows:RankRow[]}){
-  // Group by agent first, then by quarter within that agent, averaging kpi_grade
-  // (lower = better, same scale as the Overview scorecard and KPI ranking tab).
-  const agentQuarters=useMemo(()=>{
-    const byAgent:Record<string,{full_name:string;quarters:Record<string,number[]>}>={};
-    rows.forEach(s=>{
-      if(s.kpi_grade==null) return; // skip rows with no grade yet ("Needs Data")
-      const d=new Date(s.score_month);
-      const period=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;
-      if(!byAgent[s.profile_id]) byAgent[s.profile_id]={full_name:s.full_name,quarters:{}};
-      (byAgent[s.profile_id].quarters[period]??=[]).push(s.kpi_grade);
+function RoleQuarterly({title,rows,quarter}:{title:string;rows:RankRow[];quarter:string}){
+  const months=quarterMonths(quarter);
+
+  const agents=useMemo(()=>{
+    const byAgent:Record<string,{full_name:string;byMonth:Record<string,number|null>}>={};
+    months.forEach(m=>{
+      rows.filter(r=>r.score_month?.slice(0,7)===m).forEach(r=>{
+        if(!byAgent[r.profile_id]) byAgent[r.profile_id]={full_name:r.full_name,byMonth:{}};
+        byAgent[r.profile_id].byMonth[m]=r.kpi_grade;
+      });
     });
-    return Object.entries(byAgent)
-      .map(([profile_id,v])=>({
-        profile_id,
-        full_name:v.full_name,
-        quarters:Object.entries(v.quarters)
-          .map(([period,grades])=>({period,grade:Math.round((grades.reduce((a,b)=>a+b,0)/grades.length)*100)/100,records:grades.length}))
-          .sort((a,b)=>b.period.localeCompare(a.period))
-      }))
-      .sort((a,b)=>a.full_name.localeCompare(b.full_name));
-  },[rows]);
+    return Object.entries(byAgent).map(([profile_id,v])=>{
+      const grades=months.map(m=>v.byMonth[m]).filter((g):g is number=>g!=null);
+      const average=grades.length?Math.round((grades.reduce((a,b)=>a+b,0)/grades.length)*100)/100:null;
+      return {profile_id,full_name:v.full_name,byMonth:v.byMonth,average};
+    }).sort((a,b)=>a.full_name.localeCompare(b.full_name));
+  },[rows,months]);
 
   return <section className="panel">
-    <div className="panel-head"><div><h3>{title}</h3><p>Average KPI grade per agent, by quarter — lower is better</p></div></div>
-    <div className="data-table">
-      {agentQuarters.length?agentQuarters.map(agent=>
-        agent.quarters.map(q=>{
-          const status=gradeStatus(q.grade);
-          return <div className="data-row" key={`${agent.profile_id}-${q.period}`}>
-            <b>{agent.full_name}</b>
-            <span>{q.period} · {q.records} scorecard(s)</span>
-            <strong className={status.className}>{q.grade.toFixed(2)} — {status.text}</strong>
-          </div>
-        })
-      ):<p className="empty">No quarterly KPI records available yet.</p>}
-    </div>
+    <div className="panel-head"><div><h3>{title}</h3><p>{quarter.replace('-',' ')} — KPI grade per month, lower is better</p></div></div>
+    {agents.length
+      ? <div className="ticket-table-wrap">
+          <table className="ticket-table">
+            <thead>
+              <tr>
+                <th>Agent</th>
+                {months.map(m=><th key={m}>{monthLabel(m)}</th>)}
+                <th>Average</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {agents.map(a=>{
+                const status=gradeStatus(a.average);
+                return <tr key={a.profile_id}>
+                  <td><b>{a.full_name}</b></td>
+                  {months.map(m=><td key={m}>{a.byMonth[m]!=null?a.byMonth[m]!.toFixed(2):'—'}</td>)}
+                  <td><b>{a.average!=null?a.average.toFixed(2):'—'}</b></td>
+                  <td className={a.average!=null&&a.average<=2.5?'tt-status-valid':a.average!=null?'tt-status-invalid':''}>{status.text}</td>
+                </tr>
+              })}
+            </tbody>
+          </table>
+        </div>
+      : <p className="empty">No KPI grades recorded for {title} in {quarter.replace('-',' ')}.</p>}
   </section>
 }
 function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
@@ -562,6 +585,19 @@ function parseDurationToSeconds(v?:string|null):number|null{
   if(parts.length===3){const [h,m,s]=parts; return h*3600+m*60+s;}
   if(parts.length===2){const [m,s]=parts; return m*60+s;}
   return null;
+}
+function getQuarterKey(scoreMonth:string):string{
+  const d=new Date(scoreMonth);
+  return `${d.getFullYear()}-Q${Math.floor(d.getMonth()/3)+1}`;
+}
+function quarterMonths(quarterKey:string):string[]{
+  const [yearStr,qStr]=quarterKey.split('-Q');
+  const year=Number(yearStr), q=Number(qStr);
+  const startMonth=(q-1)*3;
+  return [0,1,2].map(i=>`${year}-${String(startMonth+i+1).padStart(2,'0')}`);
+}
+function monthLabel(monthKey:string):string{
+  return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('en-PH',{month:'short'});
 }
 function formatMinutesToDuration(min:number|null|undefined):string{
   if(min==null||isNaN(min)) return '—';
