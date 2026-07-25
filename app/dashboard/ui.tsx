@@ -1405,18 +1405,17 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
   const allExams=[...exams,...justCreated.filter(je=>!exams.some(x=>x.id===je.id))]
     .filter(x=>!justDeletedIds.includes(x.id));
 
-  async function add(e:FormEvent<HTMLFormElement>){
+async function add(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     setCreating(true);
     setMessage('');
     const form=e.currentTarget;
     const f=new FormData(form);
-    const examMonth=String(f.get('exam_month')||month);
     const {data,error}=await createClient().from('knowledge_exams').insert({
       title:f.get('title'),
       description:f.get('description')||null,
       is_published:f.get('is_published')==='on',
-      exam_month:`${examMonth}-01`,
+      exam_month:`${month}-01`,
       created_by:user?.id
     }).select().single();
     setCreating(false);
@@ -1427,9 +1426,8 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
     // This is the part that makes the builder show immediately:
     // data.id becomes activeExamId, and data itself goes into justCreated so
     // allExams.find(...) finds it on this very render — no refresh needed.
-    setMessage('Knowledge exam created. Add questions below.');
+    setMessage(`Knowledge exam created under ${monthLabelFull(month)}. Add questions below.`);
     setJustCreated(j=>[...j,data as Exam]);
-    setMonth(examMonth);
     setActiveExamId(data.id);
     form.reset();
     router.refresh();
@@ -1468,39 +1466,44 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
         <div><h3>Knowledge checks</h3><p>Create assessments for a specific month and publish them to the team.</p></div>
         <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>{setMonth(e.target.value);setActiveExamId(null)}}/></label>
       </div>
-      <form className="entry-form" onSubmit={add}>
-        <input name="title" placeholder="Exam title" required/>
-        <input name="description" placeholder="Short description"/>
-        <input name="exam_month" type="month" defaultValue={month} required/>
-        <label className="check"><input type="checkbox" name="is_published"/>Publish now</label>
-        <button className="primary compact" disabled={creating}>{creating?'Creating…':'Create exam'}</button>
-      </form>
-      {message&&<p className="form-message">{message}</p>}
-      <div className="data-table">
-        {monthExams.length?monthExams.map(x=>{
-          const qs=examQuestions.filter(q=>q.exam_id===x.id);
-          const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
-          const attempts=examAttempts.filter(a=>a.exam_id===x.id);
-          return <div className="data-row ticket-row" key={x.id}>
-            <b>{x.title}</b>
-            <span>{qs.length} question(s), {totalPoints} pt(s) · {attempts.length} agent(s) completed</span>
-            <span>{x.description||'No description'}</span>
-            <strong className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</strong>
-            <div style={{display:'flex',gap:6}}>
-              <button className="small-button" onClick={()=>setActiveExamId(x.id===activeExamId?null:x.id)}>{x.id===activeExamId?'Close':'Manage questions'}</button>
-              <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
-              <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
-            </div>
-          </div>
-        }):<p className="empty">No knowledge exams created for {month} yet.</p>}
-      </div>
-    </section>
-    {activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions} attempts={activeAttempts}/>}
-  </div>
+		<form className="entry-form" onSubmit={add}>
+				<input name="title" placeholder="Exam title" required/>
+				<input name="description" placeholder="Short description"/>
+				<label className="check"><input type="checkbox" name="is_published"/>Publish now</label>
+				<button className="primary compact" disabled={creating}>{creating?'Creating…':'Create exam'}</button>
+			  </form>
+			  <p className="exam-builder-hint">Creates the exam under <b>{monthLabelFull(month)}</b> — change the Reporting month above to create for a different month.</p>
+			  {message&&<p className="form-message">{message}</p>}
+			  <div className="exam-card-grid">
+				{monthExams.length?monthExams.map(x=>{
+				  const qs=examQuestions.filter(q=>q.exam_id===x.id);
+				  const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
+				  const attempts=examAttempts.filter(a=>a.exam_id===x.id);
+				  const isActive=x.id===activeExamId;
+				  return <article className={`exam-card ${isActive?'active':''}`} key={x.id}>
+					<div className="exam-card-top">
+					  <span className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</span>
+					  <span className="exam-card-questions">{qs.length} question{qs.length===1?'':'s'} · {totalPoints} pt{totalPoints===1?'':'s'}</span>
+					</div>
+					<h4>{x.title}</h4>
+					<p>{x.description||'No description'}</p>
+					<div className="exam-card-meta"><Users size={13}/> {attempts.length} agent{attempts.length===1?'':'s'} completed</div>
+					<div className="exam-card-actions">
+					  <button className="small-button" onClick={()=>setActiveExamId(isActive?null:x.id)}>{isActive?'Close':'Manage questions'}</button>
+					  <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
+					  <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
+					</div>
+				  </article>
+				}):<p className="empty">No knowledge exams created for {monthLabelFull(month)} yet.</p>}
+			  </div>
 }
 
 type DraftQuestion = { question: string; choices: string[]; correct_answer: string; points: number };
-
+function QuestionChoices({choices,correct}:{choices:string[];correct:string}){
+  return <div className="exam-choice-pills">
+    {choices.map((c,ci)=><span key={ci} className={`exam-choice-pill ${c===correct?'correct':''}`}>{String.fromCharCode(65+ci)}. {c}{c===correct?' ✓':''}</span>)}
+  </div>
+}
 function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion[];attempts:ExamAttempt[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
@@ -1593,31 +1596,41 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
 
     {message&&<p className="form-message">{message}</p>}
 
-    {draft.length>0&&<div className="data-table" style={{marginTop:14}}>
-      <p className="calendar-controls-title">Drafted questions — not yet saved ({draftPoints} pt(s))</p>
-      {draft.map((q,i)=>
-        <div className="data-row" key={i}>
-          <b>Draft {i+1}. {q.question}</b>
-          <span>{q.choices.map((c,ci)=>`${String.fromCharCode(65+ci)}. ${c}${c===q.correct_answer?' ✓':''}`).join('  ')}</span>
-          <strong>{q.points} pt(s)</strong>
-          <button className="small-button" onClick={()=>removeDraft(i)}>Remove</button>
-        </div>
-      )}
+{draft.length>0&&<div style={{marginTop:16}}>
+      <p className="calendar-controls-title">Drafted questions — not yet saved ({draftPoints} pt{draftPoints===1?'':'s'})</p>
+      <div className="exam-question-list">
+        {draft.map((q,i)=>
+          <div className="exam-question-card draft" key={i}>
+            <div className="exam-question-card-head">
+              <span className="exam-question-num">Draft {i+1}</span>
+              <span className="exam-question-points">{q.points} pt{q.points===1?'':'s'}</span>
+            </div>
+            <p className="exam-question-text">{q.question}</p>
+            <QuestionChoices choices={q.choices} correct={q.correct_answer}/>
+            <button className="small-button" onClick={()=>removeDraft(i)}>Remove</button>
+          </div>
+        )}
+      </div>
       <button className="primary compact" style={{marginTop:10}} onClick={saveQuestions} disabled={saving}>
         {saving?'Saving…':`Save Questions (${draft.length})`}
       </button>
     </div>}
 
-    <div className="data-table" style={{marginTop:14}}>
+    <div style={{marginTop:16}}>
       <p className="calendar-controls-title">Saved questions</p>
-      {allQuestions.length?allQuestions.map((q,i)=>
-        <div className="data-row" key={q.id}>
-          <b>Q{i+1}. {q.question}</b>
-          <span>{q.choices.map((c,ci)=>`${String.fromCharCode(65+ci)}. ${c}${c===q.correct_answer?' ✓':''}`).join('  ')}</span>
-          <strong>{q.points} pt(s)</strong>
-          <button className="small-button" onClick={()=>removeQuestion(q.id)}>Remove</button>
-        </div>
-      ):<p className="empty">No questions saved yet. Add some above, then click "Save Questions".</p>}
+      {allQuestions.length?<div className="exam-question-list">
+        {allQuestions.map((q,i)=>
+          <div className="exam-question-card" key={q.id}>
+            <div className="exam-question-card-head">
+              <span className="exam-question-num">Q{i+1}</span>
+              <span className="exam-question-points">{q.points} pt{q.points===1?'':'s'}</span>
+            </div>
+            <p className="exam-question-text">{q.question}</p>
+            <QuestionChoices choices={q.choices} correct={q.correct_answer}/>
+            <button className="small-button" onClick={()=>removeQuestion(q.id)}>Remove</button>
+          </div>
+        )}
+      </div>:<p className="empty">No questions saved yet. Add some above, then click "Save Questions".</p>}
     </div>
     <p className="form-hint">Exam Results Points — maximum score a team member can earn: {totalPoints}.</p>
     {attempts.length>0&&<div className="data-table" style={{marginTop:14}}>
