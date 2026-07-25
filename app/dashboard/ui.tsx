@@ -234,8 +234,8 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
     ? scores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month)
     : jobScores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month);
 	
-  const kpiGrade=computeKpiGrade(currentJobTitle,metricConfig,currentRaw);
   const metricConfig=JOB_METRIC_CONFIG[currentJobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+  const kpiGrade=computeKpiGrade(currentJobTitle,metricConfig,currentRaw);
 
   return <div className="content">
     <div className="welcome">
