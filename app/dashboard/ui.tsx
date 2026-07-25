@@ -447,20 +447,40 @@ function QuarterlyByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]
 }
 
 function RoleQuarterly({title,rows}:{title:string;rows:RankRow[]}){
-  const q=useMemo(()=>{
-    const result:Record<string,number[]>={};
+  // Group by agent first, then by quarter within that agent, averaging kpi_grade
+  // (lower = better, same scale as the Overview scorecard and KPI ranking tab).
+  const agentQuarters=useMemo(()=>{
+    const byAgent:Record<string,{full_name:string;quarters:Record<string,number[]>}>={};
     rows.forEach(s=>{
+      if(s.kpi_grade==null) return; // skip rows with no grade yet ("Needs Data")
       const d=new Date(s.score_month);
-      const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;
-      (result[k]??=[]).push(s.kpi_score);
+      const period=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;
+      if(!byAgent[s.profile_id]) byAgent[s.profile_id]={full_name:s.full_name,quarters:{}};
+      (byAgent[s.profile_id].quarters[period]??=[]).push(s.kpi_grade);
     });
-    return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}));
+    return Object.entries(byAgent)
+      .map(([profile_id,v])=>({
+        profile_id,
+        full_name:v.full_name,
+        quarters:Object.entries(v.quarters)
+          .map(([period,grades])=>({period,grade:Math.round((grades.reduce((a,b)=>a+b,0)/grades.length)*100)/100,records:grades.length}))
+          .sort((a,b)=>b.period.localeCompare(a.period))
+      }))
+      .sort((a,b)=>a.full_name.localeCompare(b.full_name));
   },[rows]);
+
   return <section className="panel">
-    <div className="panel-head"><div><h3>{title}</h3><p>Average of published monthly scorecards</p></div></div>
+    <div className="panel-head"><div><h3>{title}</h3><p>Average KPI grade per agent, by quarter — lower is better</p></div></div>
     <div className="data-table">
-      {q.length?q.map(x=>
-        <div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>
+      {agentQuarters.length?agentQuarters.map(agent=>
+        agent.quarters.map(q=>{
+          const status=gradeStatus(q.grade);
+          return <div className="data-row" key={`${agent.profile_id}-${q.period}`}>
+            <b>{agent.full_name}</b>
+            <span>{q.period} · {q.records} scorecard(s)</span>
+            <strong className={status.className}>{q.grade.toFixed(2)} — {status.text}</strong>
+          </div>
+        })
       ):<p className="empty">No quarterly KPI records available yet.</p>}
     </div>
   </section>
