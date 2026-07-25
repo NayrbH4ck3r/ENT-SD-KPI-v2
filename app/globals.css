@@ -104,16 +104,29 @@ h1,h2,h3{letter-spacing:-.01em}
 }
 .reliability-calendar-controls,.ticket-kpis+.reliability-calendar-controls{row-gap:12px}
 
-/* ---------- Sidebar: auto-hide on desktop, expands on hover, collapses when cursor leaves ---------- */
+/* ---------- Sidebar: auto-hide on desktop, expands on hover, dashboard adjusts automatically ---------- */
 @media(min-width:701px){
   .sidebar{width:72px;overflow-x:hidden;transition:width .22s ease;z-index:30}
   .sidebar:hover{width:248px;overflow-x:visible;box-shadow:14px 0 34px #0a173a26}
+
+  /* text fades in/out; icons are untouched so they always stay visible */
   .sidebar .side-text{opacity:0;white-space:nowrap;transition:opacity .15s ease .04s;pointer-events:none}
   .sidebar:hover .side-text{opacity:1;pointer-events:auto}
-  .sidebar .side-head{padding:0 0 0 25px}
-  .sidebar nav button{white-space:nowrap;overflow:hidden}
+
+  /* collapsed state: center every icon instead of hugging the old left padding */
+  .sidebar .side-head{padding:0 0 0 25px;transition:padding .22s ease}
+  .sidebar:not(:hover) .side-head{padding:0;justify-content:center;display:flex}
+  .sidebar nav button{white-space:nowrap;overflow:hidden;transition:padding .22s ease,justify-content .22s ease}
+  .sidebar:not(:hover) nav button{justify-content:center;padding:10px 0}
   .sidebar .nav-label{white-space:nowrap;overflow:hidden}
-  .sidebar .side-user{overflow:hidden}
+  .sidebar:not(:hover) .nav-label{padding:12px 0 5px;text-align:center}
+  .sidebar .side-user{overflow:hidden;transition:padding .22s ease,justify-content .22s ease}
+  .sidebar:not(:hover) .side-user{justify-content:center;padding:14px 0 10px;margin:auto 0 12px}
+
   .mobile-close{display:none}
+
+  /* dashboard adjusts automatically: matches the collapsed rail by default, */
+  /* and pushes over the moment the sidebar expands on hover */
   .workspace{margin-left:72px;transition:margin-left .22s ease}
+  .sidebar:hover + .workspace{margin-left:248px}
 }
