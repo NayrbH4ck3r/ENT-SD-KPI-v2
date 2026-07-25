@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
-type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;kpi_score:number;kpi_grade:number|null;profiles?:{full_name:string;job_title:string}};
+type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;avg_response_minutes?:number|null;kpi_score:number;kpi_grade:number|null;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
 // Unified ticket record — one row backs both the Ticket Monitoring and Ticket Reported
 // tabs. A single "Ticket Compliance" upload populates every field here; Monitoring
@@ -18,7 +18,7 @@ type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:numbe
 type QaReview={id:string;profile_id:string;review_date:string;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;total_score:number;profiles?:{full_name:string}};
 type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
-type JobScore={id:string;profile_id:string;score_month:string;escalation_support_responsiveness?:number;service_level_responsiveness?:number;reliability?:number;knowledge_check?:number;ticket_quality_resolution?:number;team_attendance_reliability?:number;coaching_monitoring_compliance?:number;ticket_handling_quality?:number;mttr?:number;kpi_score?:number;profiles?:{full_name:string;job_title:string}};
+type JobScore={id:string;profile_id:string;score_month:string;escalation_support_responsiveness?:number;service_level_responsiveness?:number;service_level_minutes?:number|null;reliability?:number;knowledge_check?:number;ticket_quality_resolution?:number;team_attendance_reliability?:number;coaching_monitoring_compliance?:number;ticket_handling_quality?:number;mttr?:number;kpi_score?:number;profiles?:{full_name:string;job_title:string}};
 // Per job-title metric list: [label, field key, weight label]. Field keys map 1:1 to columns
 // on kpi_scores (Service Desk Agent) or job_kpi_scores (everyone else).
 const JOB_METRIC_CONFIG: Record<string,[string,string,string][]> = {
@@ -28,11 +28,19 @@ const JOB_METRIC_CONFIG: Record<string,[string,string,string][]> = {
   'Head': [['Ticket handling & quality','ticket_handling_quality','30% weight'],['Team attendance & reliability','team_attendance_reliability','30% weight'],['Service level & responsiveness','service_level_responsiveness','25% weight'],['MTTR','mttr','15% weight']]
 };
 function metricValue(row:Record<string,unknown>|undefined, field:string):number{return Number((row as Record<string,unknown>|undefined)?.[field] ?? 0)}
-type RankRow={id:string;profile_id:string;full_name:string;job_title:string;kpi_score:number;score_month:string};
+type RankRow={id:string;profile_id:string;full_name:string;job_title:string;kpi_score:number;kpi_grade:number|null;response_minutes:number|null;score_month:string};
 function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):RankRow[]{
   const filt=<T extends {score_month:string}>(arr:T[])=>month?arr.filter(s=>s.score_month?.slice(0,7)===month):arr;
-  const sd=filt(scores).map(s=>({id:s.id,profile_id:s.profile_id,full_name:s.profiles?.full_name||'Unassigned',job_title:s.profiles?.job_title||'Service Desk Agent',kpi_score:Number(s.kpi_score)||0,score_month:s.score_month}));
-  const jb=filt(jobScores).map(s=>({id:s.id,profile_id:s.profile_id,full_name:s.profiles?.full_name||'Unassigned',job_title:s.profiles?.job_title||'',kpi_score:Number(s.kpi_score)||0,score_month:s.score_month}));
+  const sd=filt(scores).map(s=>{
+    const jobTitle=s.profiles?.job_title||'Service Desk Agent';
+    const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+    return {id:s.id,profile_id:s.profile_id,full_name:s.profiles?.full_name||'Unassigned',job_title:jobTitle,kpi_score:Number(s.kpi_score)||0,kpi_grade:computeKpiGrade(jobTitle,metricConfig,s as unknown as Record<string,unknown>),response_minutes:s.avg_response_minutes??null,score_month:s.score_month};
+  });
+  const jb=filt(jobScores).map(s=>{
+    const jobTitle=s.profiles?.job_title||'';
+    const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+    return {id:s.id,profile_id:s.profile_id,full_name:s.profiles?.full_name||'Unassigned',job_title:jobTitle,kpi_score:Number(s.kpi_score)||0,kpi_grade:computeKpiGrade(jobTitle,metricConfig,s as unknown as Record<string,unknown>),response_minutes:s.service_level_minutes??null,score_month:s.score_month};
+  });
   return [...sd,...jb].sort((a,b)=>b.kpi_score-a.kpi_score);
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
@@ -306,7 +314,7 @@ function RankingByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]})
       <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
     </div>
     {jobTitles.map(title=>{
-      const rows=all.filter(r=>r.job_title===title).sort((a,b)=>b.kpi_score-a.kpi_score);
+      const rows=sortByGradeThenResponse(all.filter(r=>r.job_title===title));
       return <RoleRanking key={title} title={title} rows={rows}/>;
     })}
   </div>
@@ -314,18 +322,19 @@ function RankingByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]})
 
 function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
   return <section className="panel ranking">
-    <div className="panel-head"><div><h3>{title}</h3><p>Ranked by weighted KPI score</p></div></div>
+    <div className="panel-head"><div><h3>{title}</h3><p>Ranked by KPI grade — ties broken by lowest response time</p></div></div>
     <div className="rank-table">
-      <div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>
-      {rows.length?rows.map((s,i)=>
-        <div className="table-row" key={s.id}>
+      <div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>KPI Grade</span><span>Status</span></div>
+      {rows.length?rows.map((s,i)=>{
+        const status=gradeStatus(s.kpi_grade);
+        return <div className="table-row" key={s.id}>
           <b>0{i+1}</b>
           <span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span>
           <span>{s.job_title}</span>
-          <b>{pct(s.kpi_score)}</b>
-          <span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span>
+          <b>{s.kpi_grade!=null?s.kpi_grade.toFixed(2):'—'} <small style={{fontWeight:400,color:'#8c98aa'}}>({formatMinutesToDuration(s.response_minutes)})</small></b>
+          <span className={status.className||'status risk'}>{status.text}</span>
         </div>
-      ):<p className="empty">No KPI scores recorded for this period.</p>}
+      }):<p className="empty">No KPI scores recorded for this period.</p>}
     </div>
   </section>
 }
@@ -533,6 +542,21 @@ function parseDurationToSeconds(v?:string|null):number|null{
   if(parts.length===3){const [h,m,s]=parts; return h*3600+m*60+s;}
   if(parts.length===2){const [m,s]=parts; return m*60+s;}
   return null;
+}
+function formatMinutesToDuration(min:number|null|undefined):string{
+  if(min==null||isNaN(min)) return '—';
+  return formatSecondsToDuration(min*60);
+}
+
+// KPI ranking sort: lower grade wins; ties broken by lower response time.
+// Rows with no grade/response time yet sort to the bottom.
+function sortByGradeThenResponse(rows:RankRow[]):RankRow[]{
+  return [...rows].sort((a,b)=>{
+    const ag=a.kpi_grade??Infinity, bg=b.kpi_grade??Infinity;
+    if(ag!==bg) return ag-bg;
+    const ar=a.response_minutes??Infinity, br=b.response_minutes??Infinity;
+    return ar-br;
+  });
 }
 function formatSecondsToDuration(sec:number):string{
   const total=Math.round(sec);
