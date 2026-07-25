@@ -2063,7 +2063,7 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
         </div>}
 
         {jobTitle&&<button className="primary compact import-kpi-save" disabled={saving}>{saving?'Saving…':'Save & post to scorecard'}</button>}
-      </form>
+      </form>}
       {message&&<p className="form-message">{message}</p>}
     </section>
   </div>
