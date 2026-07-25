@@ -17,6 +17,8 @@ type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string
 type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:number;total_points:number;score_percentage:number;answers:Record<string,string>;completed_at:string;profiles?:{full_name:string}};
 type QaReview={id:string;profile_id:string;review_date:string;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;total_score:number;profiles?:{full_name:string}};
 type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
+type AgentTeam={id:string;team_name:string;created_at:string};
+type AgentTeamMember={id:string;team_id:string;profile_id:string;profiles?:{full_name:string;job_title:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
 type JobScore={id:string;profile_id:string;score_month:string;escalation_support_responsiveness?:number;service_level_responsiveness?:number;service_level_minutes?:number|null;reliability?:number;knowledge_check?:number;ticket_quality_resolution?:number;team_attendance_reliability?:number;coaching_monitoring_compliance?:number;ticket_handling_quality?:number;mttr?:number;kpi_score?:number;profiles?:{full_name:string;job_title:string}};
 // Per job-title metric list: [label, field key, weight label]. Field keys map 1:1 to columns
@@ -67,7 +69,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
   return [...sd,...jb].sort((a,b)=>b.kpi_score-a.kpi_score);
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
-const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['KPI ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
+const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['Agent Ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
 const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
 const ticketStates=['New','Open','Endorsed - FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 
@@ -202,7 +204,7 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
 }
 
-export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
+export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance,agentTeams,agentTeamMembers}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
  const [takeExamId,setTakeExamId]=useState<string|null>(null);
  const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
  // Notification source: any published exam this agent hasn't completed yet.
@@ -213,7 +215,7 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
  },[exams,examAttempts,isAdmin,user]);
  const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
- return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Data Extraction'?'nav-active':''} onClick={()=>setTab('Data Extraction')} title="Data Extraction"><FileUp size={18}/><span className="side-text">Data Extraction</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
+ return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Data Extraction'?'nav-active':''} onClick={()=>setTab('Data Extraction')} title="Data Extraction"><FileUp size={18}/><span className="side-text">Data Extraction</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} agentTeams={agentTeams} agentTeamMembers={agentTeamMembers} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
 }
 
 // Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
@@ -339,6 +341,126 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
   </div>
 }
 function Ranking({scores}:{scores:RankRow[]}){return <section className="panel ranking"><div className="panel-head"><div><h3>Team ranking</h3><p>Ranked by weighted KPI score</p></div></div><div className="rank-table"><div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>{scores.length?scores.map((s,i)=><div className="table-row" key={s.id}><b>0{i+1}</b><span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span><span>{s.job_title||'ServiceDesk Agent'}</span><b>{pct(s.kpi_score)}</b><span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span></div>):<p className="empty">No KPI scores recorded for this period.</p>}</div></section>}
+function AgentRankingWorkspace({admin,scores,jobScores,members,agentTeams,agentTeamMembers}:{admin:boolean;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}){
+  const [view,setView]=useState<'individual'|'team'>('individual');
+  return <>
+    <div className="content" style={{paddingBottom:0}}>
+      <div className="template-toolbar" style={{marginBottom:0}}>
+        <div><p className="eyebrow">AGENT RANKING</p><h2>Agent Ranking</h2><p style={{margin:'6px 0 0',color:'#748197'}}>Individual performance versus paired team performance.</p></div>
+        <div style={{display:'flex',gap:8}}>
+          <button type="button" className={`settings-tab-btn ${view==='individual'?'active':''}`} onClick={()=>setView('individual')}><Trophy size={14}/> Individual Rank</button>
+          <button type="button" className={`settings-tab-btn ${view==='team'?'active':''}`} onClick={()=>setView('team')}><Users size={14}/> Team Rank</button>
+        </div>
+      </div>
+    </div>
+    {view==='individual'
+      ? <RankingByRole scores={scores} jobScores={jobScores}/>
+      : <TeamRanking admin={admin} members={members} scores={scores} agentTeams={agentTeams} agentTeamMembers={agentTeamMembers}/>}
+  </>
+}
+
+function TeamRanking({admin,members,scores,agentTeams,agentTeamMembers}:{admin:boolean;members:Exclude<Profile,null>[];scores:Score[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}){
+  const router=useRouter();
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [agentA,setAgentA]=useState('');
+  const [agentB,setAgentB]=useState('');
+  const [teamName,setTeamName]=useState('');
+
+  const serviceDeskAgents=members.filter(m=>m.job_title==='Service Desk Agent');
+  const assignedIds=new Set(agentTeamMembers.map(t=>t.profile_id));
+  const unassigned=serviceDeskAgents.filter(m=>!assignedIds.has(m.id));
+
+  const combined=combinedRanking(scores,[],month).filter(r=>r.job_title==='Service Desk Agent');
+
+  const teamRows=agentTeams.map(team=>{
+    const teamMembers=agentTeamMembers.filter(m=>m.team_id===team.id);
+    const memberRows=teamMembers.map(tm=>({
+      profile_id:tm.profile_id,
+      full_name:tm.profiles?.full_name||members.find(m=>m.id===tm.profile_id)?.full_name||'Unassigned',
+      rank:combined.find(r=>r.profile_id===tm.profile_id)
+    }));
+    const grades=memberRows.map(m=>m.rank?.kpi_grade).filter((g):g is number=>g!=null);
+    const responses=memberRows.map(m=>m.rank?.response_minutes).filter((r):r is number=>r!=null);
+    const avgGrade=grades.length?Math.round((grades.reduce((a,b)=>a+b,0)/grades.length)*100)/100:null;
+    const avgResponse=responses.length?Math.round((responses.reduce((a,b)=>a+b,0)/responses.length)*100)/100:null;
+    return {team,memberRows,avgGrade,avgResponse};
+  }).sort((a,b)=>{
+    const ag=a.avgGrade??Infinity, bg=b.avgGrade??Infinity;
+    if(ag!==bg) return ag-bg;
+    const ar=a.avgResponse??Infinity, br=b.avgResponse??Infinity;
+    return ar-br;
+  });
+
+  async function createTeam(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(!agentA||!agentB||agentA===agentB){setMessage('Pick two different Service Desk Agents.');return}
+    setBusy(true);setMessage('');
+    const client=createClient();
+    const {data:team,error:teamErr}=await client.from('agent_teams').insert({team_name:teamName||`Team ${agentTeams.length+1}`}).select().single();
+    if(teamErr||!team){setBusy(false);setMessage(teamErr?.message||'Failed to create team.');return}
+    const {error:memberErr}=await client.from('agent_team_members').insert([
+      {team_id:team.id,profile_id:agentA},
+      {team_id:team.id,profile_id:agentB}
+    ]);
+    setBusy(false);
+    if(memberErr){setMessage(memberErr.message);return}
+    setMessage('Team created.');
+    setAgentA('');setAgentB('');setTeamName('');
+    router.refresh();
+  }
+
+  async function deleteTeam(teamId:string,name:string){
+    if(!window.confirm(`Delete "${name}"? Both agents become unassigned.`)) return;
+    setBusy(true);
+    const {error}=await createClient().from('agent_teams').delete().eq('id',teamId);
+    setBusy(false);
+    setMessage(error?error.message:`"${name}" deleted.`);
+    if(!error)router.refresh();
+  }
+
+  return <div className="content" style={{paddingTop:20}}>
+    {admin&&<section className="panel team-assign-panel">
+      <div className="panel-head"><div><h3>Assign teams</h3><p>Pair up Service Desk Agents. Ranking is the pair's average KPI grade.</p></div></div>
+      <form className="entry-form" onSubmit={createTeam}>
+        <input placeholder="Team name (optional)" value={teamName} onChange={e=>setTeamName(e.target.value)}/>
+        <select value={agentA} onChange={e=>setAgentA(e.target.value)} required>
+          <option value="">Agent 1</option>
+          {unassigned.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+        </select>
+        <select value={agentB} onChange={e=>setAgentB(e.target.value)} required>
+          <option value="">Agent 2</option>
+          {unassigned.filter(m=>m.id!==agentA).map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
+        </select>
+        <button className="primary compact" disabled={busy||unassigned.length<2}>{busy?'Saving…':'Create team'}</button>
+      </form>
+      {unassigned.length<2&&<p className="form-hint">Need at least two unassigned Service Desk Agents to form a new team.</p>}
+      {message&&<p className="form-message">{message}</p>}
+    </section>}
+
+    <section className="panel">
+      <div className="panel-head">
+        <div><h3>Team ranking</h3><p>Average KPI grade per team — ties broken by average First Response time</p></div>
+        <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+      </div>
+      <div className="rank-table">
+        <div className="table-row table-header"><span>Rank</span><span>Team</span><span>Members</span><span>Avg Grade</span><span>Status</span></div>
+        {teamRows.length?teamRows.map((t,i)=>{
+          const status=gradeStatus(t.avgGrade);
+          return <div className="table-row team-rank-row" key={t.team.id}>
+            <b>0{i+1}</b>
+            <span>{t.team.team_name}</span>
+            <span>{t.memberRows.map(m=>m.full_name).join(' & ')||'No members'}</span>
+            <b>{t.avgGrade!=null?t.avgGrade.toFixed(2):'—'} <small style={{fontWeight:400,color:'#8c98aa'}}>({formatMinutesToDuration(t.avgResponse)})</small></b>
+            <span className={status.className||'status risk'}>{status.text}</span>
+            {admin&&<button className="small-button team-delete-btn" onClick={()=>deleteTeam(t.team.id,t.team.team_name)}><Trash2 size={13}/></button>}
+          </div>
+        }):<p className="empty">No teams created yet.</p>}
+      </div>
+    </section>
+  </div>
+}
 function RankingByRole({scores,jobScores}:{scores:Score[];jobScores:JobScore[]}){
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const all=combinedRanking(scores,jobScores,month);
@@ -373,10 +495,10 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
   if(p.tab==='Account settings')return <AccountSettings members={p.members} user={p.user}/>;
   if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
-  if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;
+  if(p.tab==='Agent Ranking')return <AgentRankingWorkspace admin={p.admin} scores={p.scores} jobScores={p.jobScores} members={p.members} agentTeams={p.agentTeams} agentTeamMembers={p.agentTeamMembers}/>;
   if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;
   if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;
   if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;
