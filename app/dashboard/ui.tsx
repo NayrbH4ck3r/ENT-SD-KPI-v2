@@ -213,7 +213,7 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
  },[exams,examAttempts,isAdmin,user]);
  const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
- return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Add team members'?'nav-active':''} onClick={()=>setTab('Add team members')} title="Add team members"><UserPlus size={18}/><span className="side-text">Add team members</span></button><button className={tab==='Team accounts'?'nav-active':''} onClick={()=>setTab('Team accounts')} title="Team accounts"><Users size={18}/><span className="side-text">Team accounts</span></button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')} title="Import KPI data"><FileUp size={18}/><span className="side-text">Import KPI data</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
+ return <div className="app-shell"><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Import KPI data'?'nav-active':''} onClick={()=>setTab('Import KPI data')} title="Import KPI data"><FileUp size={18}/><span className="side-text">Import KPI data</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main></div>
 }
 
 // Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
@@ -373,8 +373,8 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
-  if(p.tab==='Add team members')return <AddUsersForm/>;
+function Workspace(p:{...}){
+  if(p.tab==='Account settings')return <AccountSettings members={p.members} user={p.user}/>;
   if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
   if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;
   if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;
@@ -385,7 +385,6 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
   if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;
   if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
-  if(p.tab==='Team accounts')return <Accounts {...p}/>;
   if(p.tab==='Import KPI data')return <ImportKpiData admin={p.admin} members={p.members}/>;
   return <KpiForm {...p}/>
 }
@@ -1822,6 +1821,21 @@ function CommunicationQA({admin,user,members,qaReviews,coachingLogs}:{admin:bool
 const jobTitleOptions=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'] as const;
 type NewUserRow={full_name:string;job_title:typeof jobTitleOptions[number];role:'admin'|'standard';email:string;password:string};
 function emptyUserRow():NewUserRow{return {full_name:'',job_title:'Service Desk Agent',role:'standard',email:'',password:''}}
+// Combined admin page: both "Add team members" and "Team accounts" live here now,
+// switched via an internal toggle. Same underlying functions, one sidebar entry.
+function AccountSettings({members,user}:{members:Exclude<Profile,null>[];user:Profile}){
+  const [view,setView]=useState<'accounts'|'add'>('accounts');
+  return <div className="content">
+    <div className="template-toolbar">
+      <div><p className="eyebrow">ADMINISTRATION</p><h2>Account settings</h2></div>
+      <div style={{display:'flex',gap:8}}>
+        <button type="button" className={`settings-tab-btn ${view==='accounts'?'active':''}`} onClick={()=>setView('accounts')}><Users size={14}/> Team accounts</button>
+        <button type="button" className={`settings-tab-btn ${view==='add'?'active':''}`} onClick={()=>setView('add')}><UserPlus size={14}/> Add team members</button>
+      </div>
+    </div>
+    {view==='accounts'?<Accounts members={members} user={user}/>:<AddUsersForm/>}
+  </div>
+}
 function AddUsersForm(){
   const router=useRouter();
   const [rows,setRows]=useState<NewUserRow[]>([emptyUserRow()]);
