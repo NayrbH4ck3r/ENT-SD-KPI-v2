@@ -264,8 +264,6 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
   const current=combined.find(s=>s.profile_id===currentProfileId);
   const currentJobTitle=current?.job_title||selectedMember?.job_title||user?.job_title||'Service Desk Agent';
 
-  const top=[...combined].sort((a,b)=>b.kpi_score-a.kpi_score).slice(0,5);
-
   // Job-title-scoped ranking for the summary cards below: same rank order used on
   // the KPI ranking tab (grade first, response time as the tiebreaker).
   const jobTitleGroup=combined.filter(s=>s.job_title===currentJobTitle);
@@ -339,7 +337,6 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
         <ul><li>Review open ticket aging weekly.</li><li>Protect attendance and shift compliance.</li><li>Keep first response below target.</li></ul>
       </article>
     </section>
-    <Ranking scores={top}/>
   </div>
 }
 function Ranking({scores}:{scores:RankRow[]}){return <section className="panel ranking"><div className="panel-head"><div><h3>Team ranking</h3><p>Ranked by weighted KPI score</p></div></div><div className="rank-table"><div className="table-row table-header"><span>Rank</span><span>Team member</span><span>Job title</span><span>Score</span><span>Status</span></div>{scores.length?scores.map((s,i)=><div className="table-row" key={s.id}><b>0{i+1}</b><span><span className="avatar small">{s.full_name?.slice(0,2).toUpperCase()}</span>{s.full_name||'Unassigned'}</span><span>{s.job_title||'ServiceDesk Agent'}</span><b>{pct(s.kpi_score)}</b><span className={s.kpi_score>=90?'status good':'status risk'}>{s.kpi_score>=90?'On track':'Review'}</span></div>):<p className="empty">No KPI scores recorded for this period.</p>}</div></section>}
