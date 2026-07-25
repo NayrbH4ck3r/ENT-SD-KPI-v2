@@ -26,7 +26,7 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: profile } = user ? await supabase.from('profiles').select('*').eq('id', user.id).single() : { data: null };
   const admin = profile?.role === 'admin';
-  const [scores, jobScores, members, schedules, ticketRecordsArray, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance] = await Promise.all([
+  const [scores, jobScores, members, schedules, ticketRecordsArray, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance, agentTeams, agentTeamMembers] = await Promise.all([
     supabase.from('kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     supabase.from('job_kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     admin ? supabase.from('profiles').select('*').order('full_name') : Promise.resolve({ data: profile ? [profile] : [] }),
@@ -40,7 +40,9 @@ export default async function DashboardPage() {
       : (user ? supabase.from('exam_attempts').select('*').eq('profile_id', user.id) : Promise.resolve({ data: [] })),
     supabase.from('communication_qa_reviews').select('*, profiles!communication_qa_reviews_profile_id_fkey(full_name)').order('review_date', { ascending: false }).limit(50),
     supabase.from('coaching_logs').select('*, profiles!coaching_logs_employee_id_fkey(full_name)').order('coaching_date', { ascending: false }).limit(50),
-    admin ? supabase.from('attendance_logs').select('*').order('work_date', { ascending: false }).limit(500) : (user ? supabase.from('attendance_logs').select('*').eq('profile_id', user.id).order('work_date', { ascending: false }).limit(200) : Promise.resolve({ data: [] }))
+    admin ? supabase.from('attendance_logs').select('*').order('work_date', { ascending: false }).limit(500) : (user ? supabase.from('attendance_logs').select('*').eq('profile_id', user.id).order('work_date', { ascending: false }).limit(200) : Promise.resolve({ data: [] })),
+    supabase.from('agent_teams').select('*').order('created_at', { ascending: true }),
+    supabase.from('agent_team_members').select('*, profiles(full_name, job_title)')
   ]);
   return <Dashboard
     user={profile}
@@ -56,5 +58,7 @@ export default async function DashboardPage() {
     qaReviews={qaReviews.data ?? []}
     coachingLogs={coachingLogs.data ?? []}
     attendance={attendance.data ?? []}
+    agentTeams={agentTeams.data ?? []}
+    agentTeamMembers={agentTeamMembers.data ?? []}
   />;
 }
