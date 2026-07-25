@@ -1265,23 +1265,47 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
 
-  const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
-  const affected=['SL','EL','ABS','HD EL','HD SL'];
+  const [justApplied,setJustApplied]=useState<Schedule[]>([]);
+
+  useEffect(()=>{
+    setJustApplied(j=>j.filter(ja=>{
+      const match=schedules.find(s=>s.profile_id===ja.profile_id&&s.shift_date===ja.shift_date);
+      return !(match && match.shift_name===ja.shift_name && match.attendance_code===ja.attendance_code);
+    }));
+  },[schedules]);
+
+   const mergedSchedules=useMemo(()=>{
+    const map=new Map<string,Schedule>();
+    schedules.forEach(s=>map.set(`${s.profile_id}_${s.shift_date}`,s));
+    justApplied.forEach(s=>map.set(`${s.profile_id}_${s.shift_date}`,s));
+    return Array.from(map.values());
+  },[schedules,justApplied]);
+
+  const excused=['RD','VL','ML','MDL','APE','HO','LWOP'];
+  const affected=['SL','EL','ABS'];
 
   const first=new Date(`${month}-01T00:00:00`);
   const days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
   const start=first.getDay();
-  const visible=schedules.filter(s=>s.profile_id===person&&s.shift_date.startsWith(month));
+  const visible=mergedSchedules.filter(s=>s.profile_id===person&&s.shift_date.startsWith(month));
   const visibleAttendance=attendance.filter(a=>a.profile_id===person&&a.work_date.startsWith(month));
-  const running=useMemo(()=>computeRunningReliability(schedules,attendance,person,month),[schedules,attendance,person,month]);
+  const running=useMemo(()=>computeRunningReliability(mergedSchedules,attendance,person,month),[mergedSchedules,attendance,person,month]);
 
-  async function applyCalendar(){
+   async function applyCalendar(){
     if(!person||!selected.length){setMessage('Select a team member and one or more calendar dates.');return}
     const parts=shift.split(' — ');
     const rows=selected.map(day=>({profile_id:person,shift_date:`${month}-${String(day).padStart(2,'0')}`,shift_name:code==='SHIFT'?shift:code,start_time:code==='SHIFT'?parts[0]:null,end_time:code==='SHIFT'?parts[1]:null,attendance_code:code==='SHIFT'?null:code}));
     const {error}=await createClient().from('schedules').upsert(rows,{onConflict:'profile_id,shift_date'});
     setMessage(error?error.message:`Applied ${code==='SHIFT'?shift:code} to ${selected.length} date(s).`);
-    if(!error){setSelected([]);router.refresh()}
+    if(!error){
+      setJustApplied(j=>{
+        const map=new Map(j.map(s=>[`${s.profile_id}_${s.shift_date}`,s]));
+        rows.forEach(r=>map.set(`${r.profile_id}_${r.shift_date}`,{...r,id:`optimistic-${r.profile_id}-${r.shift_date}`} as Schedule));
+        return Array.from(map.values());
+      });
+      setSelected([]);
+      router.refresh();
+    }
   }
   function toggleDay(day:number){setSelected(x=>x.includes(day)?x.filter(d=>d!==day):[...x,day])}
 
