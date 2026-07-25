@@ -373,7 +373,7 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{...}){
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
   if(p.tab==='Account settings')return <AccountSettings members={p.members} user={p.user}/>;
   if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
   if(p.tab==='KPI ranking')return <RankingByRole scores={p.scores} jobScores={p.jobScores}/>;
