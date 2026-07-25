@@ -134,5 +134,3 @@ h1,h2,h3{letter-spacing:-.01em}
   .workspace{margin-left:72px;transition:margin-left .22s ease}
   .sidebar:hover + .workspace{margin-left:248px}
 }
-  .sidebar:hover + .workspace{margin-left:248px}
-}
