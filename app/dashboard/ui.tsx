@@ -162,39 +162,36 @@ function getMetricRating(jobTitle:string, field:string, row:Record<string,unknow
   return {rating,label:RATING_LABELS[rating]};
 }
 function computeRunningReliability(schedules:Schedule[], attendance:Attendance[], profileId:string, month:string):{score:number;scheduledDays:number}{
-  const excused=['VL','ML','MDL','APE','HO','RD','LWOP'];
+  // Rest Day is a true day off — it should not factor into reliability at all
+  // (not scheduled hours, not worked hours, not the scheduled-day count).
+  const restDay=['RD'];
+  const excused=['VL','ML','MDL','APE','HO','LWOP'];
   const affected=['SL','EL','ABS'];
   const monthSchedules=schedules.filter(s=>s.profile_id===profileId && s.shift_date.slice(0,7)===month);
   if(!monthSchedules.length) return {score:100,scheduledDays:0};
-  let scheduledHours=0, workedHours=0;
+
+  let scheduledHours=0, workedHours=0, scheduledDays=0;
   for(const s of monthSchedules){
     const code=s.attendance_code||'';
+    if(restDay.includes(code)){
+      continue; // excluded entirely — doesn't count as a scheduled day
+    }
+    scheduledDays++;
     const isHalfDay = code==='HD EL' || code==='HD SL';
 
-    // Excused codes: full 8h scheduled, full 8h credited back — matches SQL exactly.
-    // (Previously this branch did `continue`, which skipped adding to EITHER side —
-    // that's not the same thing as crediting 8/8, and was the main source of drift
-    // against the SQL-computed kpi_scores.reliability value.)
     if(excused.includes(code)){
       scheduledHours += 8;
       workedHours += 8;
       continue;
     }
 
-    scheduledHours += 8; // half-day and affected codes still count as a full scheduled day
-    if(isHalfDay){ workedHours+=4; continue } // half-day = 4 of 8 hours credited = 50%
-    if(affected.includes(code)){ continue } // SL/EL/ABS = 0 credit
+    scheduledHours += 8;
+    if(isHalfDay){ workedHours+=4; continue }
+    if(affected.includes(code)){ continue }
 
-    // Present day: worked hours reduced by minutes late versus the scheduled
-    // start_time, THEN capped at 8 — see the comment on the cap below for why
-    // the order matters.
     const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
     if(!att?.login_at||!att?.logout_at) continue;
     const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
-    // IMPORTANT: subtract lateness BEFORE applying the 8h cap, matching SQL's
-    // `least(8, raw_hours - late_hours)` exactly. Capping first (as this used to)
-    // and THEN subtracting lateness gives a different — and wrong — result whenever
-    // raw clocked hours exceed 8, which is common (e.g. a slightly-late clock-out).
     let hrs=(logoutAt.getTime()-loginAt.getTime())/3600000;
     if(s.start_time){
       const [sh,sm]=s.start_time.split(':').map(Number);
@@ -203,7 +200,7 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
     }
     workedHours+=Math.max(0,Math.min(8,hrs));
   }
-  return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays:monthSchedules.length};
+  return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays};
 }
 
 export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance,agentTeams,agentTeamMembers}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
