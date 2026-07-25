@@ -134,3 +134,18 @@ h1,h2,h3{letter-spacing:-.01em}
   .workspace{margin-left:72px;transition:margin-left .22s ease}
   .sidebar:hover + .workspace{margin-left:248px}
 }
+/* ---------- QA rubric: Score & Remarks columns, readable + boxed ---------- */
+.rubric-row{align-items:stretch}
+.rubric-row input[type="number"]{width:100%;height:44px;font-size:15px;font-weight:700;text-align:center;border:1px solid #c3cedd;border-radius:6px}
+.rubric-row textarea{width:100%;height:100%;min-height:80px;border:1px solid #e1e7ee;border-radius:6px;padding:9px;box-sizing:border-box}
+.rubric-row input[type="number"]:focus,.rubric-row textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #2768f51f}
+.rubric-row>span:nth-child(3){font-weight:700;color:#3a4a63}
+
+/* Read-only rubric cells, used on the standard-role monthly view */
+.rubric-score-readonly{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#173b7a;background:#edf3ff;border-radius:6px;min-height:40px}
+.rubric-remarks-readonly{color:#4c596f;font-size:11.5px;line-height:1.5;padding:4px 2px}
+
+/* Disabled/read-only inputs shouldn't look grayed-out */
+.qa-meta input:disabled{opacity:1;-webkit-text-fill-color:#26344c;color:#26344c;background:#f7f9fc}
+.coach-columns p{margin:0;padding:9px;font-size:12px;color:#3a4a63;line-height:1.5;min-height:74px}
+.month-select select{border:1px solid var(--line);border-radius:7px;padding:8px;background:white;color:var(--ink)}
