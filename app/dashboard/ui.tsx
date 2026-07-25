@@ -1475,26 +1475,29 @@ async function add(e:FormEvent<HTMLFormElement>){
 			  <p className="exam-builder-hint">Creates the exam under <b>{monthLabelFull(month)}</b> — change the Reporting month above to create for a different month.</p>
 			  {message&&<p className="form-message">{message}</p>}
 			  <div className="exam-card-grid">
-				{monthExams.length?monthExams.map(x=>{
-				  const qs=examQuestions.filter(q=>q.exam_id===x.id);
-				  const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
-				  const attempts=examAttempts.filter(a=>a.exam_id===x.id);
-				  const isActive=x.id===activeExamId;
-				  return <article className={`exam-card ${isActive?'active':''}`} key={x.id}>
-					<div className="exam-card-top">
-					  <span className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</span>
-					  <span className="exam-card-questions">{qs.length} question{qs.length===1?'':'s'} · {totalPoints} pt{totalPoints===1?'':'s'}</span>
-					</div>
-					<h4>{x.title}</h4>
-					<p>{x.description||'No description'}</p>
-					<div className="exam-card-meta"><Users size={13}/> {attempts.length} agent{attempts.length===1?'':'s'} completed</div>
-					<div className="exam-card-actions">
-					  <button className="small-button" onClick={()=>setActiveExamId(isActive?null:x.id)}>{isActive?'Close':'Manage questions'}</button>
-					  <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
-					  <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
-					</div>
-				  </article>
-				}):<p className="empty">No knowledge exams created for {monthLabelFull(month)} yet.</p>}
+							{monthExams.length?monthExams.map(x=>{
+							  const qs=examQuestions.filter(q=>q.exam_id===x.id);
+							  const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
+							  const attempts=examAttempts.filter(a=>a.exam_id===x.id);
+							  const isActive=x.id===activeExamId;
+							  return <article className={`exam-card ${isActive?'active':''}`} key={x.id}>
+								<div className="exam-card-top">
+								  <span className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</span>
+								  <span className="exam-card-questions">{qs.length} question{qs.length===1?'':'s'} · {totalPoints} pt{totalPoints===1?'':'s'}</span>
+								</div>
+								<h4>{x.title}</h4>
+								<p>{x.description||'No description'}</p>
+								<div className="exam-card-meta"><Users size={13}/> {attempts.length} agent{attempts.length===1?'':'s'} completed</div>
+								<div className="exam-card-actions">
+								  <button className="small-button" onClick={()=>setActiveExamId(isActive?null:x.id)}>{isActive?'Close':'Manage questions'}</button>
+								  <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
+								  <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
+								</div>
+							  </article>
+							}):<p className="empty">No knowledge exams created for {monthLabelFull(month)} yet.</p>}
+						  </div>
+				</section>
+				{activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions} attempts={activeAttempts}/>}
 			  </div>
 }
 
