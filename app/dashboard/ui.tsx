@@ -1318,8 +1318,11 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
     const timeIn=String(f.get('login_time')||'');
     const timeOut=String(f.get('logout_time')||'');
     if(!profile_id||!work_date||!timeIn||!timeOut){setMessage('Select a team member above, then fill in date, time in, and time out.');return}
-    const login_at=new Date(`${work_date}T${timeIn}:00Z`).toISOString();
-    const logout_at=new Date(`${work_date}T${timeOut}:00Z`).toISOString();
+	const loginAtDate=new Date(`${work_date}T${timeIn}:00Z`);
+	let logoutAtDate=new Date(`${work_date}T${timeOut}:00Z`);
+	if(logoutAtDate<=loginAtDate) logoutAtDate=new Date(logoutAtDate.getTime()+24*3600*1000); // overnight shift crossed midnight
+	const login_at=loginAtDate.toISOString();
+	const logout_at=logoutAtDate.toISOString();
     const {error}=await createClient().from('attendance_logs').upsert({profile_id,work_date,login_at,logout_at,source_file:'manual'},{onConflict:'profile_id,work_date'});
     setMessage(error?error.message:'Attendance log saved. Reliability will update automatically.');
     if(!error){form.reset();router.refresh()}
@@ -1391,13 +1394,23 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         if(!found){noMatch++; if(name) unmatchedNames.add(name);}
         if(!work_date) noDate++;
         if(!inTime||!outTime) noTime++;
-        return {
-          profile_id:found?.id,
-          work_date,
-          login_at: work_date&&inTime?new Date(`${work_date}T${inTime}Z`).toISOString():null,
-          logout_at: work_date&&outTime?new Date(`${work_date}T${outTime}Z`).toISOString():null,
-          source_file:file.name
-        };
+		let login_at:string|null=null, logout_at:string|null=null;
+		if(work_date&&inTime){
+		  const loginAtDate=new Date(`${work_date}T${inTime}Z`);
+		  login_at=loginAtDate.toISOString();
+		  if(outTime){
+			let logoutAtDate=new Date(`${work_date}T${outTime}Z`);
+			if(logoutAtDate<=loginAtDate) logoutAtDate=new Date(logoutAtDate.getTime()+24*3600*1000); // overnight shift crossed midnight
+			logout_at=logoutAtDate.toISOString();
+		  }
+		}
+		return {
+		  profile_id:found?.id,
+		  work_date,
+		  login_at,
+		  logout_at,
+		  source_file:file.name
+		};
       }).filter(r=>r.profile_id&&r.work_date&&r.login_at&&r.logout_at);
 
       if(!records.length){
