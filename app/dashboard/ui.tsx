@@ -330,13 +330,9 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
             const rating=getMetricRating(currentJobTitle,field,currentRaw);
             const isOverridden=currentJobTitle==='Service Desk Agent'&&!!overrides[field];
             return <div className="metric" key={String(l)}>
-              <div>
-                <b>{l}</b><small>{w}</small>
-                {isOverridden&&<small style={{color:'#c15a25',fontWeight:700,display:'block',marginTop:2}}>
-                  ⚠ Manually locked — not live
-                  {isAdmin&&<button type="button" className="text-button" style={{marginLeft:6,fontSize:10,color:'#2564bf'}} onClick={()=>resetOverride(field)}>Reset to auto-sync</button>}
-                </small>}
-              </div>
+				  <div>
+					<b>{l}</b><small>{w}</small>
+				  </div>
               <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>
               <strong>{pct(Number(v??0))}{rating?` · ${rating.rating} — ${rating.label}`:''}</strong>
             </div>
@@ -1304,12 +1300,9 @@ function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>
             {raw?metrics.map(([l,v,w,field])=>{
               const isOverridden=jobTitle==='Service Desk Agent'&&!!overrides[field];
               return <div className="metric" key={String(l)}>
-                <div>
-                  <b>{l}</b><small>{w}</small>
-                  {isOverridden&&<small style={{color:'#c15a25',fontWeight:700,display:'block',marginTop:2}}>
-                    ⚠ Locked <button type="button" className="text-button" style={{marginLeft:4,fontSize:10,color:'#2564bf'}} onClick={()=>resetOverride(m.id,field)}>Reset</button>
-                  </small>}
-                </div>
+				 <div>
+					 <b>{l}</b><small>{w}</small>
+				 </div>
                 <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>
                 <strong>{pct(Number(v??0))}</strong>
               </div>
