@@ -105,7 +105,6 @@ const OPEN_STATE_ALIAS_KEYS: Record<string,string> = {
 function canonicalOpenState(raw:string):string|null{
   return OPEN_STATE_ALIAS_KEYS[stateKey(raw)] ?? null;
 }
-const weekdayOptions=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const weekdayOptions=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
