@@ -2289,32 +2289,54 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
 // wrote last silently overwrites the other, with no warning.
 
 function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,null>[]}){
-  const AUTO_COMPUTED_SDA_FIELDS = new Set(['reliability','knowledge_check','ticket_compliance','communication_qa','first_response_time']);
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [profileId,setProfileId]=useState('');
   const [scoreMonth,setScoreMonth]=useState(new Date().toISOString().slice(0,7));
   const [values,setValues]=useState<Record<string,string>>({});
+  const [overrides,setOverrides]=useState<Set<string>>(new Set());
   const [saving,setSaving]=useState(false);
+  const [resettingField,setResettingField]=useState<string|null>(null);
+  const [loading,setLoading]=useState(false);
 
   const member=members.find(m=>m.id===profileId);
   const jobTitle=member?.job_title||'';
-  const fullMetricConfig=jobTitle?(JOB_METRIC_CONFIG[jobTitle]||[]):[];
-  // Service Desk Agent: only mttr is manually editable here — everything else is
-  // auto-synced from real data and shown read-only to prevent silent overwrites.
-  const metricConfig=jobTitle==='Service Desk Agent'
-    ? fullMetricConfig.filter(([,field])=>!AUTO_COMPUTED_SDA_FIELDS.has(field))
-    : fullMetricConfig;
-  const autoFields=jobTitle==='Service Desk Agent'
-    ? fullMetricConfig.filter(([,field])=>AUTO_COMPUTED_SDA_FIELDS.has(field))
-    : [];
+  const metricConfig=jobTitle?(JOB_METRIC_CONFIG[jobTitle]||[]):[];
+  const isSDA=jobTitle==='Service Desk Agent';
+
+  // Load the current stored row whenever the selected agent or month changes,
+  // so the admin edits real current values instead of a blank form.
+  useEffect(()=>{
+    if(!profileId||!jobTitle){setValues({});setOverrides(new Set());return}
+    let cancelled=false;
+    setLoading(true);
+    (async()=>{
+      const table=isSDA?'kpi_scores':'job_kpi_scores';
+      const {data}=await createClient().from(table).select('*').eq('profile_id',profileId).eq('score_month',`${scoreMonth}-01`).maybeSingle();
+      if(cancelled) return;
+      const nextValues:Record<string,string>={};
+      metricConfig.forEach(([,field])=>{
+        const timeConf=TIME_BASED_FIELDS[field];
+        if(timeConf){
+          const min=(data as Record<string,unknown>|null)?.[timeConf.minutesField];
+          if(typeof min==='number') nextValues[field]=formatSecondsToDuration(min*60);
+        }else{
+          const v=(data as Record<string,unknown>|null)?.[field];
+          if(typeof v==='number') nextValues[field]=String(v);
+        }
+      });
+      setValues(nextValues);
+      const ov=(data as Record<string,unknown>|null)?.manual_overrides;
+      setOverrides(new Set(ov&&typeof ov==='object'?Object.keys(ov as object):[]));
+      setLoading(false);
+    })();
+    return ()=>{cancelled=true};
+  },[profileId,scoreMonth,jobTitle,isSDA]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function updateValue(field:string,v:string){
     setValues(x=>({...x,[field]:v}));
   }
 
-  // Live "row" built from whatever's typed so far, so getMetricRating can show
-  // a rating badge before the form is even saved.
   function buildLiveRow():Record<string,unknown>{
     const row:Record<string,unknown>={};
     metricConfig.forEach(([,field])=>{
@@ -2339,19 +2361,19 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
     if(!profileId||!jobTitle){setMessage('Select a team member first.');return}
     setSaving(true);setMessage('');
 
-    const payload:Record<string,unknown>={profile_id:profileId,score_month:`${scoreMonth}-01`};
+    const fieldValues:Record<string,unknown>={};
     let hasError=false;
     metricConfig.forEach(([,field])=>{
       const timeConf=TIME_BASED_FIELDS[field];
       if(timeConf){
         const minutes=durationToMinutes(values[field]||'');
         if(minutes==null){hasError=true;return}
-        payload[field]=minutesToScore(minutes,timeConf.targetMinutes);
-        payload[timeConf.minutesField]=minutes;
+        fieldValues[field]=minutesToScore(minutes,timeConf.targetMinutes);
+        fieldValues[timeConf.minutesField]=minutes;
       }else{
         const v=Number(values[field]);
         if(values[field]===''||isNaN(v)){hasError=true;return}
-        payload[field]=v;
+        fieldValues[field]=v;
       }
     });
     if(hasError){
@@ -2360,12 +2382,28 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
       return;
     }
 
-    const table=jobTitle==='Service Desk Agent'?'kpi_scores':'job_kpi_scores';
-    const {error}=await createClient().from(table).upsert(payload,{onConflict:'profile_id,score_month'});
-    setSaving(false);
-    setMessage(error?error.message:`Saved — posted to ${member?.full_name}'s ${monthLabelFull(scoreMonth)} scorecard.`);
+    if(isSDA){
+      const {error}=await createClient().rpc('admin_set_kpi_scores',{p_profile_id:profileId,p_score_month:`${scoreMonth}-01`,p_values:fieldValues});
+      setSaving(false);
+      setMessage(error?error.message:`Saved — posted to ${member?.full_name}'s ${monthLabelFull(scoreMonth)} scorecard. Edited fields are now locked to this manual value until reset.`);
+      if(!error) router.refresh();
+    }else{
+      const payload:Record<string,unknown>={profile_id:profileId,score_month:`${scoreMonth}-01`,...fieldValues};
+      const {error}=await createClient().from('job_kpi_scores').upsert(payload,{onConflict:'profile_id,score_month'});
+      setSaving(false);
+      setMessage(error?error.message:`Saved — posted to ${member?.full_name}'s ${monthLabelFull(scoreMonth)} scorecard.`);
+      if(!error) router.refresh();
+    }
+  }
+
+  async function resetField(field:string){
+    if(!profileId) return;
+    setResettingField(field);
+    const {error}=await createClient().rpc('admin_reset_kpi_override',{p_profile_id:profileId,p_score_month:`${scoreMonth}-01`,p_field:field});
+    setResettingField(null);
+    setMessage(error?error.message:`${field.replace(/_/g,' ')} reset — now auto-syncing from real activity again.`);
     if(!error){
-      setValues({});
+      setOverrides(o=>{const n=new Set(o);n.delete(field);return n});
       router.refresh();
     }
   }
@@ -2379,7 +2417,7 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
   <form onSubmit={submit} style={{display:'grid',gap:20}}>
         <div className="import-kpi-select-row">
           <label className="field-label" style={{flex:'1 1 260px'}}>Team member
-            <select value={profileId} onChange={e=>{setProfileId(e.target.value);setValues({})}} required>
+            <select value={profileId} onChange={e=>{setProfileId(e.target.value)}} required>
               <option value="">Select team member</option>
               {members.map(m=><option key={m.id} value={m.id}>{m.full_name} — {m.job_title}</option>)}
             </select>
@@ -2388,23 +2426,30 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
             <input type="month" value={scoreMonth} onChange={e=>setScoreMonth(e.target.value)} required/>
           </label>
         </div>
-		
-		{autoFields.length>0&&<div className="import-kpi-auto-note">
-		  <p className="form-hint" style={{margin:'0 0 10px'}}>These metrics are auto-synced from real activity and aren&apos;t editable here — update them on their source tab (Ticket compliance, Reliability, Knowledge check, Communication QA):</p>
-		  {autoFields.map(([label,,weight])=><span key={label} className="import-kpi-auto-pill">{label} <small>({weight})</small></span>)}
-	    </div>}
+
+        {isSDA&&<p className="form-hint" style={{margin:0}}>Reliability, Knowledge check, Ticket compliance, Communication QA, and First response normally auto-sync from real activity. Editing a field here overrides it with your manual value — it stays locked to that value (won&apos;t be overwritten by new tickets, QA reviews, etc.) until you click &quot;Reset to auto-sync.&quot;</p>}
+
+        {loading&&<p className="form-hint">Loading current values…</p>}
+
         {jobTitle&&<div>
           {metricConfig.map(([label,field,weight])=>{
             const timeConf=TIME_BASED_FIELDS[field];
             const rating=getMetricRating(jobTitle,field,liveRow);
+            const isOverridden=overrides.has(field);
             return <div key={field} className="import-kpi-row">
-              <div className="import-kpi-label"><b>{label}</b><small>{weight}</small></div>
+              <div className="import-kpi-label">
+                <b>{label}</b><small>{weight}</small>
+                {isOverridden&&<small style={{color:'#c15a25',display:'block',marginTop:2}}>Manually overridden</small>}
+              </div>
               {timeConf
                 ? <input type="text" placeholder="HH:MM:SS" pattern="^\d{1,2}:[0-5]\d:[0-5]\d$" title="e.g. 00:05:00" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>
                 : <input type="number" min="0" max="100" step="0.01" placeholder="0–100" value={values[field]||''} onChange={e=>updateValue(field,e.target.value)} required/>}
-              <span className={`import-kpi-rating ${rating?'r'+rating.rating:'empty'}`}>
-                {rating?<><b>{rating.rating}</b>{' — '+rating.label}</>:'Enter a value to see rating'}
-              </span>
+              <div style={{display:'flex',gap:8,alignItems:'center'}}>
+                <span className={`import-kpi-rating ${rating?'r'+rating.rating:'empty'}`}>
+                  {rating?<><b>{rating.rating}</b>{' — '+rating.label}</>:'Enter a value to see rating'}
+                </span>
+                {isSDA&&isOverridden&&<button type="button" className="small-button" disabled={resettingField===field} onClick={()=>resetField(field)}>{resettingField===field?'Resetting…':'Reset to auto-sync'}</button>}
+              </div>
             </div>
           })}
         </div>}
