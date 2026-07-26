@@ -105,6 +105,7 @@ const OPEN_STATE_ALIAS_KEYS: Record<string,string> = {
 function canonicalOpenState(raw:string):string|null{
   return OPEN_STATE_ALIAS_KEYS[stateKey(raw)] ?? null;
 }
+const weekdayOptions=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
 
@@ -1301,6 +1302,9 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   const [code,setCode]=useState('SHIFT');
   const [selected,setSelected]=useState<number[]>([]);
   const [message,setMessage]=useState('');
+  const [autoShift,setAutoShift]=useState(shiftOptions[0]);
+  const [restDay1,setRestDay1]=useState(0);
+  const [restDay2,setRestDay2]=useState(6);
   const [busy,setBusy]=useState(false);
 
   const [justApplied,setJustApplied]=useState<Schedule[]>([]);
@@ -1345,7 +1349,58 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       router.refresh();
     }
   }
-  function toggleDay(day:number){setSelected(x=>x.includes(day)?x.filter(d=>d!==day):[...x,day])}
+  function toggleDay(day:number){
+    setSelected(x=>{
+      const next=x.includes(day)?x.filter(d=>d!==day):[...x,day];
+      if(next.length===1){
+        const dateStr=`${month}-${String(next[0]).padStart(2,'0')}`;
+        const rec=mergedSchedules.find(s=>s.profile_id===person&&s.shift_date===dateStr);
+        if(rec?.attendance_code){
+          setCode(rec.attendance_code);
+        }else if(rec?.shift_name && shiftOptions.includes(rec.shift_name)){
+          setCode('SHIFT');
+          setShift(rec.shift_name);
+        }
+      }
+      return next;
+    });
+  }
+
+  async function generateMonthlySchedule(){
+    if(!person){setMessage('Select a team member first.');return}
+    if(restDay1===restDay2){setMessage('Pick two different rest days.');return}
+    setBusy(true);
+    const parts=autoShift.split(' — ');
+    const firstOfMonth=new Date(`${month}-01T00:00:00`);
+    const daysInMonth=new Date(firstOfMonth.getFullYear(),firstOfMonth.getMonth()+1,0).getDate();
+
+    const rows=Array.from({length:daysInMonth},(_,i)=>{
+      const day=i+1;
+      const weekday=new Date(firstOfMonth.getFullYear(),firstOfMonth.getMonth(),day).getDay();
+      const isRest=weekday===restDay1||weekday===restDay2;
+      return {
+        profile_id:person,
+        shift_date:`${month}-${String(day).padStart(2,'0')}`,
+        shift_name:isRest?'RD':autoShift,
+        start_time:isRest?null:parts[0],
+        end_time:isRest?null:parts[1],
+        attendance_code:isRest?'RD':null
+      };
+    });
+
+    const {error}=await createClient().from('schedules').upsert(rows,{onConflict:'profile_id,shift_date'});
+    setBusy(false);
+    const restCount=rows.filter(r=>r.attendance_code==='RD').length;
+    setMessage(error?error.message:`Generated ${daysInMonth}-day schedule: ${autoShift} on working days, RD on ${restCount} day(s).`);
+    if(!error){
+      setJustApplied(j=>{
+        const map=new Map(j.map(s=>[`${s.profile_id}_${s.shift_date}`,s]));
+        rows.forEach(r=>map.set(`${r.profile_id}_${r.shift_date}`,{...r,id:`optimistic-${r.profile_id}-${r.shift_date}`} as Schedule));
+        return Array.from(map.values());
+      });
+      router.refresh();
+    }
+  }
 
   async function saveManual(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -1528,7 +1583,28 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       </div>}
 
       {message&&<p className="form-message">{message}</p>}
-
+	  {admin&&<div className="reliability-calendar-controls" style={{borderBottom:'1px solid var(--line)',paddingBottom:16,marginBottom:4}}>
+        <p className="calendar-controls-title">Auto-generate monthly schedule</p>
+        <label className="field-label">Shift time
+          <select value={autoShift} onChange={e=>setAutoShift(e.target.value)}>
+            {shiftOptions.map(s=><option key={s}>{s}</option>)}
+          </select>
+        </label>
+        <label className="field-label">Rest day 1
+          <select value={restDay1} onChange={e=>setRestDay1(Number(e.target.value))}>
+            {weekdayOptions.map((d,i)=><option key={d} value={i}>{d}</option>)}
+          </select>
+        </label>
+        <label className="field-label">Rest day 2
+          <select value={restDay2} onChange={e=>setRestDay2(Number(e.target.value))}>
+            {weekdayOptions.map((d,i)=><option key={d} value={i}>{d}</option>)}
+          </select>
+        </label>
+        <button className="primary compact" disabled={!person||busy} onClick={generateMonthlySchedule}>
+          {busy?'Generating…':`Generate ${monthLabelFull(month)} schedule`}
+        </button>
+        {!person&&<p className="form-hint" style={{width:'100%'}}>Select a team member above first.</p>}
+      </div>}
       {admin&&<div className="reliability-calendar-controls">
         <p className="calendar-controls-title">Monthly Shift Scheduled</p>
         <label className="field-label">Shift Type
