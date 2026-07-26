@@ -2210,16 +2210,7 @@ function Accounts({members,user}:{members:Exclude<Profile,null>[];user:Profile})
     </section>
   </div>
 }
-// Short, sheet-name-safe month label, e.g. "Jan 2026".
-function monthShortLabel(monthKey:string):string{
-  return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('en-PH',{month:'short',year:'numeric'});
-}
 
-// Builds one job-title "block" (section header + column header + one row per
-// employee) as an array-of-arrays, ready to be stacked into a single sheet for
-// the month. Every row shows: actual value, weight %, 1-5 rating, and a plain-
-// text computation string for both the raw KPI Score (%) and the KPI Grade —
-// so a reader can see exactly how each number was derived, not just the result.
 function buildJobTitleAoa(month:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
   const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
   const isSDA=jobTitle==='Service Desk Agent';
