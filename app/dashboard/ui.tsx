@@ -1341,17 +1341,21 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         return;
       }
 
-      const toDatePart=(v:unknown):string|null=>{
-        if(v instanceof Date && !isNaN(v.getTime())) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
-        if(v==null||v==='') return null;
-        const s=String(v).trim();
-        const iso=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-        if(iso) return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
-        const mdy=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-        if(mdy) return `${mdy[3]}-${mdy[1].padStart(2,'0')}-${mdy[2].padStart(2,'0')}`;
-        const d=new Date(s);
-        return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      };
+		const toDatePart=(v:unknown):string|null=>{
+		  if(v instanceof Date && !isNaN(v.getTime())) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+		  if(v==null||v==='') return null;
+		  const s=String(v).trim();
+		  const iso=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+		  if(iso) return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+		  const mdy=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+		  if(mdy) return `${mdy[3]}-${mdy[1].padStart(2,'0')}-${mdy[2].padStart(2,'0')}`;
+		  // NEW: handle DD-MM-YYYY (dash-separated, day first) — this is what your
+		  // "All Attendance Punches" export uses, e.g. "01-06-2026" = June 1, 2026.
+		  const dmy=s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+		  if(dmy) return `${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`;
+		  const d=new Date(s);
+		  return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+		};
       const toTimeString=(v:unknown):string|null=>{
         if(v instanceof Date && !isNaN(v.getTime())){
           const h=String(v.getHours()).padStart(2,'0');
