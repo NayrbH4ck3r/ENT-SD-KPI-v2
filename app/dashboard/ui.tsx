@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
 type Profile={id:string;full_name:string;job_title:string;role:'admin'|'standard'}|null;
-type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;avg_response_minutes?:number|null;kpi_score:number;kpi_grade:number|null;profiles?:{full_name:string;job_title:string}};
+type Score={id:string;profile_id:string;score_month:string;reliability:number;knowledge_check:number;ticket_compliance:number;communication_qa:number;mttr:number;first_response_time:number;avg_response_minutes?:number|null;kpi_score:number;kpi_grade:number|null;manual_overrides?:Record<string,boolean>|null;profiles?:{full_name:string;job_title:string}};
 type Schedule={id:string;profile_id:string;shift_date:string;shift_name:string;start_time?:string;end_time?:string;attendance_code?:string;profiles?:{full_name:string}};
 // Unified ticket record — one row backs both the Ticket Monitoring and Ticket Reported
 // tabs. A single "Ticket Compliance" upload populates every field here; Monitoring
@@ -107,6 +107,7 @@ function canonicalOpenState(raw:string):string|null{
 }
 const weekdayOptions=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
+const weekdayOptions=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
 
 const RATING_LABELS: Record<number,string> = {1:'Exceptional',2:'Exceeds Expectation',3:'Meets Expectation',4:'Needs Improvement',5:'Unsatisfactory'};
@@ -238,10 +239,12 @@ function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:
   </div>
 }
 function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];month:string;setMonth:(x:string)=>void}){
+  const router=useRouter();
   const isAdmin=user?.role==='admin';
   const combined=combinedRanking(scores,jobScores,month);
 
   const [selectedAgentId,setSelectedAgentId]=useState<string>(isAdmin?(members[0]?.id||''):(user?.id||''));
+  const [overrideMessage,setOverrideMessage]=useState('');
 
   // Keep the selection valid if the team list changes (e.g. a member is removed).
   useEffect(()=>{
@@ -270,9 +273,23 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
   const currentRaw:Record<string,unknown>|undefined = currentJobTitle==='Service Desk Agent'
     ? scores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month)
     : jobScores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===month);
-	
+
   const metricConfig=JOB_METRIC_CONFIG[currentJobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
   const kpiGrade=computeKpiGrade(currentJobTitle,metricConfig,currentRaw);
+
+  // Manual-override lock state (Service Desk Agent only — job_kpi_scores has no
+  // override column). Surfacing this here means a locked metric can never again
+  // silently sit at a stale value without an admin seeing it on this exact screen.
+  const overrides=(currentRaw as {manual_overrides?:Record<string,boolean>}|undefined)?.manual_overrides||{};
+
+  async function resetOverride(field:string){
+    if(!currentProfileId) return;
+    setOverrideMessage('');
+    const {error}=await createClient().rpc('admin_reset_kpi_override',{p_profile_id:currentProfileId,p_score_month:`${month}-01`,p_field:field});
+    if(error){ setOverrideMessage(error.message); return; }
+    setOverrideMessage(`${field.replace(/_/g,' ')} reset — now auto-syncing from real activity.`);
+    router.refresh();
+  }
 
   return <div className="content">
     <div className="welcome">
@@ -312,13 +329,21 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
           {metricConfig.map(([l,field,w])=>{
             const v=metricValue(currentRaw,field);
             const rating=getMetricRating(currentJobTitle,field,currentRaw);
+            const isOverridden=currentJobTitle==='Service Desk Agent'&&!!overrides[field];
             return <div className="metric" key={String(l)}>
-              <div><b>{l}</b><small>{w}</small></div>
+              <div>
+                <b>{l}</b><small>{w}</small>
+                {isOverridden&&<small style={{color:'#c15a25',fontWeight:700,display:'block',marginTop:2}}>
+                  ⚠ Manually locked — not live
+                  {isAdmin&&<button type="button" className="text-button" style={{marginLeft:6,fontSize:10,color:'#2564bf'}} onClick={()=>resetOverride(field)}>Reset to auto-sync</button>}
+                </small>}
+              </div>
               <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>
               <strong>{pct(Number(v??0))}{rating?` · ${rating.rating} — ${rating.label}`:''}</strong>
             </div>
           })}
         </div>
+        {overrideMessage&&<p className="form-message">{overrideMessage}</p>}
       </article>
       <article className="panel ai-panel">
         <div className="ai-badge">AI</div>
@@ -1238,14 +1263,26 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
     </label>}
   </section>
 }
-  function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
+function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
+  const router=useRouter();
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [resetMessage,setResetMessage]=useState('');
   const rows=useMemo(()=>combinedRanking(scores,jobScores,month),[scores,jobScores,month]);
+
+  async function resetOverride(profileId:string,field:string){
+    setResetMessage('');
+    const {error}=await createClient().rpc('admin_reset_kpi_override',{p_profile_id:profileId,p_score_month:`${month}-01`,p_field:field});
+    if(error){ setResetMessage(error.message); return; }
+    setResetMessage(`${field.replace(/_/g,' ')} reset — now auto-syncing.`);
+    router.refresh();
+  }
+
   return <div className="content">
     <div className="roster-title">
       <div><p className="eyebrow">ADMIN VIEW</p><h2>All team KPI scorecards</h2><p>Full metric breakdown for every team member, by reporting month.</p></div>
       <label className="month-select">Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
     </div>
+    {resetMessage&&<p className="form-message">{resetMessage}</p>}
     <section className="scorecards-grid">
       {members.map(m=>{
         const row=rows.find(r=>r.profile_id===m.id);
@@ -1254,8 +1291,9 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
           ? scores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month)
           : jobScores.find(s=>s.profile_id===m.id&&s.score_month.slice(0,7)===month);
         const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
-		const kpiGrade=computeKpiGrade(jobTitle,metricConfig,raw);
-        const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(raw,field),w] as [string,number,string]);
+        const kpiGrade=computeKpiGrade(jobTitle,metricConfig,raw);
+        const overrides=(raw as {manual_overrides?:Record<string,boolean>}|undefined)?.manual_overrides||{};
+        const metrics=metricConfig.map(([l,field,w])=>[l,metricValue(raw,field),w,field] as [string,number,string,string]);
         const kpi=Number(row?.kpi_score??0);
         return <article className="panel" key={m.id}>
           <div className="panel-head">
@@ -1264,7 +1302,19 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
           </div>
           {raw&&<p style={{margin:'-4px 0 14px',fontSize:12,color:'#8c98aa'}}>KPI grade: <b style={{color:'#26344c'}}>{kpiGrade!=null?kpiGrade.toFixed(2):'—'}</b> · {gradeStatus(kpiGrade).text}</p>}
           <div className="metric-list">
-            {raw?metrics.map(([l,v,w])=><div className="metric" key={String(l)}><div><b>{l}</b><small>{w}</small></div><div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div><strong>{pct(Number(v??0))}</strong></div>):<p className="empty">No KPI scorecard recorded for {month}.</p>}
+            {raw?metrics.map(([l,v,w,field])=>{
+              const isOverridden=jobTitle==='Service Desk Agent'&&!!overrides[field];
+              return <div className="metric" key={String(l)}>
+                <div>
+                  <b>{l}</b><small>{w}</small>
+                  {isOverridden&&<small style={{color:'#c15a25',fontWeight:700,display:'block',marginTop:2}}>
+                    ⚠ Locked <button type="button" className="text-button" style={{marginLeft:4,fontSize:10,color:'#2564bf'}} onClick={()=>resetOverride(m.id,field)}>Reset</button>
+                  </small>}
+                </div>
+                <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>
+                <strong>{pct(Number(v??0))}</strong>
+              </div>
+            }):<p className="empty">No KPI scorecard recorded for {month}.</p>}
           </div>
         </article>
       })}
@@ -1302,10 +1352,10 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   const [code,setCode]=useState('SHIFT');
   const [selected,setSelected]=useState<number[]>([]);
   const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
   const [autoShift,setAutoShift]=useState(shiftOptions[0]);
   const [restDay1,setRestDay1]=useState(0);
   const [restDay2,setRestDay2]=useState(6);
-  const [busy,setBusy]=useState(false);
 
   const [justApplied,setJustApplied]=useState<Schedule[]>([]);
 
@@ -1352,6 +1402,8 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   function toggleDay(day:number){
     setSelected(x=>{
       const next=x.includes(day)?x.filter(d=>d!==day):[...x,day];
+      // When exactly one day is selected, pre-fill the editor with its current values
+      // so admins are editing what's actually there instead of setting it blind.
       if(next.length===1){
         const dateStr=`${month}-${String(next[0]).padStart(2,'0')}`;
         const rec=mergedSchedules.find(s=>s.profile_id===person&&s.shift_date===dateStr);
@@ -1583,7 +1635,8 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       </div>}
 
       {message&&<p className="form-message">{message}</p>}
-	  {admin&&<div className="reliability-calendar-controls" style={{borderBottom:'1px solid var(--line)',paddingBottom:16,marginBottom:4}}>
+
+      {admin&&<div className="reliability-calendar-controls" style={{borderBottom:'1px solid var(--line)',paddingBottom:16,marginBottom:4}}>
         <p className="calendar-controls-title">Auto-generate monthly schedule</p>
         <label className="field-label">Shift time
           <select value={autoShift} onChange={e=>setAutoShift(e.target.value)}>
@@ -1605,6 +1658,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         </button>
         {!person&&<p className="form-hint" style={{width:'100%'}}>Select a team member above first.</p>}
       </div>}
+
       {admin&&<div className="reliability-calendar-controls">
         <p className="calendar-controls-title">Monthly Shift Scheduled</p>
         <label className="field-label">Shift Type
