@@ -52,7 +52,7 @@ export default async function DashboardPage() {
   const [scores, jobScores, members, schedules, ticketRecordsArray, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance, agentTeams, agentTeamMembers] = await Promise.all([
     supabase.from('kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     supabase.from('job_kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
-    admin ? supabase.from('profiles').select('*').order('full_name') : Promise.resolve({ data: profile ? [profile] : [] }),
+    supabase.from('profiles').select('*').order('full_name'),
     fetchAllSchedules(supabase), // <-- was: supabase.from('schedules')...limit(40)
     fetchAllTicketRecords(supabase),
     supabase.from('knowledge_exams').select('*').order('created_at', { ascending: false }),
