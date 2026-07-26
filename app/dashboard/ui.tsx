@@ -69,7 +69,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
   return [...sd,...jb].sort((a,b)=>b.kpi_score-a.kpi_score);
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
-const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['Agent Ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
+const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['Agent Ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
 const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck]];
 const ticketStates=['New','Open','Endorsed - FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 
@@ -489,8 +489,7 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
   if(p.tab==='Agent Ranking')return <AgentRankingWorkspace admin={p.admin} scores={p.scores} jobScores={p.jobScores} members={p.members} agentTeams={p.agentTeams} agentTeamMembers={p.agentTeamMembers}/>;
   if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;
-  if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;
-  if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;
+  if(p.tab==='Reliability')return <ReliabilityHub admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;
   if(p.tab==='Ticket compliance')return <TicketComplianceHub admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
   if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;
   if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
@@ -1272,7 +1271,26 @@ function TicketFilters({admin,members,month,setMonth,agentId,setAgentId,stateFil
     </section>
   </div>
 }
-/* ---------- END TICKET COMPLIANCE ---------- */
+// RELIABILITY HUB — single sidebar entry, internal toggle between Attendance &
+// Reliability and Weekly Schedule. Same pattern as TicketComplianceHub. Neither
+// ReliabilityWorkspace nor WeeklyRoster change at all — this only controls which
+// one is visible.
+function ReliabilityHub({admin,user,members,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[];attendance:Attendance[]}){
+  const [view,setView]=useState<'reliability'|'schedule'>('reliability');
+  return <>
+    <div className="content" style={{paddingBottom:0}}>
+      <div className="template-toolbar" style={{marginBottom:0}}>
+        <div><p className="eyebrow">RELIABILITY</p><h2>Reliability</h2><p style={{margin:'6px 0 0',color:'#748197'}}>Attendance tracking and the weekly staffing roster, together.</p></div>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+          <button type="button" className={`settings-tab-btn ${view==='reliability'?'active':''}`} onClick={()=>setView('reliability')}><CheckCircle2 size={14}/> Attendance & Reliability</button>
+          <button type="button" className={`settings-tab-btn ${view==='schedule'?'active':''}`} onClick={()=>setView('schedule')}><CalendarDays size={14}/> Weekly Schedule</button>
+        </div>
+      </div>
+    </div>
+    {view==='reliability'&&<ReliabilityWorkspace admin={admin} user={user} members={members} schedules={schedules} attendance={attendance}/>}
+    {view==='schedule'&&<WeeklyRoster user={user} members={members} schedules={schedules}/>}
+  </>
+}
 
 /* ---------- MERGED RELIABILITY PANEL ---------- */
 function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[];attendance:Attendance[]}){
