@@ -1489,13 +1489,17 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
           <h3>Attendance &amp; monthly shift calendar</h3>
           <p>Working shift: 9 hours total, 1-hour break, 8 working hours.</p>
         </div>
-        <div className="reliability-controls">
-          <input type="month" value={month} onChange={e=>{setMonth(e.target.value);setSelected([])}}/>
-          <select value={person} onChange={e=>setPerson(e.target.value)}>
-            <option value="">Select team member</option>
-            {members.map(m=><option key={m.id} value={m.id}>{m.full_name} — {m.job_title}</option>)}
-          </select>
-        </div>
+		<div className="reliability-controls">
+		  <input type="month" value={month} onChange={e=>{setMonth(e.target.value);setSelected([])}}/>
+		  {admin ? (
+			<select value={person} onChange={e=>setPerson(e.target.value)}>
+			  <option value="">Select team member</option>
+			  {members.map(m=><option key={m.id} value={m.id}>{m.full_name} — {m.job_title}</option>)}
+			</select>
+		  ) : (
+			<input value={`${user?.full_name||''} — ${user?.job_title||''}`} disabled/>
+		  )}
+		</div>
       </div>
 
       {admin&&<div className="reliability-attendance-entry">
