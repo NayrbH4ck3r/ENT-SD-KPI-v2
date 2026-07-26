@@ -2210,23 +2210,100 @@ function Accounts({members,user}:{members:Exclude<Profile,null>[];user:Profile})
     </section>
   </div>
 }
-// Columns covering every job title's metrics, so one flat export shape works across
-// Service Desk Agent (kpi_scores) and Sr. Agent / Shift Supervisor / Head (job_kpi_scores).
-// A metric not used by a given agent's job title is left blank in that row.
-const EXPORT_METRIC_COLUMNS:[string,string][] = [
-  ['Reliability','reliability'],
-  ['Knowledge Check','knowledge_check'],
-  ['Ticket Compliance','ticket_compliance'],
-  ['Communication QA','communication_qa'],
-  ['MTTR','mttr'],
-  ['First Response','first_response_time'],
-  ['Escalation Support Responsiveness','escalation_support_responsiveness'],
-  ['Service Level & Responsiveness','service_level_responsiveness'],
-  ['Ticket Quality / Resolution Time','ticket_quality_resolution'],
-  ['Team Attendance Reliability','team_attendance_reliability'],
-  ['Coaching Monitoring Compliance','coaching_monitoring_compliance'],
-  ['Ticket Handling & Quality','ticket_handling_quality'],
-];
+// Short, sheet-name-safe month label, e.g. "Jan 2026".
+function monthShortLabel(monthKey:string):string{
+  return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('en-PH',{month:'short',year:'numeric'});
+}
+
+// Builds one job-title "block" (section header + column header + one row per
+// employee) as an array-of-arrays, ready to be stacked into a single sheet for
+// the month. Every row shows: actual value, weight %, 1-5 rating, and a plain-
+// text computation string for both the raw KPI Score (%) and the KPI Grade —
+// so a reader can see exactly how each number was derived, not just the result.
+function buildJobTitleAoa(month:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
+  const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+  const isSDA=jobTitle==='Service Desk Agent';
+  const teamMembers=members.filter(m=>m.job_title===jobTitle);
+  if(!teamMembers.length) return [];
+
+  const header:unknown[]=['Employee'];
+  metricConfig.forEach(([label])=>{ header.push(`${label} — Actual`, `${label} — Weight`, `${label} — Rating (1-5)`); });
+  header.push('KPI Score (%)','KPI Score Computation','KPI Grade (1-5)','KPI Grade Computation','Status');
+
+  type Built={cells:unknown[];kpiGrade:number|null;name:string};
+  const built:Built[]=teamMembers.map(m=>{
+    const raw:Record<string,unknown>|undefined = isSDA
+      ? (scores.find(s=>s.profile_id===m.id && s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined)
+      : (jobScores.find(s=>s.profile_id===m.id && s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined);
+
+    const cells:unknown[]=[m.full_name];
+    const scoreTerms:string[]=[];
+    const gradeTerms:string[]=[];
+    const kpiGrade:number|null = raw ? computeKpiGrade(jobTitle,metricConfig,raw) : null;
+
+    metricConfig.forEach(([,field,weightLabel])=>{
+      const weightPct=parseFloat(weightLabel);
+      const timeConf=TIME_BASED_FIELDS[field];
+      const actualDisplay = raw
+        ? (timeConf ? `${Number(raw[timeConf.minutesField]??0).toFixed(2)} min` : `${Number(raw[field]??0).toFixed(2)}%`)
+        : '—';
+      const rating = raw ? getMetricRating(jobTitle,field,raw) : null;
+      cells.push(actualDisplay, `${weightPct}%`, rating?rating.rating:'—');
+      if(raw){
+        scoreTerms.push(`${weightPct}%×${Number(raw[field]??0).toFixed(2)}`);
+        if(rating) gradeTerms.push(`${weightPct}%×${rating.rating}`);
+      }
+    });
+
+    const kpiScore=raw?Number(raw['kpi_score']??0):null;
+    cells.push(
+      kpiScore!=null?kpiScore.toFixed(2):'—',
+      scoreTerms.length?`${scoreTerms.join(' + ')} = ${kpiScore!=null?kpiScore.toFixed(2):'—'}%`:'No data recorded',
+      kpiGrade!=null?kpiGrade.toFixed(2):'—',
+      gradeTerms.length?`${gradeTerms.join(' + ')} = ${kpiGrade!=null?kpiGrade.toFixed(2):'—'}`:'No data recorded',
+      raw?gradeStatus(kpiGrade).text:'No Data'
+    );
+
+    return {cells,kpiGrade,name:m.full_name};
+  });
+
+  // Best-to-worst by KPI grade, matching the ranking tabs.
+  built.sort((a,b)=>{
+    const ag=a.kpiGrade??Infinity, bg=b.kpiGrade??Infinity;
+    if(ag!==bg) return ag-bg;
+    return a.name.localeCompare(b.name);
+  });
+
+  return [
+    [`${jobTitle.toUpperCase()} — ${monthLabelFull(month)}`],
+    header,
+    ...built.map(b=>b.cells),
+    [] // spacer row before the next job title's section
+  ];
+}
+
+// Plain-text summary of a month's data (all job titles), fed to Groq for the
+// AI mancom report. Deliberately compact — one line per employee.
+function buildMonthSummaryText(month:string, jobTitleOrder:string[], members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):string{
+  const lines:string[]=[];
+  jobTitleOrder.forEach(jobTitle=>{
+    const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+    const isSDA=jobTitle==='Service Desk Agent';
+    const teamMembers=members.filter(m=>m.job_title===jobTitle);
+    if(!teamMembers.length) return;
+    lines.push(`\n=== ${jobTitle} ===`);
+    teamMembers.forEach(m=>{
+      const raw:Record<string,unknown>|undefined = isSDA
+        ? (scores.find(s=>s.profile_id===m.id && s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined)
+        : (jobScores.find(s=>s.profile_id===m.id && s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined);
+      if(!raw){ lines.push(`${m.full_name}: No data recorded.`); return; }
+      const kpiGrade=computeKpiGrade(jobTitle,metricConfig,raw);
+      const metricParts=metricConfig.map(([label,field,weightLabel])=>`${label}=${Number(raw[field]??0).toFixed(1)}(${weightLabel})`).join(', ');
+      lines.push(`${m.full_name}: KPI Score=${Number(raw['kpi_score']??0).toFixed(2)}%, KPI Grade=${kpiGrade!=null?kpiGrade.toFixed(2):'N/A'}, Status=${gradeStatus(kpiGrade).text}. Metrics: ${metricParts}`);
+    });
+  });
+  return lines.join('\n');
+}
 
 // Builds one Excel-ready row set for a single job title within a single month.
 // Only includes metric columns relevant to that job title (no blank columns from
@@ -2294,6 +2371,7 @@ function DataExtraction({admin,members,scores,jobScores}:{admin:boolean;members:
 function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
   const [range,setRange]=useState<'all'|'single'>('all');
   const [singleMonth,setSingleMonth]=useState(new Date().toISOString().slice(0,7));
+  const [includeAiReport,setIncludeAiReport]=useState(true);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
 
@@ -2302,9 +2380,8 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
     return [...keys].sort();
   },[scores,jobScores]);
 
-  // Only job titles that actually have team members get a sheet — no empty
-  // "Head" tab if there's no Head on the roster yet.
-  const activeJobTitles=useMemo(()=>jobTitleOptions.filter(jt=>members.some(m=>m.job_title===jt)),[members]);
+  const jobTitleOrder=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'];
+  const activeJobTitles=useMemo(()=>jobTitleOrder.filter(jt=>members.some(m=>m.job_title===jt)),[members]);
 
   async function handleExport(){
     setBusy(true);setMessage('Preparing workbook…');
@@ -2315,24 +2392,43 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
       if(!activeJobTitles.length){setMessage('No team members found to export.');setBusy(false);return}
 
       const wb=XLSX.utils.book_new();
-      let sheetCount=0;
 
-      monthsToExport.forEach(month=>{
+      for(const month of monthsToExport){
+        // One sheet per month — every job title stacked as its own section.
+        let aoa:unknown[][]=[];
         activeJobTitles.forEach(jobTitle=>{
-          const rows=buildExportRowsForJobTitleMonth(month,jobTitle,members,scores,jobScores);
-          const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'Employee':`No ${jobTitle} scorecards recorded for this month`}]);
-          const rawName = monthsToExport.length>1
-            ? `${monthShortLabel(month)} ${JOB_TITLE_SHEET_ABBR[jobTitle]||jobTitle}`
-            : jobTitle;
-          const sheetName=rawName.replace(/[\\/?*\[\]:]/g,'').slice(0,31)||`Sheet${sheetCount+1}`;
-          XLSX.utils.book_append_sheet(wb,ws,sheetName);
-          sheetCount++;
+          aoa=aoa.concat(buildJobTitleAoa(month,jobTitle,members,scores,jobScores));
         });
-      });
+        const ws=XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols']=[{wch:26}];
+        const sheetName=monthShortLabel(month).replace(/[\\/?*\[\]:]/g,'').slice(0,31);
+        XLSX.utils.book_append_sheet(wb,ws,sheetName);
 
-      const filename= range==='all' ? 'KPI_Export_All_Months_By_Role.xlsx' : `KPI_Export_${singleMonth}_By_Role.xlsx`;
+        if(includeAiReport){
+          setMessage(`Generating AI mancom report for ${monthLabelFull(month)}…`);
+          const summary=buildMonthSummaryText(month,activeJobTitles,members,scores,jobScores);
+          try{
+            const res=await fetch('/api/admin/kpi-ai-report',{
+              method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({month:monthLabelFull(month),summary})
+            });
+            const data=await res.json();
+            const reportText:string = res.ok ? (data.report||'No report generated.') : `AI report unavailable: ${data.error||'Unknown error'}`;
+            const reportRows=reportText.split('\n').map(line=>[line]);
+            const reportWs=XLSX.utils.aoa_to_sheet([[`AI MANCOM REPORT — ${monthLabelFull(month)}`],[],...reportRows]);
+            reportWs['!cols']=[{wch:120}];
+            const reportSheetName=`${monthShortLabel(month)} AI Report`.replace(/[\\/?*\[\]:]/g,'').slice(0,31);
+            XLSX.utils.book_append_sheet(wb,reportWs,reportSheetName);
+          }catch{
+            // AI report failing shouldn't block the data export — skip its sheet.
+          }
+        }
+      }
+
+      const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
       XLSX.writeFile(wb,filename);
-      setMessage(`Exported ${sheetCount} sheet(s) — ${monthsToExport.length} month(s) × ${activeJobTitles.length} job title(s) — to "${filename}".`);
+      setMessage(`Exported ${monthsToExport.length} month sheet(s)${includeAiReport?' with AI mancom reports':''} to "${filename}".`);
     }catch(err){
       setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
     }finally{
@@ -2342,22 +2438,23 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
 
   return <section className="panel">
     <div className="panel-head">
-      <div><h3>Export KPI data</h3><p>Download every team member&apos;s monthly KPI scorecard as an Excel workbook, segregated by job title — ideal for mancom reporting.</p></div>
+      <div><h3>Export KPI data</h3><p>One sheet per month, every job title segregated into its own section — with weight, actual value, rating, and the full computation for each metric.</p></div>
     </div>
     <div className="export-kpi-controls">
       <label className="field-label">Range
         <select value={range} onChange={e=>setRange(e.target.value as 'all'|'single')}>
-          <option value="all">All months ({allMonths.length} month{allMonths.length===1?'':'s'} × {activeJobTitles.length} role{activeJobTitles.length===1?'':'s'})</option>
+          <option value="all">All months ({allMonths.length} sheet{allMonths.length===1?'':'s'})</option>
           <option value="single">Specific month</option>
         </select>
       </label>
       {range==='single'&&<label className="field-label">Reporting month
         <input type="month" value={singleMonth} onChange={e=>setSingleMonth(e.target.value)}/>
       </label>}
+      <label className="check"><input type="checkbox" checked={includeAiReport} onChange={e=>setIncludeAiReport(e.target.checked)}/>Include AI mancom report (Groq)</label>
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-    <p className="form-hint">Each job title gets its own sheet — Service Desk Agent, Sr. Service Desk Agent, Shift Supervisor, and Head — showing only that role&apos;s actual weighted metrics (no blank columns from other roles), ranked best-to-worst by KPI grade. Selecting "All months" produces one set of role sheets per month found in your data.</p>
+    <p className="form-hint">Each month's sheet lists Service Desk Agent, Sr. Service Desk Agent, Shift Supervisor, and Head as separate sections, ranked best-to-worst by KPI grade. Every metric shows its actual value, weight, 1-5 rating, and a plain-text formula showing exactly how the KPI Score (%) and KPI Grade were computed. Enabling the AI report adds one extra sheet per month with a Groq-generated executive summary, top performers, at-risk employees, and recommendations — grounded only in the data shown.</p>
   </section>
 }
 // These Service Desk Agent metrics already have SQL triggers computing them from
