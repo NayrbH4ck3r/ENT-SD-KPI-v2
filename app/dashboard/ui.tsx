@@ -70,7 +70,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
 const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['Agent Ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Weekly schedule',CalendarDays],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
-const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck],['Ticket monitoring',TicketCheck],['Ticket reported',TicketCheck]];
+const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck]];
 const ticketStates=['New','Open','Endorsed - FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 
 // Real ServiceNow exports sometimes use slightly different wording for the same
@@ -491,9 +491,7 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;
   if(p.tab==='Reliability')return <ReliabilityWorkspace admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;
   if(p.tab==='Weekly schedule')return <WeeklyRoster {...p}/>;
-  if(p.tab==='Ticket compliance')return <TicketCompliance admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
-  if(p.tab==='Ticket monitoring')return <TicketMonitoring admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
-  if(p.tab==='Ticket reported')return <TicketReported admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
+  if(p.tab==='Ticket compliance')return <TicketComplianceHub admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
   if(p.tab==='Knowledge check')return <Exams admin={p.admin} user={p.user} exams={p.exams} examQuestions={p.examQuestions} examQuestionsPublic={p.examQuestionsPublic} examAttempts={p.examAttempts} takeExamId={p.takeExamId} setTakeExamId={p.setTakeExamId}/>;
   if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
   if(p.tab==='Data Extraction')return <DataExtraction admin={p.admin} members={p.members} scores={p.scores} jobScores={p.jobScores}/>;
@@ -767,7 +765,29 @@ function formatSecondsToDuration(sec:number):string{
   const s=total%60;
   return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 }
-
+// TICKET COMPLIANCE HUB — single sidebar entry, internal toggle between the three
+// views. Same pattern as AccountSettings / DataExtraction. Nothing about the
+// underlying components changes: TicketCompliance still owns the upload, and
+// Monitoring/Reported still read the same shared ticket_compliance_records data —
+// this just controls which one is visible at a time.
+function TicketComplianceHub({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
+  const [view,setView]=useState<'compliance'|'monitoring'|'reported'>('compliance');
+  return <>
+    <div className="content" style={{paddingBottom:0}}>
+      <div className="template-toolbar" style={{marginBottom:0}}>
+        <div><p className="eyebrow">TICKET COMPLIANCE</p><h2>Ticket Compliance</h2><p style={{margin:'6px 0 0',color:'#748197'}}>One upload feeds all three views below.</p></div>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+          <button type="button" className={`settings-tab-btn ${view==='compliance'?'active':''}`} onClick={()=>setView('compliance')}><TicketCheck size={14}/> Ticket Compliance</button>
+          <button type="button" className={`settings-tab-btn ${view==='monitoring'?'active':''}`} onClick={()=>setView('monitoring')}><TicketCheck size={14}/> Ticket Monitoring</button>
+          <button type="button" className={`settings-tab-btn ${view==='reported'?'active':''}`} onClick={()=>setView('reported')}><TicketCheck size={14}/> Ticket Reported</button>
+        </div>
+      </div>
+    </div>
+    {view==='compliance'&&<TicketCompliance admin={admin} user={user} members={members} ticketRecords={ticketRecords}/>}
+    {view==='monitoring'&&<TicketMonitoring admin={admin} user={user} members={members} ticketRecords={ticketRecords}/>}
+    {view==='reported'&&<TicketReported admin={admin} user={user} members={members} ticketRecords={ticketRecords}/>}
+  </>
+}
 // TICKET COMPLIANCE — parent dashboard: upload happens here only. Shows every
 // uploaded ticket for the month in full detail, plus KPI cards for creation volume,
 // open-state breakdown, Monitoring/Reported grades, their averaged Compliance grade,
