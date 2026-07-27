@@ -369,3 +369,50 @@ input:hover,select:hover,textarea:hover{border-color:#b8c8dd!important}
 @media(max-width:700px){
   .content{padding-bottom:104px}.mobile-tabbar{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(66px + env(safe-area-inset-bottom));padding:7px 4px calc(7px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.96);border-top:1px solid var(--line);box-shadow:0 -5px 20px rgba(20,40,75,.10);backdrop-filter:blur(12px)}.mobile-tabbar button{min-width:0;min-height:48px;border:0;border-radius:10px;background:transparent;color:#71809a;display:grid;place-items:center;align-content:center;gap:2px;font-size:9px;font-weight:700;line-height:1}.mobile-tabbar button.active{background:var(--blue-soft);color:var(--blue-strong)}.mobile-tabbar button:active{transform:scale(.96)}.mobile-tabbar svg{stroke-width:2.2}.workspace{padding-bottom:0}.roster-title,.reliability-head{align-items:stretch}.roster-title .month-select,.reliability-controls{width:100%}.ticket-kpis{grid-template-columns:1fr;gap:10px}.ticket-upload{padding:14px}.upload-attendance{padding:14px;display:grid;grid-template-columns:auto 1fr}.upload-attendance input{grid-column:1/-1;width:100%;min-height:42px}.bulk-user-row{grid-template-columns:1fr!important}.bulk-user-row .small-button{grid-column:auto!important;width:100%;justify-self:stretch}.bulk-user-actions{gap:12px}.bulk-user-actions .primary{width:100%}.import-kpi-select-row{display:grid;grid-template-columns:1fr}.import-kpi-select-row>*{width:100%!important;flex:auto!important}.import-kpi-row{padding-inline:0}.import-kpi-row>div:last-child{flex-wrap:wrap}.import-kpi-rating{white-space:normal}.settings-tab-btn{min-height:44px}.form-message{font-size:12px;line-height:1.45}.empty-panel{padding:42px 18px}.empty{padding:18px 8px}.agent-team-card,.team-assign-panel{overflow:hidden}
 }
+
+/* ---------- Mobile views: Knowledge checks, data extraction and filters ---------- */
+@media(max-width:700px){
+  /* Filters become a clear, full-width stack instead of retaining desktop control widths. */
+  .reliability-calendar-controls{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px!important}
+  .reliability-calendar-controls .field-label{width:100%;font-size:11px}
+  .reliability-calendar-controls .field-label input,
+  .reliability-calendar-controls .field-label select{width:100%;min-width:0;min-height:46px}
+
+  /* Keep import/export choices readable and easy to tap on narrow phones. */
+  .data-extraction-page>.template-toolbar{margin-bottom:16px}
+  .data-extraction-page>.template-toolbar>div:last-child{display:grid!important;grid-template-columns:1fr;width:100%;gap:9px!important}
+  .data-extraction-page>.template-toolbar .settings-tab-btn{width:100%;justify-content:center;padding-inline:14px}
+  .data-extraction-page>.content{padding:0 0 104px}
+  .data-extraction-page .panel{padding:15px}
+  .data-extraction-page .panel-head{padding-bottom:12px}
+  .data-extraction-page .import-kpi-select-row{gap:12px;padding-bottom:14px}
+  .data-extraction-page .import-kpi-row{gap:9px;padding:15px 0}
+  .data-extraction-page .import-kpi-row input{min-height:46px;text-align:left}
+  .data-extraction-page .import-kpi-rating{justify-self:stretch;justify-content:center;min-height:34px}
+
+  /* Exam management and exam-taking cards use the full viewport without clipped controls. */
+  .exam-builder .panel-head{display:grid;grid-template-columns:1fr;gap:12px}
+  .exam-builder .panel-head .month-select{width:100%}
+  .exam-card{padding:14px;gap:9px}
+  .exam-card-top{align-items:flex-start;gap:8px;flex-wrap:wrap}
+  .exam-card-questions{line-height:1.4}
+  .exam-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .exam-card-actions .small-button:last-child{grid-column:1/-1}
+  .exam-question-card{padding:13px}
+  .exam-choice-pills{gap:7px}
+  .exam-choice-pill{width:100%;overflow-wrap:anywhere}
+  .exam-taker-progress{gap:8px;margin-bottom:15px}
+  .exam-taker-progress span{font-size:10px}
+  .exam-taker-question-head{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start}
+  .exam-taker-question-head b{grid-column:1/-1;grid-row:2}
+  .exam-taker-choice{align-items:flex-start;padding:12px;line-height:1.4}
+  .exam-taker-footer .primary,.exam-taker-footer .secondary{width:100%}
+}
+
+@media(max-width:390px){
+  .exam-card-actions{grid-template-columns:1fr}
+  .exam-card-actions .small-button:last-child{grid-column:auto}
+  .exam-taker-question-head{grid-template-columns:auto 1fr}
+  .exam-taker-question-head .exam-question-points{grid-column:2}
+  .exam-taker-check{grid-column:1;grid-row:1}
+}
