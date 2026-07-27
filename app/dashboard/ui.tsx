@@ -2589,7 +2589,7 @@ const JOB_TITLE_SHEET_ABBR:Record<string,string> = {
 // switched via an internal toggle under one "Data Extraction" sidebar entry.
 function DataExtraction({admin,members,scores,jobScores}:{admin:boolean;members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
   const [view,setView]=useState<'import'|'export'>('import');
-  return <div className="content">
+  return <div className="content data-extraction-page">
     <div className="template-toolbar">
       <div><p className="eyebrow">ADMINISTRATION</p><h2>Data extraction</h2></div>
       <div style={{display:'flex',gap:8}}>
