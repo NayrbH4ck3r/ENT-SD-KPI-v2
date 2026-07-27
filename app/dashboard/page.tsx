@@ -49,7 +49,7 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: profile } = user ? await supabase.from('profiles').select('*').eq('id', user.id).single() : { data: null };
   const admin = profile?.role === 'admin';
-  const [scores, jobScores, members, schedules, ticketRecordsArray, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance, agentTeams, agentTeamMembers] = await Promise.all([
+  const [scores, jobScores, members, schedules, ticketRecordsArray, exams, examQuestions, examQuestionsPublic, examAttempts, qaReviews, coachingLogs, attendance, agentTeams, agentTeamMembers, notifications] = await Promise.all([
     supabase.from('kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     supabase.from('job_kpi_scores').select('*, profiles(full_name, job_title)').order('score_month', { ascending: false }),
     supabase.from('profiles').select('*').order('full_name'),
@@ -65,7 +65,8 @@ export default async function DashboardPage() {
     supabase.from('coaching_logs').select('*, profiles!coaching_logs_employee_id_fkey(full_name)').order('coaching_date', { ascending: false }).limit(50),
     admin ? supabase.from('attendance_logs').select('*').order('work_date', { ascending: false }).limit(500) : (user ? supabase.from('attendance_logs').select('*').eq('profile_id', user.id).order('work_date', { ascending: false }).limit(200) : Promise.resolve({ data: [] })),
     supabase.from('agent_teams').select('*').order('created_at', { ascending: true }),
-    supabase.from('agent_team_members').select('*, profiles(full_name, job_title)')
+    supabase.from('agent_team_members').select('*, profiles(full_name, job_title)'),
+    user ? supabase.rpc('get_my_admin_notifications', { p_limit: 30 }) : Promise.resolve({ data: [] })
   ]);
 return <Dashboard
     user={profile}
@@ -83,5 +84,6 @@ return <Dashboard
     attendance={attendance.data ?? []}
     agentTeams={agentTeams.data ?? []}
     agentTeamMembers={agentTeamMembers.data ?? []}
+    notifications={notifications.data ?? []}
   />;
 }
