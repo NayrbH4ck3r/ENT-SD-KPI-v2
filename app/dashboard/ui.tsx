@@ -131,6 +131,11 @@ function gradeStatus(grade: number | null): { text: string; className: string } 
   if (grade <= 3.5) return { text: 'Watchlist', className: 'status risk' };
   return { text: 'Needs Coaching', className: 'status risk' };
 }
+function previousMonthKey(month:string):string{
+  const [year,monthNumber]=month.split('-').map(Number);
+  const previous=new Date(Date.UTC(year,monthNumber-2,1));
+  return `${previous.getUTCFullYear()}-${String(previous.getUTCMonth()+1).padStart(2,'0')}`;
+}
 function computeKpiGrade(jobTitle:string, metricConfig:[string,string,string][], raw:Record<string,unknown>|undefined):number|null{
   if(!raw) return null;
   let weightedSum=0;
@@ -275,6 +280,32 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
 
   const metricConfig=JOB_METRIC_CONFIG[currentJobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
   const kpiGrade=computeKpiGrade(currentJobTitle,metricConfig,currentRaw);
+  const priorMonth=previousMonthKey(month);
+  const priorRaw:Record<string,unknown>|undefined = currentJobTitle==='Service Desk Agent'
+    ? scores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===priorMonth)
+    : jobScores.find(s=>s.profile_id===currentProfileId&&s.score_month?.slice(0,7)===priorMonth);
+  const priorGrade=computeKpiGrade(currentJobTitle,metricConfig,priorRaw);
+  const currentScore=Number(currentRaw?.kpi_score??0);
+  const priorScore=Number(priorRaw?.kpi_score??0);
+  const scoreChange=currentScore-priorScore;
+  const metricChanges=metricConfig.map(([label,field])=>{
+    const currentValue=Number(metricValue(currentRaw,field)??0);
+    const priorValue=Number(metricValue(priorRaw,field)??0);
+    return {label,currentValue,priorValue,change:currentValue-priorValue};
+  }).sort((a,b)=>a.change-b.change);
+  const declines=metricChanges.filter(item=>item.change<=-1).slice(0,3);
+  const lowestMetrics=[...metricChanges].sort((a,b)=>a.currentValue-b.currentValue).filter(item=>item.currentValue<90).slice(0,3);
+  const briefActions=declines.length
+    ? declines.map(item=>`Address ${item.label}: down ${Math.abs(item.change).toFixed(1)} pts from ${pct(item.priorValue)} to ${pct(item.currentValue)}.`)
+    : lowestMetrics.length
+      ? lowestMetrics.map(item=>`Strengthen ${item.label}: currently ${pct(item.currentValue)}${item.change>0?`, despite a ${item.change.toFixed(1)}-pt improvement`:''}.`)
+      : ['No metric declined by 1 point or more. Maintain the current operating standard and monitor for early slippage.'];
+  const scoreDirection=scoreChange>=1?`up ${scoreChange.toFixed(1)} points`:scoreChange<=-1?`down ${Math.abs(scoreChange).toFixed(1)} points`:'unchanged';
+  const briefSummary=!currentRaw
+    ? `No KPI scorecard is available for ${new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}. Record this month’s measures to create a comparison.`
+    : !priorRaw
+      ? `This is the first available scorecard for this view. ${new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH',{month:'long',year:'numeric'})} establishes the baseline for next month’s trend review.`
+      : `Compared with ${new Date(`${priorMonth}-01T00:00:00`).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}, KPI score is ${scoreDirection} (${pct(priorScore)} → ${pct(currentScore)})${kpiGrade!=null&&priorGrade!=null?`. KPI grade moved from ${priorGrade.toFixed(2)} to ${kpiGrade.toFixed(2)}`:''}.`;
 
   // Manual-override lock state (Service Desk Agent only — job_kpi_scores has no
   // override column). Surfacing this here means a locked metric can never again
@@ -344,8 +375,9 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
         <div className="ai-badge">AI</div>
         <p className="eyebrow">INTELLIGENCE BRIEF</p>
         <h3>Performance summary</h3>
-        <p>{Number(current?.kpi_score??0)>=90?'Performance is steady. Continue protecting response-time and reliability standards.':'Record KPI data to generate tailored performance insights.'}</p>
-        <ul><li>Review open ticket aging weekly.</li><li>Protect attendance and shift compliance.</li><li>Keep first response below target.</li></ul>
+        <p>{briefSummary}</p>
+        <p className="brief-label">What needs attention</p>
+        <ul>{briefActions.map((action,index)=><li key={index}>{action}</li>)}</ul>
       </article>
     </section>
   </div>
