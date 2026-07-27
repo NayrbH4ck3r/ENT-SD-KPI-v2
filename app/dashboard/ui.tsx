@@ -20,6 +20,7 @@ type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_
 type AgentTeam={id:string;team_name:string;created_at:string};
 type AgentTeamMember={id:string;team_id:string;profile_id:string;profiles?:{full_name:string;job_title:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
+type AdminNotification={id:string;title:string;message:string;category:string;created_at:string;is_read:boolean};
 type JobScore={id:string;profile_id:string;score_month:string;escalation_support_responsiveness?:number;service_level_responsiveness?:number;service_level_minutes?:number|null;reliability?:number;knowledge_check?:number;ticket_quality_resolution?:number;team_attendance_reliability?:number;coaching_monitoring_compliance?:number;ticket_handling_quality?:number;mttr?:number;kpi_score?:number;profiles?:{full_name:string;job_title:string}};
 // Per job-title metric list: [label, field key, weight label]. Field keys map 1:1 to columns
 // on kpi_scores (Service Desk Agent) or job_kpi_scores (everyone else).
@@ -202,7 +203,7 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays};
 }
 
-export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance,agentTeams,agentTeamMembers}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
+export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance,agentTeams,agentTeamMembers,notifications}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];notifications:AdminNotification[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
  const [deviceMode,setDeviceMode]=useState<'mobile'|'desktop'>('desktop');
  useEffect(()=>{
    // Viewport and input capability are more reliable than browser-name detection:
@@ -233,24 +234,54 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
  },[exams,examAttempts,isAdmin,user]);
  const visiblePendingExams=pendingExams.filter(x=>!dismissedExamIds.includes(x.id));
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
- return <div className={`app-shell device-${deviceMode}`}><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Data Extraction'?'nav-active':''} onClick={()=>setTab('Data Extraction')} title="Data Extraction"><FileUp size={18}/><span className="side-text">Data Extraction</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} agentTeams={agentTeams} agentTeamMembers={agentTeamMembers} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main><nav className="mobile-tabbar" aria-label="Quick navigation"><button className={tab==='Overview'?'active':''} onClick={()=>setTab('Overview')}><LayoutDashboard size={19}/><span>Home</span></button><button className={tab==='Reliability'?'active':''} onClick={()=>setTab('Reliability')}><CheckCircle2 size={19}/><span>Reliability</span></button><button className={tab==='Ticket compliance'?'active':''} onClick={()=>setTab('Ticket compliance')}><TicketCheck size={19}/><span>Tickets</span></button><button className={tab==='Knowledge check'?'active':''} onClick={()=>setTab('Knowledge check')}><ClipboardCheck size={19}/><span>Knowledge</span></button><button className="more" onClick={()=>setOpen(true)}><Menu size={20}/><span>More</span></button></nav></div>
+ return <div className={`app-shell device-${deviceMode}`}><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Data Extraction'?'nav-active':''} onClick={()=>setTab('Data Extraction')} title="Data Extraction"><FileUp size={18}/><span className="side-text">Data Extraction</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><div className="side-text"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></div><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell notifications={notifications} pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} agentTeams={agentTeams} agentTeamMembers={agentTeamMembers} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main><nav className="mobile-tabbar" aria-label="Quick navigation"><button className={tab==='Overview'?'active':''} onClick={()=>setTab('Overview')}><LayoutDashboard size={19}/><span>Home</span></button><button className={tab==='Reliability'?'active':''} onClick={()=>setTab('Reliability')}><CheckCircle2 size={19}/><span>Reliability</span></button><button className={tab==='Ticket compliance'?'active':''} onClick={()=>setTab('Ticket compliance')}><TicketCheck size={19}/><span>Tickets</span></button><button className={tab==='Knowledge check'?'active':''} onClick={()=>setTab('Knowledge check')}><ClipboardCheck size={19}/><span>Knowledge</span></button><button className="more" onClick={()=>setOpen(true)}><Menu size={20}/><span>More</span></button></nav></div>
 }
 
 // Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
 // "Take exam" jumps straight to the Knowledge Check tab and opens that exam. "Later"
 // just dismisses it for this browser session — it reappears next time they sign in,
 // since it's still genuinely pending.
-function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:	string)=>void;onLater:(id:string)=>void}){
+function ExamBell({notifications,pendingExams,onTake,onLater}:{notifications:AdminNotification[];pendingExams:Exam[];onTake:(id:	string)=>void;onLater:(id:string)=>void}){
   const [open,setOpen]=useState(false);
+  const [items,setItems]=useState(notifications);
+  const unread=items.filter(n=>!n.is_read);
+  const unreadCount=unread.length+pendingExams.length;
+  useEffect(()=>setItems(notifications),[notifications]);
+  useEffect(()=>{
+    const refresh=async()=>{
+      const {data}=await createClient().rpc('get_my_admin_notifications',{p_limit:30});
+      if(data) setItems(data as AdminNotification[]);
+    };
+    const timer=window.setInterval(()=>void refresh(),30000);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  async function markNoticesRead(){
+    if(!unread.length) return;
+    setItems(all=>all.map(n=>({...n,is_read:true})));
+    const {error}=await createClient().rpc('mark_admin_notifications_read',{p_notification_ids:unread.map(n=>n.id)});
+    if(error) setItems(notifications);
+  }
+  function openBell(){
+    setOpen(o=>{
+      const next=!o;
+      if(next) void markNoticesRead();
+      return next;
+    });
+  }
+  const timeLabel=(date:string)=>new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(date));
   return <div style={{position:'relative'}}>
-    <button className="bell" onClick={()=>setOpen(o=>!o)}>
+    <button className="bell" onClick={openBell} aria-label={`Notifications${unreadCount?`: ${unreadCount} unread`:''}`}>
       <Bell size={19}/>
-      {pendingExams.length>0&&<i/>}
+      {unreadCount>0&&<i/>}
     </button>
-    {open&&<div className="panel" style={{position:'absolute',right:0,top:38,width:300,zIndex:20,padding:14,boxShadow:'0 10px 30px #14244a22'}}>
-      <b style={{fontSize:12,color:'#8c98aa',textTransform:'uppercase'}}>Knowledge checks</b>
+    {open&&<div className="panel notification-popover" style={{position:'absolute',right:0,top:42,width:330,zIndex:20,padding:14,boxShadow:'0 10px 30px #14244a22'}}>
+      <div className="notification-popover-head"><b>Notifications</b>{unreadCount>0&&<span>{unreadCount} new</span>}</div>
+      {items.length?items.map(n=><div key={n.id} className={`notification-item ${n.is_read?'':'unread'}`}>
+        <b>{n.title}</b><p>{n.message}</p><small>{timeLabel(n.created_at)}</small>
+      </div>):null}
+      {pendingExams.length>0&&<b className="notification-section-label">Knowledge checks</b>}
       {pendingExams.length?pendingExams.map(x=>
-        <div key={x.id} style={{borderTop:'1px solid #eef2f7',padding:'10px 0'}}>
+        <div className="notification-item" key={x.id}>
           <b style={{display:'block',fontSize:13}}>{x.title}</b>
           <p style={{margin:'4px 0 8px',fontSize:12,color:'#77849a'}}>{x.description||'A new knowledge check has been published.'}</p>
           <div style={{display:'flex',gap:8}}>
@@ -258,7 +289,8 @@ function ExamBell({pendingExams,onTake,onLater}:{pendingExams:Exam[];onTake:(id:
             <button className="small-button" onClick={()=>onLater(x.id)}>Later</button>
           </div>
         </div>
-      ):<p style={{fontSize:12,color:'#9aa5b5',padding:'10px 0'}}>No pending knowledge checks.</p>}
+      ):null}
+      {!items.length&&!pendingExams.length&&<p className="notification-empty">You&apos;re all caught up.</p>}
     </div>}
   </div>
 }
@@ -2793,13 +2825,19 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
       const {error}=await createClient().rpc('admin_set_kpi_scores',{p_profile_id:profileId,p_score_month:`${scoreMonth}-01`,p_values:fieldValues});
       setSaving(false);
       setMessage(error?error.message:`Saved — posted to ${member?.full_name}'s ${monthLabelFull(scoreMonth)} scorecard. Edited fields are now locked to this manual value until reset.`);
-      if(!error) router.refresh();
+      if(!error){
+        await createClient().rpc('publish_admin_notification',{p_title:'KPI scorecard updated',p_message:`An administrator updated your KPI scorecard for ${monthLabelFull(scoreMonth)}.`,p_category:'kpi',p_recipient_profile_id:profileId});
+        router.refresh();
+      }
     }else{
       const payload:Record<string,unknown>={profile_id:profileId,score_month:`${scoreMonth}-01`,...fieldValues};
       const {error}=await createClient().from('job_kpi_scores').upsert(payload,{onConflict:'profile_id,score_month'});
       setSaving(false);
       setMessage(error?error.message:`Saved — posted to ${member?.full_name}'s ${monthLabelFull(scoreMonth)} scorecard.`);
-      if(!error) router.refresh();
+      if(!error){
+        await createClient().rpc('publish_admin_notification',{p_title:'KPI scorecard updated',p_message:`An administrator updated your KPI scorecard for ${monthLabelFull(scoreMonth)}.`,p_category:'kpi',p_recipient_profile_id:profileId});
+        router.refresh();
+      }
     }
   }
 
@@ -2811,6 +2849,7 @@ function ImportKpiData({admin,members}:{admin:boolean;members:Exclude<Profile,nu
     setMessage(error?error.message:`${field.replace(/_/g,' ')} reset — now auto-syncing from real activity again.`);
     if(!error){
       setOverrides(o=>{const n=new Set(o);n.delete(field);return n});
+      await createClient().rpc('publish_admin_notification',{p_title:'KPI auto-sync restored',p_message:`An administrator reset ${field.replace(/_/g,' ')} for your ${monthLabelFull(scoreMonth)} KPI scorecard.`,p_category:'kpi',p_recipient_profile_id:profileId});
       router.refresh();
     }
   }
