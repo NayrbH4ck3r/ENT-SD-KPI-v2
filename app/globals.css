@@ -202,6 +202,12 @@ h1,h2,h3{letter-spacing:-.01em}
   .import-kpi-select-row select,.import-kpi-select-row input{min-width:0;width:100%}
 }
 
+/* Landscape phones and compact touch tablets can be wider than the phone
+   breakpoint. The runtime device class keeps their navigation mobile-first. */
+@media(min-width:701px) and (max-width:1024px) and (pointer:coarse){
+  .device-mobile .sidebar{width:min(78vw,320px);transform:translateX(-100%);overflow-y:auto}.device-mobile .sidebar.open{transform:translateX(0);box-shadow:20px 0 30px #0004}.device-mobile .workspace{margin-left:0}.device-mobile .menu-btn,.device-mobile .mobile-close{display:grid;place-items:center}.device-mobile .menu-btn{width:42px;height:42px;border-radius:10px}.device-mobile .content{padding-bottom:104px}.device-mobile .mobile-tabbar{position:fixed;z-index:40;left:0;right:0;bottom:0;height:66px;padding:7px 8px;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.96);border-top:1px solid var(--line);box-shadow:0 -5px 20px rgba(20,40,75,.10);backdrop-filter:blur(12px)}.device-mobile .mobile-tabbar button{border:0;border-radius:10px;background:transparent;color:#71809a;display:grid;place-items:center;gap:2px;font-size:9px;font-weight:700}.device-mobile .mobile-tabbar button.active{background:var(--blue-soft);color:var(--blue-strong)}.device-mobile .date{display:none}
+}
+
 .import-kpi-auto-note{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;background:#f5f8fd;border:1px solid var(--line);border-radius:8px;margin-bottom:4px}
 .import-kpi-auto-pill{font-size:11px;font-weight:700;color:#4c596f;background:#fff;border:1px solid #dce3ed;padding:5px 10px;border-radius:20px}
 .import-kpi-auto-pill small{font-weight:500;color:#9aa5b5}
@@ -355,4 +361,11 @@ input:hover,select:hover,textarea:hover{border-color:#b8c8dd!important}
 }
 @media(max-width:390px){
   .welcome>div:last-child{grid-template-columns:1fr}.welcome>div:last-child .month-select:first-child{grid-column:auto}.summary-grid{grid-template-columns:1fr}.stat-card{min-height:0}.header-right>.avatar{display:none}.metric strong{max-width:100px}.schedule-days{grid-template-columns:repeat(2,1fr)}
+}
+
+/* Always-available primary actions on a phone. Secondary and admin areas remain
+   in the full menu, so navigation stays discoverable without crowding the page. */
+.mobile-tabbar{display:none}
+@media(max-width:700px){
+  .content{padding-bottom:104px}.mobile-tabbar{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(66px + env(safe-area-inset-bottom));padding:7px 4px calc(7px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.96);border-top:1px solid var(--line);box-shadow:0 -5px 20px rgba(20,40,75,.10);backdrop-filter:blur(12px)}.mobile-tabbar button{min-width:0;min-height:48px;border:0;border-radius:10px;background:transparent;color:#71809a;display:grid;place-items:center;align-content:center;gap:2px;font-size:9px;font-weight:700;line-height:1}.mobile-tabbar button.active{background:var(--blue-soft);color:var(--blue-strong)}.mobile-tabbar button:active{transform:scale(.96)}.mobile-tabbar svg{stroke-width:2.2}.workspace{padding-bottom:0}.roster-title,.reliability-head{align-items:stretch}.roster-title .month-select,.reliability-controls{width:100%}.ticket-kpis{grid-template-columns:1fr;gap:10px}.ticket-upload{padding:14px}.upload-attendance{padding:14px;display:grid;grid-template-columns:auto 1fr}.upload-attendance input{grid-column:1/-1;width:100%;min-height:42px}.bulk-user-row{grid-template-columns:1fr!important}.bulk-user-row .small-button{grid-column:auto!important;width:100%;justify-self:stretch}.bulk-user-actions{gap:12px}.bulk-user-actions .primary{width:100%}.import-kpi-select-row{display:grid;grid-template-columns:1fr}.import-kpi-select-row>*{width:100%!important;flex:auto!important}.import-kpi-row{padding-inline:0}.import-kpi-row>div:last-child{flex-wrap:wrap}.import-kpi-rating{white-space:normal}.settings-tab-btn{min-height:44px}.form-message{font-size:12px;line-height:1.45}.empty-panel{padding:42px 18px}.empty{padding:18px 8px}.agent-team-card,.team-assign-panel{overflow:hidden}
 }
