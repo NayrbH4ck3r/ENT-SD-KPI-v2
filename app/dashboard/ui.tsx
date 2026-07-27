@@ -277,7 +277,7 @@ function ExamBell({notifications,pendingExams,onTake,onLater}:{notifications:Adm
     {open&&<div className="panel notification-popover" style={{position:'absolute',right:0,top:42,width:330,zIndex:20,padding:14,boxShadow:'0 10px 30px #14244a22'}}>
       <div className="notification-popover-head"><b>Notifications</b>{unreadCount>0&&<span>{unreadCount} new</span>}</div>
       {items.length?items.map(n=><div key={n.id} className={`notification-item ${n.is_read?'':'unread'}`}>
-        <b>{n.title}</b><p>{n.message}</p><small>{timeLabel(n.created_at)}</small>
+        <div className="notification-item-title"><b>{n.title}</b>{n.category!=='admin-update'&&<span>{n.category.replace(/-/g,' ')}</span>}</div><p>{n.message}</p><small>{timeLabel(n.created_at)}</small>
       </div>):null}
       {pendingExams.length>0&&<b className="notification-section-label">Knowledge checks</b>}
       {pendingExams.length?pendingExams.map(x=>
