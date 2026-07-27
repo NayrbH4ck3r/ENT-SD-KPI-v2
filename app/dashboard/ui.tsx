@@ -212,6 +212,17 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
    sync();query.addEventListener('change',sync);window.addEventListener('orientationchange',sync);
    return ()=>{query.removeEventListener('change',sync);window.removeEventListener('orientationchange',sync)};
  },[]);
+ useEffect(()=>{
+   if(!open) return;
+   const dismiss=(event:PointerEvent)=>{
+     const target=event.target as Element;
+     if(!target.closest('.sidebar')&&!target.closest('.menu-btn')&&!target.closest('.mobile-tabbar .more')) setOpen(false);
+   };
+   const dismissOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape') setOpen(false)};
+   document.addEventListener('pointerdown',dismiss);
+   document.addEventListener('keydown',dismissOnEscape);
+   return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',dismissOnEscape)};
+ },[open]);
  const [takeExamId,setTakeExamId]=useState<string|null>(null);
  const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
  // Notification source: any published exam this agent hasn't completed yet.
