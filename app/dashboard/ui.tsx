@@ -2178,7 +2178,75 @@ function CoachingConnectedTemplate(p:{admin:boolean;user:Profile;members:Exclude
   if(!p.admin) return <MonthlyQaCoachingView user={p.user} qaReviews={p.qaReviews} coachingLogs={p.coachingLogs}/>;
   return <><EnhancedTemplate {...p}/><CoachingLogForm user={p.user} members={p.members} qaReviews={p.qaReviews}/></>;
 }
-function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[]}){const router=useRouter();const [message,setMessage]=useState('');const coaches=members.filter(m=>m.job_title==='Shift Supervisor'||m.job_title==='Head');async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const review=qaReviews.find(q=>q.id===f.get('qa_review_id'));const {error}=await createClient().from('coaching_logs').insert({qa_review_id:f.get('qa_review_id'),employee_id:review?.profile_id,coach_id:f.get('coach_id'),head_id:f.get('head_id')||null,coaching_date:f.get('coaching_date'),performance_category:'Communication QA',incident_observation:f.get('incident_observation')||null,reality:f.get('reality')||null,smart_goal:f.get('smart_goal')||null,action_plan:f.get('action_plan')||null,wrap_up:f.get('wrap_up')||null});setMessage(error?error.message:'Coaching Log saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content coach-save-wrap"><div className="template-toolbar"><div><p className="eyebrow">COACHING</p><h2>Coaching Log Form</h2></div><button type="button" className="secondary" onClick={()=>window.print()}>Print form</button></div><form className="coaching-paper auto-coach" onSubmit={save}><div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div><div className="coach-meta"><label>Communication QA review<select name="qa_review_id" required><option value="">Select completed QA</option>{qaReviews.map(q=><option key={q.id} value={q.id}>{q.profiles?.full_name||'Employee'} — {q.review_date} ({q.total_score.toFixed(2)}%)</option>)}</select></label><label>Coach<select name="coach_id" required defaultValue={user?.id}><option value="">Select Shift Supervisor / Head</option>{coaches.map(c=><option key={c.id} value={c.id}>{c.full_name} — {c.job_title}</option>)}</select></label><label>Head<select name="head_id"><option value="">Select Head (optional)</option>{members.filter(m=>m.job_title==='Head').map(h=><option key={h.id} value={h.id}>{h.full_name} — Head</option>)}</select></label><label>Date<input name="coaching_date" type="date" required/></label></div><div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" placeholder="Describe the incident, QA findings, and supporting evidence."/></div><div className="coach-columns"><label><b>Reality</b><textarea name="reality" placeholder="Current performance facts and impact."/></label><label><b>Goal (S.M.A.R.T)</b><textarea name="smart_goal" placeholder="Specific, measurable improvement goal."/></label><label><b>Action Plan</b><textarea name="action_plan" placeholder="Actions, owner, support required, and due date."/></label><label><b>Wrap</b><textarea name="wrap_up" placeholder="Summary, follow-up, and employee commitment."/></label></div><div className="agreements"><b>AGREEMENTS</b><p>I have read and acknowledge the information and agreements contained in this document.</p><span>EMPLOYEE SIGNATURE / PRINTED NAME</span><span>COACH</span><span>HEAD</span></div><button className="primary qa-save">Save Coaching Log</button>{message&&<p className="form-message">{message}</p>}</form></div>}
+function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[]}){
+  const router=useRouter();
+  const [message,setMessage]=useState('');
+  const coaches=members.filter(m=>m.job_title==='Shift Supervisor'||m.job_title==='Head');
+
+  // Track the three dropdowns so the AGREEMENTS signature line can show the
+  // actual selected names instead of static "EMPLOYEE / COACH / HEAD" labels.
+  const [qaReviewId,setQaReviewId]=useState('');
+  const [coachId,setCoachId]=useState(user?.id||'');
+  const [headId,setHeadId]=useState('');
+
+  const selectedReview=qaReviews.find(q=>q.id===qaReviewId);
+  const employeeName=selectedReview?.profiles?.full_name||'EMPLOYEE SIGNATURE / PRINTED NAME';
+  const coachName=coaches.find(c=>c.id===coachId)?.full_name||'COACH';
+  const headName=members.find(m=>m.id===headId)?.full_name||'HEAD';
+
+  async function save(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const f=new FormData(e.currentTarget);
+    const review=qaReviews.find(q=>q.id===f.get('qa_review_id'));
+    const {error}=await createClient().from('coaching_logs').insert({qa_review_id:f.get('qa_review_id'),employee_id:review?.profile_id,coach_id:f.get('coach_id'),head_id:f.get('head_id')||null,coaching_date:f.get('coaching_date'),performance_category:'Communication QA',incident_observation:f.get('incident_observation')||null,reality:f.get('reality')||null,smart_goal:f.get('smart_goal')||null,action_plan:f.get('action_plan')||null,wrap_up:f.get('wrap_up')||null});
+    setMessage(error?error.message:'Coaching Log saved.');
+    if(!error){e.currentTarget.reset();setQaReviewId('');setCoachId(user?.id||'');setHeadId('');router.refresh()}
+  }
+
+  return <div className="content coach-save-wrap">
+    <div className="template-toolbar"><div><p className="eyebrow">COACHING</p><h2>Coaching Log Form</h2></div><button type="button" className="secondary" onClick={()=>window.print()}>Print form</button></div>
+    <form className="coaching-paper auto-coach" onSubmit={save}>
+      <div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div>
+      <div className="coach-meta">
+        <label>Communication QA review
+          <select name="qa_review_id" required value={qaReviewId} onChange={e=>setQaReviewId(e.target.value)}>
+            <option value="">Select completed QA</option>
+            {qaReviews.map(q=><option key={q.id} value={q.id}>{q.profiles?.full_name||'Employee'} — {q.review_date} ({q.total_score.toFixed(2)}%)</option>)}
+          </select>
+        </label>
+        <label>Coach
+          <select name="coach_id" required value={coachId} onChange={e=>setCoachId(e.target.value)}>
+            <option value="">Select Shift Supervisor / Head</option>
+            {coaches.map(c=><option key={c.id} value={c.id}>{c.full_name} — {c.job_title}</option>)}
+          </select>
+        </label>
+        <label>Head
+          <select name="head_id" value={headId} onChange={e=>setHeadId(e.target.value)}>
+            <option value="">Select Head (optional)</option>
+            {members.filter(m=>m.job_title==='Head').map(h=><option key={h.id} value={h.id}>{h.full_name} — Head</option>)}
+          </select>
+        </label>
+        <label>Date<input name="coaching_date" type="date" required/></label>
+      </div>
+      <div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" placeholder="Describe the incident, QA findings, and supporting evidence."/></div>
+      <div className="coach-columns">
+        <label><b>Reality</b><textarea name="reality" placeholder="Current performance facts and impact."/></label>
+        <label><b>Goal (S.M.A.R.T)</b><textarea name="smart_goal" placeholder="Specific, measurable improvement goal."/></label>
+        <label><b>Action Plan</b><textarea name="action_plan" placeholder="Actions, owner, support required, and due date."/></label>
+        <label><b>Wrap</b><textarea name="wrap_up" placeholder="Summary, follow-up, and employee commitment."/></label>
+      </div>
+      <div className="agreements">
+        <b>AGREEMENTS</b>
+        <p>I have read and acknowledge the information and agreements contained in this document.</p>
+        <span>{employeeName}<br/>EMPLOYEE SIGNATURE / PRINTED NAME</span>
+        <span>{coachName}<br/>COACH</span>
+        <span>{headName}<br/>HEAD</span>
+      </div>
+      <button className="primary qa-save">Save Coaching Log</button>
+      {message&&<p className="form-message">{message}</p>}
+    </form>
+  </div>
+}
 function Rubric({name,weight,field,text}:{name:string;weight:string;field:string;text:string}){return <div className="rubric-row"><b>{name}</b><p><strong>{name==='Documentation'?'Clear and complete ticket details':name}</strong><br/>{text}</p><span>{weight}</span><input name={field} type="number" min="0" max="100" placeholder="0–100" required/><span className="rubric-note">Rate this category</span></div>}
 function QAResults({qaReviews}:{qaReviews:QaReview[]}){return <div className="data-table">{qaReviews.length?qaReviews.map(q=><div className="data-row qa-row" key={q.id}><b>{q.profiles?.full_name||'My review'}<small>{q.review_date} · {q.channel}</small></b><span>{q.reference_number||'No reference'}</span><span>Doc {pct(q.documentation)} · Resolution {pct(q.resolution)} · State {pct(q.ticket_state)}</span><strong className={q.total_score>=90?'published':'invalid'}>{pct(q.total_score)}</strong></div>):<p className="empty">No Communication QA reviews yet.</p>}</div>}
 function CommunicationQA({admin,user,members,qaReviews,coachingLogs}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){return <CommunicationTemplate admin={admin} user={user} members={members} qaReviews={qaReviews} coachingLogs={coachingLogs}/>}
