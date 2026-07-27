@@ -311,6 +311,7 @@ nav .nav-active{color:#fff;background:linear-gradient(90deg,rgba(68,121,240,.36)
 .grid-two{gap:20px;margin-bottom:22px}.panel{border:1px solid var(--line);border-radius:14px;padding:23px;background:var(--surface);box-shadow:var(--shadow);margin-bottom:20px}.panel-head{padding-bottom:15px;margin-bottom:12px}.panel h3{font-size:16px;letter-spacing:-.2px}.panel-head p{font-size:12px;line-height:1.55;color:var(--muted)}
 .module-hero{border-radius:16px;padding:34px 36px;background:radial-gradient(circle at 90% 0%,#4175d0 0,transparent 34%),linear-gradient(115deg,#15294b,#2456a0);box-shadow:0 12px 30px rgba(23,62,125,.17)}
 .ai-panel{border-radius:14px;background:radial-gradient(circle at 100% 0%,#3e6098 0,transparent 34%),linear-gradient(145deg,#14284a,#1c3b69);box-shadow:0 12px 30px rgba(23,62,125,.14)}
+.ai-panel .brief-label{margin:18px 0 5px;color:#9fc0ff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase}.ai-panel ul{margin:0}.ai-panel li{margin:0 0 7px}
 
 /* Data density that remains legible */
 .metric{grid-template-columns:175px 1fr auto;padding:15px 2px}.metric b{font-size:12px;color:#33425a}.metric small{color:#8b99ab}.metric strong{font-size:12px;color:#34425a}.bar{height:8px;background:#edf1f7}.bar i{background:linear-gradient(90deg,#5f91ff,#2563eb)}
