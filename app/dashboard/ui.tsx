@@ -69,7 +69,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
   });
   return [...sd,...jb].sort((a,b)=>b.kpi_score-a.kpi_score);
 }
-function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=total>=100?1:total>=95?2:total>=90?3:total>=85?4:5;const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${rating===1?'Exceptional':rating===2?'Exceeds Expectation':rating===3?'Meets Expectation':rating===4?'Needs Improvement':'Unsatisfactory'}`;}
+function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=ratingCommunicationQA(total);const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${RATING_LABELS[rating]}`;}
 const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['Agent Ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
 const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck]];
 const ticketStates=['New','Open','Endorsed - FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
@@ -2218,7 +2218,7 @@ function MonthlyQaCoachingView({user,qaReviews,coachingLogs}:{user:Profile;qaRev
     ['Courtesy','Courteous, professional communication without call avoidance.','10%','courtesy'],
   ];
   const total=review?Number(review.total_score):0;
-  const rating=total>=100?['1','Exceptional']:total>=95?['2','Exceeds Expectation']:total>=90?['3','Meets Expectation']:total>=85?['4','Needs Improvement']:['5','Unsatisfactory'];
+const ratingNumber=ratingCommunicationQA(total);const rating=[String(ratingNumber),RATING_LABELS[ratingNumber]];
 
   return <div className="content qa-page">
     <div className="template-toolbar">
