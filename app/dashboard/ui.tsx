@@ -16,7 +16,7 @@ type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];cor
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
 type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:number;total_points:number;score_percentage:number;answers:Record<string,string>;completed_at:string;profiles?:{full_name:string}};
 type QaReview={id:string;profile_id:string;review_date:string;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;total_score:number;profiles?:{full_name:string}};
-type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;incident_observation?:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
+type CoachingLog={id:string;employee_id:string;qa_review_id?:string|null;coaching_date:string;performance_category:string;incident_observation?:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
 type AgentTeam={id:string;team_name:string;created_at:string};
 type AgentTeamMember={id:string;team_id:string;profile_id:string;profiles?:{full_name:string;job_title:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
@@ -2190,18 +2190,18 @@ function WeeklyRoster({user,members,schedules}:{user:Profile;members:Exclude<Pro
 function RosterGroup({title,people,week,cell}:{title:string;people:Exclude<Profile,null>[];week:Date[];cell:(p:Exclude<Profile,null>,d:Date)=>Schedule|undefined}){return <><div className="roster-group">{title}</div>{people.length?people.map(p=>{const rest=week.filter(d=>cell(p,d)?.attendance_code==='RD').length;return <div className="roster-row" key={p.id}><b>{p.full_name}</b>{week.map(d=>{const x=cell(p,d),v=x?.attendance_code||x?.shift_name||'—';return <span className={`roster-cell ${x?.attendance_code?.toLowerCase()||x?'shift':''}`} key={d.toISOString()}>{v}</span>})}<span>{rest}</span></div>}):<div className="roster-empty">No team members available.</div>}</>}
 function formatClock(iso:string):string{const d=new Date(iso);return `${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`}
 // Standard-role read-only view: their own Communication QA form and Coaching Log,
-// filtered by a month picker, with a Print form button. Standard users can't submit
+// filtered by the exact QA date, with a Print form button. Standard users can't submit
 // these (that stays admin-only, matching the RLS policies) — this is view + print only.
 function MonthlyQaCoachingView({user,qaReviews,coachingLogs}:{user:Profile;qaReviews:QaReview[];coachingLogs:CoachingLog[]}){
   const mine=qaReviews.filter(q=>q.profile_id===user?.id);
   const myCoaching=coachingLogs.filter(c=>c.employee_id===user?.id);
-  const months=useMemo(()=>{
-    const keys=new Set([...mine.map(q=>q.review_date?.slice(0,7)),...myCoaching.map(c=>c.coaching_date?.slice(0,7))].filter(Boolean) as string[]);
+  const dates=useMemo(()=>{
+    const keys=new Set([...mine.map(q=>q.review_date),...myCoaching.map(c=>c.coaching_date)].filter(Boolean) as string[]);
     return [...keys].sort((a,b)=>b.localeCompare(a));
   },[mine,myCoaching]);
-  const [month,setMonth]=useState(months[0]||new Date().toISOString().slice(0,7));
-  const review=mine.find(q=>q.review_date?.slice(0,7)===month);
-  const coaching=myCoaching.find(c=>c.coaching_date?.slice(0,7)===month);
+  const [selectedDate,setSelectedDate]=useState(dates[0]||new Date().toISOString().slice(0,10));
+  const review=mine.find(q=>q.review_date===selectedDate);
+  const coaching=myCoaching.find(c=>c.qa_review_id===review?.id)||myCoaching.find(c=>!review&&c.coaching_date===selectedDate);
 
   const fields:[string,string,string,'documentation'|'resolution'|'ticket_state'|'data_privacy'|'courtesy'][]=[
     ['Documentation','Clear and complete ticket details, investigation, work notes, action taken, and correct format.','50%','documentation'],
@@ -2217,9 +2217,9 @@ function MonthlyQaCoachingView({user,qaReviews,coachingLogs}:{user:Profile;qaRev
     <div className="template-toolbar">
       <div><p className="eyebrow">MY PERFORMANCE RECORDS</p><h2>Communication QA &amp; Coaching</h2></div>
       <div style={{display:'flex',gap:10,alignItems:'end'}}>
-        <label className="month-select">Reporting month
-          <select value={month} onChange={e=>setMonth(e.target.value)}>
-            {months.length?months.map(m=><option key={m} value={m}>{monthLabelFull(m)}</option>):<option value={month}>{monthLabelFull(month)}</option>}
+        <label className="month-select">QA / coaching date
+          <select value={selectedDate} onChange={e=>setSelectedDate(e.target.value)}>
+            {dates.length?dates.map(date=><option key={date} value={date}>{new Date(`${date}T00:00:00`).toLocaleDateString('en-PH',{year:'numeric',month:'long',day:'numeric'})}</option>):<option value={selectedDate}>{selectedDate}</option>}
           </select>
         </label>
         <button type="button" className="secondary" onClick={()=>window.print()}>Print form</button>
@@ -2255,7 +2255,7 @@ function MonthlyQaCoachingView({user,qaReviews,coachingLogs}:{user:Profile;qaRev
         <div className="coach-columns" style={{gridTemplateColumns:'1fr',marginTop:15}}>
           <label><b>Overall QA Remarks</b><p>{review.remarks||'No remarks recorded.'}</p></label>
         </div>
-      </>:<p className="empty">No Communication QA review recorded for {monthLabelFull(month)}.</p>}
+      </>:<p className="empty">No Communication QA review recorded for {selectedDate}.</p>}
     </section>
 
     <section className="coaching-paper">
@@ -2270,14 +2270,37 @@ function MonthlyQaCoachingView({user,qaReviews,coachingLogs}:{user:Profile;qaRev
 			  <label><b>Action Plan</b><p>{coaching.action_plan||'—'}</p></label>
 			  <label><b>Wrap</b><p>{coaching.wrap_up||'—'}</p></label>
 			</div>
-		</>:<p className="empty">No coaching log recorded for {monthLabelFull(month)}.</p>}
+		</>:<p className="empty">No coaching log recorded for the selected QA review.</p>}
     </section>
   </div>
 }
 
+function QaEditorForm({user,members,qaReviews}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[]}){
+  const router=useRouter();
+  const fields:[string,string,string,'documentation'|'resolution'|'ticket_state'|'data_privacy'|'courtesy'][]=[
+    ['Documentation','Clear and complete ticket details, investigation, work notes, action taken, and correct format.','50%','documentation'],
+    ['Resolution','Effective troubleshooting, action, and resolution recommendation.','20%','resolution'],
+    ['Ticket State','Accurate status updates, categorization, escalation, and closing details.','10%','ticket_state'],
+    ['Data Privacy','Security and privacy compliance; no sensitive information disclosed.','10%','data_privacy'],
+    ['Courtesy','Courteous, professional communication without call avoidance.','10%','courtesy'],
+  ];
+  const [profileId,setProfileId]=useState(''); const [reviewDate,setReviewDate]=useState('');
+  const [channel,setChannel]=useState('Phone'); const [reference,setReference]=useState('');
+  const [scores,setScores]=useState([0,0,0,0,0]); const [remarks,setRemarks]=useState(''); const [message,setMessage]=useState('');
+  const saved=qaReviews.find(q=>q.profile_id===profileId&&q.review_date===reviewDate);
+  useEffect(()=>{
+    if(saved){setChannel(saved.channel||'Phone');setReference(saved.reference_number||'');setScores([saved.documentation,saved.resolution,saved.ticket_state,saved.data_privacy,saved.courtesy]);setRemarks(saved.remarks||'')}
+    else {setChannel('Phone');setReference('');setScores([0,0,0,0,0]);setRemarks('')}
+  },[saved?.id,profileId,reviewDate]);
+  const total=scores.reduce((sum,value,index)=>sum+value*[.5,.2,.1,.1,.1][index],0);
+  const rating=total>=100?['1','Exceptional']:total>=95?['2','Exceeds Expectation']:total>=90?['3','Meets Expectation']:total>=85?['4','Needs Improvement']:['5','Unsatisfactory'];
+  async function save(e:FormEvent){e.preventDefault(); const record={profile_id:profileId,reviewed_by:user?.id,review_date:reviewDate,channel,reference_number:reference||null,documentation:scores[0],resolution:scores[1],ticket_state:scores[2],data_privacy:scores[3],courtesy:scores[4],remarks:remarks||null}; const client=createClient(); const {error}=saved?await client.from('communication_qa_reviews').update(record).eq('id',saved.id):await client.from('communication_qa_reviews').insert(record); setMessage(error?error.message:saved?'QA form updated.':'QA form saved.'); if(!error)router.refresh()}
+  return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA &amp; Coaching Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div><form className="qa-paper enhanced-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta"><label>Employee<select required value={profileId} onChange={e=>setProfileId(e.target.value)}><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>Date<input required type="date" value={reviewDate} onChange={e=>setReviewDate(e.target.value)}/></label><label>Channel<select value={channel} onChange={e=>setChannel(e.target.value)}><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input value={reference} onChange={e=>setReference(e.target.value)}/></label></div>{saved&&<p className="form-message">Loaded saved QA form. Changes will update this record.</p>}<div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria &amp; Description</b><b>Weight</b><b>Score</b><b>Remarks</b></div>{fields.map(([name,text,weight],index)=><div className="rubric-row" key={name}><b>{name}</b><p>{text}</p><span>{weight}</span><input required type="number" min="0" max="100" value={scores[index]||''} onChange={e=>setScores(old=>old.map((x,i)=>i===index?Number(e.target.value):x))}/><span className="rubric-note">Saved in overall remarks below</span></div>)}</div><div className="score-result"><div><small>TOTAL SCORE</small><strong>{total.toFixed(2)}%</strong></div><div><small>ACTUAL RATING SCORE</small><strong>{rating[0]} — {rating[1]}</strong></div><div className={total>=90?'pass':'fail'}><small>RESULT</small><strong>{total>=90?'PASS':'FOR COACHING'}</strong></div></div><label className="overall-remarks">Overall QA remarks<textarea value={remarks} onChange={e=>setRemarks(e.target.value)} placeholder="Summarize strengths, opportunities, and specific feedback."/></label><button className="primary qa-save">{saved?'Update QA form':'Save QA form'}</button>{message&&<p className="form-message">{message}</p>}</form><section className="panel qa-history"><h3>Completed QA reviews</h3><QAResults qaReviews={qaReviews}/></section></div>
+}
+
 function CoachingConnectedTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){
   if(!p.admin) return <MonthlyQaCoachingView user={p.user} qaReviews={p.qaReviews} coachingLogs={p.coachingLogs}/>;
-  return <><EnhancedTemplate {...p}/><CoachingLogForm user={p.user} members={p.members} qaReviews={p.qaReviews}/></>;
+  return <><QaEditorForm user={p.user} members={p.members} qaReviews={p.qaReviews}/><CoachingLogForm user={p.user} members={p.members} qaReviews={p.qaReviews}/></>;
 }
 function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[]}){
   const router=useRouter();
@@ -2289,11 +2312,13 @@ function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<
   const [qaReviewId,setQaReviewId]=useState('');
   const [coachId,setCoachId]=useState(user?.id||'');
   const [headId,setHeadId]=useState('');
+  const [coachingDate,setCoachingDate]=useState('');
 
   const selectedReview=qaReviews.find(q=>q.id===qaReviewId);
   const employeeName=selectedReview?.profiles?.full_name||'EMPLOYEE SIGNATURE / PRINTED NAME';
   const coachName=coaches.find(c=>c.id===coachId)?.full_name||'COACH';
   const headName=members.find(m=>m.id===headId)?.full_name||'HEAD';
+  useEffect(()=>{if(selectedReview)setCoachingDate(selectedReview.review_date)},[selectedReview?.id]);
 
   async function save(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -2301,7 +2326,7 @@ function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<
     const review=qaReviews.find(q=>q.id===f.get('qa_review_id'));
     const {error}=await createClient().from('coaching_logs').insert({qa_review_id:f.get('qa_review_id'),employee_id:review?.profile_id,coach_id:f.get('coach_id'),head_id:f.get('head_id')||null,coaching_date:f.get('coaching_date'),performance_category:'Communication QA',incident_observation:f.get('incident_observation')||null,reality:f.get('reality')||null,smart_goal:f.get('smart_goal')||null,action_plan:f.get('action_plan')||null,wrap_up:f.get('wrap_up')||null});
     setMessage(error?error.message:'Coaching Log saved.');
-    if(!error){e.currentTarget.reset();setQaReviewId('');setCoachId(user?.id||'');setHeadId('');router.refresh()}
+    if(!error){e.currentTarget.reset();setQaReviewId('');setCoachId(user?.id||'');setHeadId('');setCoachingDate('');router.refresh()}
   }
 
   return <div className="content coach-save-wrap">
@@ -2327,9 +2352,9 @@ function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<
             {members.filter(m=>m.job_title==='Head').map(h=><option key={h.id} value={h.id}>{h.full_name} — Head</option>)}
           </select>
         </label>
-        <label>Date<input name="coaching_date" type="date" required/></label>
+        <label>Date<input name="coaching_date" type="date" required value={coachingDate} onChange={e=>setCoachingDate(e.target.value)}/></label>
       </div>
-      <div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" placeholder="Describe the incident, QA findings, and supporting evidence."/></div>
+      <div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" defaultValue={selectedReview?.remarks||''} placeholder="Describe the incident, QA findings, and supporting evidence."/></div>
       <div className="coach-columns">
         <label><b>Reality</b><textarea name="reality" placeholder="Current performance facts and impact."/></label>
         <label><b>Goal (S.M.A.R.T)</b><textarea name="smart_goal" placeholder="Specific, measurable improvement goal."/></label>
