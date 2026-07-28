@@ -152,6 +152,7 @@ h1,h2,h3{letter-spacing:-.01em}
   .sidebar .side-user{overflow:hidden;transition:padding .22s ease,justify-content .22s ease}
   .sidebar:not(:hover) .side-user{justify-content:center;padding:14px 0 10px;margin:auto 0 12px;gap:0}
   .sidebar:not(:hover) .side-user button{display:none} /* logout hidden when collapsed; hover to reveal */
+  .sidebar:not(:hover) .side-account{display:none!important} /* prevent clipped account text in the icon rail */
 
   .mobile-close{display:none}
 
