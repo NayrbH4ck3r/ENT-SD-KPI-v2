@@ -118,7 +118,7 @@ function ratingFirstResponseMinutes(min:number):number{ if(min<=5)return 1; if(m
 function ratingServiceLevelMinutes(min:number):number{ if(min<=15)return 1; if(min<=20)return 2; if(min<=30)return 3; if(min<=45)return 4; return 5; }
 function ratingCompliancePct(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=91)return 4; return 5; }
 function ratingKnowledgeCheck(pct:number):number{ if(pct>=100)return 1; if(pct>=90)return 2; if(pct>=80)return 3; if(pct>=70)return 4; return 5; }
-function ratingCommunicationQA(pct:number):number{ if(pct>=100)return 1; if(pct>96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
+function ratingCommunicationQA(pct:number):number{ if(pct>=100)return 1; if(pct>=90)return 2; if(pct>=80)return 3; if(pct>=70)return 4; return 5; }
 function ratingMTTR(pct:number):number{ if(pct>=90)return 1; if(pct>=85)return 2; if(pct>=80)return 3; if(pct>=75)return 4; return 5; }
 function ratingEscalationSupport(pct:number):number{ if(pct>=100)return 1; if(pct>=98)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
 function ratingCoachingCompliance(pct:number):number{ if(pct>=100)return 1; if(pct>=96)return 2; if(pct>=95)return 3; if(pct>=90)return 4; return 5; }
