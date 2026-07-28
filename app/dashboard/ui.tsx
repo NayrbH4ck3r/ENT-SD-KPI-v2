@@ -16,7 +16,7 @@ type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];cor
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
 type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:number;total_points:number;score_percentage:number;answers:Record<string,string>;completed_at:string;profiles?:{full_name:string}};
 type QaReview={id:string;profile_id:string;review_date:string;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;total_score:number;profiles?:{full_name:string}};
-type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
+type CoachingLog={id:string;employee_id:string;coaching_date:string;performance_category:string;incident_observation?:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
 type AgentTeam={id:string;team_name:string;created_at:string};
 type AgentTeamMember={id:string;team_id:string;profile_id:string;profiles?:{full_name:string;job_title:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
@@ -2234,26 +2234,30 @@ function MonthlyQaCoachingView({user,qaReviews,coachingLogs}:{user:Profile;qaRev
             </div>
           )}
         </div>
-        <div className="score-result">
+		<div className="score-result">
           <div><small>TOTAL SCORE</small><strong>{total.toFixed(2)}%</strong></div>
           <div><small>ACTUAL RATING SCORE</small><strong>{rating[0]} — {rating[1]}</strong></div>
           <div className={total>=90?'pass':'fail'}><small>RESULT</small><strong>{total>=90?'PASS':'FOR COACHING'}</strong></div>
+        </div>
+        <div className="coach-columns" style={{gridTemplateColumns:'1fr',marginTop:15}}>
+          <label><b>Overall QA Remarks</b><p>{review.remarks||'No remarks recorded.'}</p></label>
         </div>
       </>:<p className="empty">No Communication QA review recorded for {monthLabelFull(month)}.</p>}
     </section>
 
     <section className="coaching-paper">
-      <div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div>
-      {coaching?<>
-        <div className="coach-meta"><b>Employee Name</b><span>{user?.full_name}</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>{coaching.coaching_date}</span></div>
-        <div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>{coaching.performance_category}</span></div>
-        <div className="coach-columns">
-          <label><b>Reality</b><p>{coaching.reality||'—'}</p></label>
-          <label><b>Goal (S.M.A.R.T)</b><p>{coaching.smart_goal||'—'}</p></label>
-          <label><b>Action Plan</b><p>{coaching.action_plan||'—'}</p></label>
-          <label><b>Wrap</b><p>{coaching.wrap_up||'—'}</p></label>
-        </div>
-      </>:<p className="empty">No coaching log recorded for {monthLabelFull(month)}.</p>}
+      <div className="coach-title">COACHING &nbsp; LOG &nbsp; FORM</div>
+		{coaching?<>
+			<div className="coach-meta"><b>Employee Name</b><span>{user?.full_name}</span><b>Group/Campaign</b><span>ENT SDL1</span><b>Date</b><span>{coaching.coaching_date}</span></div>
+			<div className="coach-block"><b>PERFORMANCE CATEGORY</b><span>{coaching.performance_category}</span></div>
+			<div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><p style={{margin:0,fontSize:12,color:'#3a4a63',lineHeight:1.5}}>{coaching.incident_observation||'—'}</p></div>
+			<div className="coach-columns">
+			  <label><b>Reality</b><p>{coaching.reality||'—'}</p></label>
+			  <label><b>Goal (S.M.A.R.T)</b><p>{coaching.smart_goal||'—'}</p></label>
+			  <label><b>Action Plan</b><p>{coaching.action_plan||'—'}</p></label>
+			  <label><b>Wrap</b><p>{coaching.wrap_up||'—'}</p></label>
+			</div>
+		</>:<p className="empty">No coaching log recorded for {monthLabelFull(month)}.</p>}
     </section>
   </div>
 }
