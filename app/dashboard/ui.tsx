@@ -226,6 +226,13 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
     return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',dismissOnEscape)};
   },[open]);
   useEffect(()=>{
+    const heartbeat=()=>void createClient().rpc('update_my_presence');
+    heartbeat();
+    const timer=window.setInterval(heartbeat,45000);
+    document.addEventListener('visibilitychange',heartbeat);
+    return ()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',heartbeat)};
+  },[]);
+  useEffect(()=>{
     const avatar=document.querySelector<HTMLElement>('.header-right > .avatar');
     const host=avatar?.parentElement;
     if(!avatar||!host) return;
@@ -2495,8 +2502,25 @@ function AccountSettings({members,user}:{members:Exclude<Profile,null>[];user:Pr
         <button type="button" className={`settings-tab-btn ${view==='add'?'active':''}`} onClick={()=>setView('add')}><UserPlus size={14}/> Add team members</button>
       </div>
     </div>
-    {view==='accounts'?<Accounts members={members} user={user}/>:<AddUsersForm/>}
+    {view==='accounts'?<><PresencePanel/><Accounts members={members} user={user}/></>:<AddUsersForm/>}
   </div>
+}
+type PresenceUser={profile_id:string;full_name:string;job_title:string;role:string;last_seen_at:string|null;is_online:boolean};
+function PresencePanel(){
+  const [users,setUsers]=useState<PresenceUser[]>([]);
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    let active=true;
+    const load=async()=>{
+      const {data}=await createClient().rpc('get_user_presence');
+      if(active&&data){setUsers(data as PresenceUser[]);setLoading(false)}
+    };
+    void load();const timer=window.setInterval(()=>void load(),30000);
+    return ()=>{active=false;window.clearInterval(timer)};
+  },[]);
+  const online=users.filter(person=>person.is_online).length;
+  const lastSeen=(value:string|null)=>value?new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value)):'No activity recorded';
+  return <section className="panel presence-panel"><div className="panel-head"><div><p className="eyebrow">LIVE PRESENCE</p><h3>Active users</h3><p>{loading?'Checking user activity…':`${online} of ${users.length} users currently online. Refreshes every 30 seconds.`}</p></div><span className="presence-total"><i/>{online} online</span></div><div className="presence-list">{users.map(person=><div className="presence-user" key={person.profile_id}><span className={`presence-dot ${person.is_online?'online':'offline'}`}/><div><b>{person.full_name}</b><small>{person.job_title} · {person.role}</small></div><time>{person.is_online?'Online now':lastSeen(person.last_seen_at)}</time></div>)}{!loading&&!users.length&&<p className="empty">No user accounts found.</p>}</div></section>
 }
 function PersonalAccount({user}:{user:Profile}){
   const [password,setPassword]=useState('');
