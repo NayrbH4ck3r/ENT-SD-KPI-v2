@@ -2510,18 +2510,23 @@ type PresenceUser={profile_id:string;full_name:string;job_title:string;role:stri
 function PresencePanel(){
   const [users,setUsers]=useState<PresenceUser[]>([]);
   const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
   useEffect(()=>{
     let active=true;
     const load=async()=>{
-      const {data}=await createClient().rpc('get_user_presence');
-      if(active&&data){setUsers(data as PresenceUser[]);setLoading(false)}
+      const client=createClient();
+      await client.rpc('update_my_presence');
+      const {data,error:presenceError}=await client.rpc('get_user_presence');
+      if(!active) return;
+      if(presenceError){setError(`Live presence could not load: ${presenceError.message}`);setLoading(false);return;}
+      setUsers((data||[]) as PresenceUser[]);setError('');setLoading(false);
     };
     void load();const timer=window.setInterval(()=>void load(),30000);
     return ()=>{active=false;window.clearInterval(timer)};
   },[]);
   const online=users.filter(person=>person.is_online).length;
   const lastSeen=(value:string|null)=>value?new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value)):'No activity recorded';
-  return <section className="panel presence-panel"><div className="panel-head"><div><p className="eyebrow">LIVE PRESENCE</p><h3>Active users</h3><p>{loading?'Checking user activity…':`${online} of ${users.length} users currently online. Refreshes every 30 seconds.`}</p></div><span className="presence-total"><i/>{online} online</span></div><div className="presence-list">{users.map(person=><div className="presence-user" key={person.profile_id}><span className={`presence-dot ${person.is_online?'online':'offline'}`}/><div><b>{person.full_name}</b><small>{person.job_title} · {person.role}</small></div><time>{person.is_online?'Online now':lastSeen(person.last_seen_at)}</time></div>)}{!loading&&!users.length&&<p className="empty">No user accounts found.</p>}</div></section>
+  return <section className="panel presence-panel"><div className="panel-head"><div><p className="eyebrow">LIVE PRESENCE</p><h3>Active users</h3><p>{loading?'Checking user activity…':`${online} of ${users.length} users currently online. Refreshes every 30 seconds.`}</p></div><span className="presence-total"><i/>{online} online</span></div>{error&&<p className="form-message">{error}</p>}<div className="presence-list">{users.map(person=><div className="presence-user" key={person.profile_id}><span className={`presence-dot ${person.is_online?'online':'offline'}`}/><div><b>{person.full_name}</b><small>{person.job_title} · {person.role}</small></div><time>{person.is_online?'Online now':lastSeen(person.last_seen_at)}</time></div>)}{!loading&&!users.length&&!error&&<p className="empty">No user accounts found.</p>}</div></section>
 }
 function PersonalAccount({user}:{user:Profile}){
   const [password,setPassword]=useState('');
