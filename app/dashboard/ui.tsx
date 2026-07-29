@@ -233,15 +233,6 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
     return ()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',heartbeat)};
   },[]);
   useEffect(()=>{
-    if(!user?.id) return;
-    const client=createClient();
-    const channel=client.channel('servicedesk-dashboard-presence',{config:{presence:{key:user.id}}});
-    channel.subscribe(status=>{
-      if(status==='SUBSCRIBED') void channel.track({profile_id:user.id,full_name:user.full_name||'User'});
-    });
-    return ()=>{void client.removeChannel(channel)};
-  },[user?.id,user?.full_name]);
-  useEffect(()=>{
     const avatar=document.querySelector<HTMLElement>('.header-right > .avatar');
     const host=avatar?.parentElement;
     if(!avatar||!host) return;
@@ -2519,7 +2510,6 @@ type PresenceUser={profile_id:string;full_name:string;job_title:string;role:stri
 function PresencePanel({members}:{members:Exclude<Profile,null>[]}){
   const [users,setUsers]=useState<PresenceUser[]>(()=>members.map(member=>({profile_id:member.id,full_name:member.full_name,job_title:member.job_title,role:member.role,last_seen_at:null,is_online:false})));
   const [loading,setLoading]=useState(true);
-  const [activeIds,setActiveIds]=useState<string[]>([]);
   useEffect(()=>{
     let active=true;
     const load=async()=>{
@@ -2533,23 +2523,13 @@ function PresencePanel({members}:{members:Exclude<Profile,null>[]}){
     void load();const timer=window.setInterval(()=>void load(),30000);
     return ()=>{active=false;window.clearInterval(timer)};
   },[]);
-  useEffect(()=>{
-    const client=createClient();
-    const channel=client.channel('servicedesk-dashboard-presence');
-    const sync=()=>{
-      const state=channel.presenceState() as Record<string,Array<{profile_id?:string}>>;
-      setActiveIds([...new Set(Object.values(state).flat().map(item=>item.profile_id).filter((id):id is string=>Boolean(id)))]);
-    };
-    channel.on('presence',{event:'sync'},sync).on('presence',{event:'join'},sync).on('presence',{event:'leave'},sync).subscribe();
-    return ()=>{void client.removeChannel(channel)};
-  },[]);
   const allUsers=members.map(member=>{
     const stored=users.find(person=>person.profile_id===member.id);
-    return {profile_id:member.id,full_name:member.full_name,job_title:member.job_title,role:member.role,last_seen_at:stored?.last_seen_at||null,is_online:activeIds.includes(member.id)||Boolean(stored?.is_online)};
+    return {profile_id:member.id,full_name:member.full_name,job_title:member.job_title,role:member.role,last_seen_at:stored?.last_seen_at||null,is_online:Boolean(stored?.is_online)};
   });
   const online=allUsers.filter(person=>person.is_online).length;
   const lastSeen=(value:string|null)=>value?new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value)):'No activity recorded';
-  return <section className="panel presence-panel"><div className="panel-head"><div><p className="eyebrow">LIVE PRESENCE</p><h3>Active users</h3><p>{loading?'Checking user activity…':`${online} of ${allUsers.length} users currently online. Updates as users open or close the dashboard.`}</p></div><span className="presence-total"><i/>{online} online</span></div><div className="presence-list">{allUsers.map(person=><div className="presence-user" key={person.profile_id}><span className={`presence-dot ${person.is_online?'online':'offline'}`}/><div><b>{person.full_name}</b><small>{person.job_title} · {person.role}</small></div><time>{person.is_online?'Online now':lastSeen(person.last_seen_at)}</time></div>)}{!loading&&!allUsers.length&&<p className="empty">No user accounts found.</p>}</div></section>
+  return <section className="panel presence-panel"><div className="panel-head"><div><p className="eyebrow">LIVE PRESENCE</p><h3>Active users</h3><p>{loading?'Checking user activity…':`${online} of ${allUsers.length} users currently online. Refreshes every 30 seconds.`}</p></div><span className="presence-total"><i/>{online} online</span></div><div className="presence-list">{allUsers.map(person=><div className="presence-user" key={person.profile_id}><span className={`presence-dot ${person.is_online?'online':'offline'}`}/><div><b>{person.full_name}</b><small>{person.job_title} · {person.role}</small></div><time>{person.is_online?'Online now':lastSeen(person.last_seen_at)}</time></div>)}{!loading&&!allUsers.length&&<p className="empty">No user accounts found.</p>}</div></section>
 }
 function PersonalAccount({user}:{user:Profile}){
   const [password,setPassword]=useState('');
