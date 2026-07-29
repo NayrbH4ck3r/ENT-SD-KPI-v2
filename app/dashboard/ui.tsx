@@ -1100,46 +1100,44 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 // Assignment group, State, Opened, Reported Time, Parent, Response Time,
 // Compliance Count, Resolution code, Proactive Case), plus the app-managed Remarks.
 function FullTicketTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:boolean;updateRemarks:(id:string,value:string)=>void}){
-  return <div className="ticket-table-wrap">
-    <table className="ticket-table">
+  return <div className="ticket-table-wrap ticket-compliance-wrap">
+    <table className="ticket-table ticket-compliance-table">
       <thead>
         <tr>
-          <th>Number</th><th>Created by</th><th>Channels</th><th>Configuration Item</th><th>Account</th>
-          <th>Classification</th><th>Category</th><th>Short Description</th><th>Assignment Group</th>
-          <th>State</th><th>Opened</th><th>Reported Time</th><th>Parent</th><th>Response Time</th>
-          <th>Compliance Count</th><th>Resolution Code</th><th>Proactive Case</th><th>Remarks</th>
+          <th>Ticket</th><th>Request details</th><th>Workflow &amp; compliance</th>
         </tr>
       </thead>
       <tbody>
         {rows.map(t => (
           <tr key={t.id}>
-            <td><b>{t.ticket_number}</b></td>
-            <td>{t.profiles?.full_name || 'My ticket'}</td>
-            <td>{t.channel || '—'}</td>
-            <td>{t.configuration_item || '—'}</td>
-            <td>{t.account_name || '—'}</td>
-            <td>{t.classification || '—'}</td>
-            <td>{t.category || '—'}</td>
-            <td>{t.short_description || '—'}</td>
-            <td>{t.assignment_group || '—'}</td>
-            <td>{t.ticket_state}</td>
-            <td>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
-            <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
-            <td>{t.parent_ticket || '—'}</td>
-            <td>{t.response_time || '—'}</td>
-            <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
-            <td>{t.resolution_code || '—'}</td>
-            <td>{t.proactive_case || '—'}</td>
             <td>
-              {admin ? (
-                <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}>
-                  <option value="For Validation">For Validation</option>
-                  <option value="Valid">Valid</option>
-                  <option value="Invalid">Invalid</option>
-                </select>
-              ) : (
-                t.remarks
-              )}
+              <div className="ticket-summary"><b>{t.ticket_number}</b><span>{t.profiles?.full_name || 'My ticket'}</span></div>
+              <div className="ticket-detail-grid">
+                <span><small>Channel</small>{t.channel || '—'}</span>
+                <span><small>Configuration item</small>{t.configuration_item || '—'}</span>
+                <span><small>Account</small>{t.account_name || '—'}</span>
+              </div>
+            </td>
+            <td>
+              <div className="ticket-detail-grid">
+                <span><small>Classification</small>{t.classification || '—'}</span>
+                <span><small>Category</small>{t.category || '—'}</span>
+                <span className="ticket-detail-wide"><small>Short description</small>{t.short_description || '—'}</span>
+                <span><small>Assignment group</small>{t.assignment_group || '—'}</span>
+              </div>
+            </td>
+            <td>
+              <div className="ticket-detail-grid">
+                <span><small>State</small>{t.ticket_state}</span>
+                <span><small>Opened</small>{t.opened_at ? new Date(t.opened_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</span>
+                <span><small>Reported time</small>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</span>
+                <span><small>Parent</small>{t.parent_ticket || '—'}</span>
+                <span><small>Response time</small>{t.response_time || '—'}</span>
+                <span className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}><small>Compliance count</small>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</span>
+                <span><small>Resolution code</small>{t.resolution_code || '—'}</span>
+                <span><small>Proactive case</small>{t.proactive_case || '—'}</span>
+                <span><small>Remarks</small>{admin ? <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}><option value="For Validation">For Validation</option><option value="Valid">Valid</option><option value="Invalid">Invalid</option></select> : t.remarks}</span>
+              </div>
             </td>
           </tr>
         ))}
