@@ -97,6 +97,32 @@
 .ticket-detail-grid select{width:100%;min-width:0;padding:6px 7px;font:inherit}
 @media(max-width:900px){.ticket-compliance-table th,.ticket-compliance-table td{padding:10px}.ticket-detail-grid{grid-template-columns:1fr;gap:8px}.ticket-detail-wide{grid-column:auto}}
 @media(max-width:620px){.ticket-compliance-table,.ticket-compliance-table thead,.ticket-compliance-table tbody,.ticket-compliance-table tr,.ticket-compliance-table th,.ticket-compliance-table td{display:block;width:100%}.ticket-compliance-table thead{display:none}.ticket-compliance-table tr{padding:14px;border-bottom:1px solid var(--line)}.ticket-compliance-table tr:last-child{border-bottom:0}.ticket-compliance-table td{padding:10px 0;border:0}.ticket-compliance-table td::before{display:block;margin-bottom:7px;color:#66758b;font-size:10px;font-weight:700;letter-spacing:.45px;text-transform:uppercase}.ticket-compliance-table td:nth-child(1)::before{content:'Ticket'}.ticket-compliance-table td:nth-child(2)::before{content:'Request details'}.ticket-compliance-table td:nth-child(3)::before{content:'Workflow & compliance'}}
+
+/* KPI contest workflow */
+.contest-page{display:grid;gap:18px}
+.contest-form{display:grid;gap:14px;max-width:720px}
+.contest-form label,.contest-card label{display:grid;gap:6px;color:#52627b;font-size:12px;font-weight:700}
+.contest-form input,.contest-form textarea,.contest-card textarea{width:100%;border:1px solid #d7e0ed;border-radius:8px;padding:10px 12px;background:#fff;color:#26344c;font:inherit}
+.contest-form textarea,.contest-card textarea{min-height:112px;resize:vertical}
+.contest-form .primary{width:max-content}
+.contest-list{display:grid;gap:12px}
+.contest-card{border:1px solid #e3eaf4;border-radius:10px;padding:15px;background:#fff}
+.contest-card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.contest-card-head>div{display:grid;gap:2px}.contest-card-head span{font-size:12px;color:#7a8799}
+.contest-card>p{margin:12px 0;color:#43536b;white-space:pre-wrap}
+.contest-status{font-size:11px;font-style:normal;font-weight:700;border-radius:999px;padding:4px 9px}.contest-status.pending{background:#fff5dc;color:#a97000}.contest-status.accepted{background:#e7f7ef;color:#14825d}.contest-status.declined{background:#fff0ec;color:#c85f32}
+.contest-response{margin-top:12px;padding:11px 12px;border-radius:8px;background:#f6f8fc}.contest-response small{color:#66758b;font-weight:700;text-transform:uppercase;letter-spacing:.35px}.contest-response p{margin:5px 0 0;color:#43536b;white-space:pre-wrap}
+.contest-actions{display:flex;gap:9px;margin-top:12px}.contest-actions button{min-width:132px}
+@media(max-width:620px){.contest-card-head{align-items:flex-start}.contest-actions{display:grid;grid-template-columns:1fr}.contest-actions button,.contest-form .primary{width:100%}}
+
+/* Header account menu: the initials beside the bell now own account actions. */
+.side-user>button:last-child{display:none}
+.header-right>.account-avatar-button{border:0;cursor:pointer;position:relative;z-index:1}
+.account-avatar-button:hover,.account-avatar-button:focus-visible{outline:3px solid #d6e4ff;outline-offset:2px}
+.account-avatar-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:120;display:grid;min-width:158px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 28px rgba(22,35,60,.16)}
+.account-avatar-menu button{border:0;border-radius:6px;padding:9px 10px;background:transparent;color:#40506a;text-align:left;cursor:pointer;font:600 12px 'DM Sans',sans-serif}
+.account-avatar-menu button:hover{background:#f2f6ff;color:#245ed5}.account-avatar-menu .account-avatar-logout{color:#c85f32}.account-avatar-menu .account-avatar-logout:hover{background:#fff1ed;color:#b94c23}
+@media(max-width:700px){.header-right>.account-avatar-button{display:inline-grid!important}}
 .calendar-day{min-height:104px;align-content:start;gap:6px}
 .cd-fields{display:grid;gap:3px;text-align:left;width:100%}
 .cd-scheduled{color:#2564bf;font-weight:600}
