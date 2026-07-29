@@ -123,6 +123,9 @@
 .account-avatar-menu button{border:0;border-radius:6px;padding:9px 10px;background:transparent;color:#40506a;text-align:left;cursor:pointer;font:600 12px 'DM Sans',sans-serif}
 .account-avatar-menu button:hover{background:#f2f6ff;color:#245ed5}.account-avatar-menu .account-avatar-logout{color:#c85f32}.account-avatar-menu .account-avatar-logout:hover{background:#fff1ed;color:#b94c23}
 @media(max-width:700px){.header-right>.account-avatar-button{display:inline-grid!important}}
+
+/* Admin live-presence panel */
+.presence-panel{margin-bottom:18px}.presence-total{display:inline-flex;align-items:center;gap:6px;color:#14825d;background:#e7f7ef;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700}.presence-total i,.presence-dot{width:8px;height:8px;border-radius:50%;background:#a7b2c2;display:inline-block}.presence-total i,.presence-dot.online{background:#1ba97c;box-shadow:0 0 0 3px #dff5eb}.presence-list{display:grid}.presence-user{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:9px;align-items:center;padding:11px 2px;border-bottom:1px solid #edf1f6}.presence-user:last-child{border-bottom:0}.presence-user>div{display:grid;gap:2px}.presence-user b{font-size:13px}.presence-user small,.presence-user time{font-size:11px;color:#7b8899}.presence-user time{text-align:right}.presence-dot.offline{background:#abb5c4}@media(max-width:620px){.presence-user{grid-template-columns:14px 1fr}.presence-user time{grid-column:2;text-align:left}}
 .calendar-day{min-height:104px;align-content:start;gap:6px}
 .cd-fields{display:grid;gap:3px;text-align:left;width:100%}
 .cd-scheduled{color:#2564bf;font-weight:600}
