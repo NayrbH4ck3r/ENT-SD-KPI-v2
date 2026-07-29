@@ -21,6 +21,7 @@ type AgentTeam={id:string;team_name:string;created_at:string};
 type AgentTeamMember={id:string;team_id:string;profile_id:string;profiles?:{full_name:string;job_title:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
 type AdminNotification={id:string;title:string;message:string;category:string;created_at:string;is_read:boolean};
+type KpiContest={id:string;profile_id:string;score_month:string;message:string;status:'Pending'|'Accepted'|'Declined';admin_response?:string|null;reviewed_at?:string|null;created_at:string;profiles?:{full_name:string}};
 type JobScore={id:string;profile_id:string;score_month:string;escalation_support_responsiveness?:number;service_level_responsiveness?:number;service_level_minutes?:number|null;reliability?:number;knowledge_check?:number;ticket_quality_resolution?:number;team_attendance_reliability?:number;coaching_monitoring_compliance?:number;ticket_handling_quality?:number;mttr?:number;kpi_score?:number;profiles?:{full_name:string;job_title:string}};
 // Per job-title metric list: [label, field key, weight label]. Field keys map 1:1 to columns
 // on kpi_scores (Service Desk Agent) or job_kpi_scores (everyone else).
@@ -203,7 +204,7 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays};
 }
 
-export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance,agentTeams,agentTeamMembers,notifications}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];notifications:AdminNotification[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
+export default function Dashboard({user,scores,jobScores,members,schedules,ticketRecords,exams,examQuestions,examQuestionsPublic,examAttempts,qaReviews,coachingLogs,attendance,agentTeams,agentTeamMembers,notifications,kpiContests}:{user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];notifications:AdminNotification[];kpiContests:KpiContest[]}) { const [tab,setTab]=useState('Overview'),[open,setOpen]=useState(false),[month,setMonth]=useState(new Date().toISOString().slice(0,7)); const router=useRouter();const role=user?.role||'standard';const isAdmin=role==='admin';const name=user?.full_name||'User';
  const [deviceMode,setDeviceMode]=useState<'mobile'|'desktop'>('desktop');
  useEffect(()=>{
    // Viewport and input capability are more reliable than browser-name detection:
@@ -213,8 +214,8 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
    sync();query.addEventListener('change',sync);window.addEventListener('orientationchange',sync);
    return ()=>{query.removeEventListener('change',sync);window.removeEventListener('orientationchange',sync)};
  },[]);
- useEffect(()=>{
-   if(!open) return;
+  useEffect(()=>{
+    if(!open) return;
    const dismiss=(event:PointerEvent)=>{
      const target=event.target as Element;
      if(!target.closest('.sidebar')&&!target.closest('.menu-btn')&&!target.closest('.mobile-tabbar .more')) setOpen(false);
@@ -222,8 +223,34 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
    const dismissOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape') setOpen(false)};
    document.addEventListener('pointerdown',dismiss);
    document.addEventListener('keydown',dismissOnEscape);
-   return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',dismissOnEscape)};
- },[open]);
+    return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',dismissOnEscape)};
+  },[open]);
+  useEffect(()=>{
+    const avatar=document.querySelector<HTMLElement>('.header-right > .avatar');
+    const host=avatar?.parentElement;
+    if(!avatar||!host) return;
+    avatar.classList.add('account-avatar-button');
+    avatar.tabIndex=0;
+    avatar.setAttribute('role','button');
+    avatar.setAttribute('aria-label','Open account menu');
+    let menu:HTMLDivElement|null=null;
+    const close=()=>{menu?.remove();menu=null;avatar.setAttribute('aria-expanded','false')};
+    const show=()=>{
+      if(menu){close();return;}
+      menu=document.createElement('div');
+      menu.className='account-avatar-menu';
+      const account=document.createElement('button');account.type='button';account.textContent='My account';
+      account.onclick=()=>{close();setTab('Account settings')};
+      const signOut=document.createElement('button');signOut.type='button';signOut.className='account-avatar-logout';signOut.textContent='Log out';
+      signOut.onclick=async()=>{await createClient().auth.signOut();router.replace('/login')};
+      menu.append(account,signOut);host.append(menu);avatar.setAttribute('aria-expanded','true');
+    };
+    const onClick=()=>show();
+    const onKeyDown=(event:KeyboardEvent)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();show()}};
+    const outside=(event:PointerEvent)=>{if(menu&&!host.contains(event.target as Node))close()};
+    avatar.addEventListener('click',onClick);avatar.addEventListener('keydown',onKeyDown);document.addEventListener('pointerdown',outside);
+    return ()=>{avatar.removeEventListener('click',onClick);avatar.removeEventListener('keydown',onKeyDown);document.removeEventListener('pointerdown',outside);close();avatar.classList.remove('account-avatar-button');avatar.removeAttribute('tabindex');avatar.removeAttribute('role');avatar.removeAttribute('aria-label')};
+  },[router]);
  const [takeExamId,setTakeExamId]=useState<string|null>(null);
  const [dismissedExamIds,setDismissedExamIds]=useState<string[]>([]);
  // Notification source: any published exam this agent hasn't completed yet.
@@ -236,10 +263,10 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
  async function logout(){await createClient().auth.signOut();router.replace('/login')}
  const notificationTab=(category:string)=>({
    'kpi-scorecard':'Overview','communication-qa':'Communication QA','coaching-log':'Communication QA',
-   'ticket-compliance':'Ticket compliance','ticket-monitoring':'Ticket monitoring','ticket-reported':'Ticket reported',
+   'ticket-compliance':'Ticket compliance','ticket-monitoring':'Ticket monitoring','ticket-reported':'Ticket reported','kpi-contest':'KPI contests','kpi-contest-submitted':'Contest my KPI','kpi-contest-result':'Contest my KPI',
    'exam':'Knowledge check','reliability':'Reliability'
  }[category]||'Overview');
- return <div className={`app-shell device-${deviceMode}`}><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Data Extraction'?'nav-active':''} onClick={()=>setTab('Data Extraction')} title="Data Extraction"><FileUp size={18}/><span className="side-text">Data Extraction</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><button type="button" className="side-account side-text" onClick={()=>{setTab('Account settings');setOpen(false)}} title="My account"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></button><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell notifications={notifications} pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])} onNavigate={category=>{setTab(notificationTab(category));setOpen(false)}}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} agentTeams={agentTeams} agentTeamMembers={agentTeamMembers} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main><nav className="mobile-tabbar" aria-label="Quick navigation"><button className={tab==='Overview'?'active':''} onClick={()=>setTab('Overview')}><LayoutDashboard size={19}/><span>Home</span></button><button className={tab==='Reliability'?'active':''} onClick={()=>setTab('Reliability')}><CheckCircle2 size={19}/><span>Reliability</span></button><button className={tab==='Ticket compliance'?'active':''} onClick={()=>setTab('Ticket compliance')}><TicketCheck size={19}/><span>Tickets</span></button><button className={tab==='Knowledge check'?'active':''} onClick={()=>setTab('Knowledge check')}><ClipboardCheck size={19}/><span>Knowledge</span></button><button className="more" onClick={()=>setOpen(true)}><Menu size={20}/><span>More</span></button></nav></div>
+ return <div className={`app-shell device-${deviceMode}`}><aside className={open?'sidebar open':'sidebar'}><div className="side-head"><div className="side-logo"><span>◈</span><span className="side-text"> ENT <i>KPI</i></span></div><button className="mobile-close" onClick={()=>setOpen(false)}><X/></button></div><p className="nav-label side-text">WORKSPACE</p><nav>{nav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav><p className="nav-label side-text">TICKET COMPLIANCE</p><nav>{ticketComplianceNav.map(([label,Icon])=><button key={label} className={tab===label?'nav-active':''} onClick={()=>{setTab(label);setOpen(false)}} title={label}><Icon size={18}/><span className="side-text">{label}</span></button>)}</nav>{!isAdmin&&<><p className="nav-label side-text">SUPPORT</p><nav><button className={tab==='Contest my KPI'?'nav-active':''} onClick={()=>{setTab('Contest my KPI');setOpen(false)}} title="Contest my KPI"><ClipboardCheck size={18}/><span className="side-text">Contest my KPI</span></button></nav></>}{isAdmin&&<><p className="nav-label side-text">ADMINISTRATION</p><nav><button className={tab==='All KPI Scorecards'?'nav-active':''} onClick={()=>setTab('All KPI Scorecards')} title="All KPI Scorecards"><ClipboardCheck size={18}/><span className="side-text">All KPI Scorecards</span></button><button className={tab==='KPI contests'?'nav-active':''} onClick={()=>setTab('KPI contests')} title="KPI contests"><ClipboardCheck size={18}/><span className="side-text">KPI contests</span></button><button className={tab==='Account settings'?'nav-active':''} onClick={()=>setTab('Account settings')} title="Account settings"><Users size={18}/><span className="side-text">Account settings</span></button><button className={tab==='Data Extraction'?'nav-active':''} onClick={()=>setTab('Data Extraction')} title="Data Extraction"><FileUp size={18}/><span className="side-text">Data Extraction</span></button></nav></>}<div className="side-user"><span className="avatar">{name.slice(0,2).toUpperCase()}</span><button type="button" className="side-account side-text" onClick={()=>{setTab('Account settings');setOpen(false)}} title="My account"><b>{name}</b><small>{user?.job_title||'ServiceDesk Agent'}</small></button><button onClick={logout}><LogOut size={17}/></button></div></aside><main className="workspace"><header><button className="menu-btn" onClick={()=>setOpen(true)}><Menu/></button><div><p className="crumb">SERVICE DESK / <b>{tab.toUpperCase()}</b></p><h1>{tab}</h1></div><div className="header-right"><div className="date"><CalendarDays size={16}/>{new Intl.DateTimeFormat('en-PH',{dateStyle:'full'}).format(new Date())}</div><ExamBell notifications={notifications} pendingExams={visiblePendingExams} onTake={(id)=>{setTakeExamId(id);setTab('Knowledge check')}} onLater={(id)=>setDismissedExamIds(d=>[...d,id])} onNavigate={category=>{setTab(notificationTab(category));setOpen(false)}}/><span className="avatar">{name.slice(0,2).toUpperCase()}</span></div></header>{tab==='Overview'?<Overview user={user} scores={scores} jobScores={jobScores} members={members} month={month} setMonth={setMonth}/>:<Workspace tab={tab} admin={isAdmin} user={user} scores={scores} jobScores={jobScores} members={members} schedules={schedules} ticketRecords={ticketRecords} exams={exams} examQuestions={examQuestions} examQuestionsPublic={examQuestionsPublic} examAttempts={examAttempts} qaReviews={qaReviews} coachingLogs={coachingLogs} attendance={attendance} agentTeams={agentTeams} agentTeamMembers={agentTeamMembers} kpiContests={kpiContests} takeExamId={takeExamId} setTakeExamId={setTakeExamId}/>}</main><nav className="mobile-tabbar" aria-label="Quick navigation"><button className={tab==='Overview'?'active':''} onClick={()=>setTab('Overview')}><LayoutDashboard size={19}/><span>Home</span></button><button className={tab==='Reliability'?'active':''} onClick={()=>setTab('Reliability')}><CheckCircle2 size={19}/><span>Reliability</span></button><button className={tab==='Ticket compliance'?'active':''} onClick={()=>setTab('Ticket compliance')}><TicketCheck size={19}/><span>Tickets</span></button><button className={tab==='Knowledge check'?'active':''} onClick={()=>setTab('Knowledge check')}><ClipboardCheck size={19}/><span>Knowledge</span></button><button className="more" onClick={()=>setOpen(true)}><Menu size={20}/><span>More</span></button></nav></div>
 }
 
 // Bell dropdown: shows every published exam the signed-in agent hasn't completed yet.
@@ -594,9 +621,11 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
     </div>
   </section>
 }
-function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];kpiContests:KpiContest[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
   if(p.tab==='Account settings')return <AccountSettings members={p.members} user={p.user}/>;
   if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
+  if(p.tab==='Contest my KPI')return !p.admin?<ContestMyKpi contests={p.kpiContests}/>:null;
+  if(p.tab==='KPI contests')return p.admin?<KpiContestReview contests={p.kpiContests}/>:null;
   if(p.tab==='Agent Ranking')return <AgentRankingWorkspace admin={p.admin} scores={p.scores} jobScores={p.jobScores} members={p.members} agentTeams={p.agentTeams} agentTeamMembers={p.agentTeamMembers}/>;
   if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;
   if(p.tab==='Reliability')return <ReliabilityHub admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;
@@ -607,6 +636,63 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
   if(p.tab==='Data Extraction')return <DataExtraction admin={p.admin} members={p.members} scores={p.scores} jobScores={p.jobScores}/>;
   return <KpiForm {...p}/>
+}
+
+function ContestMyKpi({contests}:{contests:KpiContest[]}){
+  const router=useRouter();
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [message,setMessage]=useState('');
+  const [saving,setSaving]=useState(false);
+  const [notice,setNotice]=useState('');
+  async function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    setSaving(true);setNotice('');
+    const {error}=await createClient().rpc('submit_kpi_contest',{p_score_month:`${month}-01`,p_message:message});
+    setSaving(false);
+    if(error){setNotice(error.message);return;}
+    setMessage('');setNotice('Your KPI contest was submitted to the administrators for review.');router.refresh();
+  }
+  return <div className="content contest-page">
+    <section className="panel contest-form-panel">
+      <div className="panel-head"><div><p className="eyebrow">KPI REVIEW REQUEST</p><h3>Contest my KPI</h3><p>Select the scorecard month and explain the item you would like an administrator to review.</p></div></div>
+      <form className="contest-form" onSubmit={submit}>
+        <label>Reporting month<input type="month" value={month} onChange={e=>setMonth(e.target.value)} required/></label>
+        <label>Message<textarea value={message} onChange={e=>setMessage(e.target.value)} placeholder="Explain the KPI result you are contesting and include any relevant details." minLength={5} maxLength={2000} required/></label>
+        <button className="primary" disabled={saving}>{saving?'Submitting…':'Submit KPI contest'}</button>
+      </form>
+      {notice&&<p className="form-message">{notice}</p>}
+    </section>
+    <section className="panel"><div className="panel-head"><div><h3>Your contest requests</h3><p>Accepted or declined results will also appear in your notifications.</p></div></div><ContestList contests={contests}/></section>
+  </div>
+}
+
+function KpiContestReview({contests}:{contests:KpiContest[]}){
+  const router=useRouter();
+  const [response,setResponse]=useState<Record<string,string>>({});
+  const [working,setWorking]=useState<string|null>(null);
+  const [notice,setNotice]=useState('');
+  async function review(contest:KpiContest,status:'Accepted'|'Declined'){
+    const text=(response[contest.id]||'').trim();
+    if(!text){setNotice('Add a response before accepting or declining this contest.');return;}
+    setWorking(contest.id);setNotice('');
+    const {error}=await createClient().rpc('review_kpi_contest',{p_contest_id:contest.id,p_status:status,p_response:text});
+    setWorking(null);
+    if(error){setNotice(error.message);return;}
+    setResponse(old=>({...old,[contest.id]:''}));setNotice(`Contest ${status.toLowerCase()} and the employee has been notified.`);router.refresh();
+  }
+  const pending=contests.filter(c=>c.status==='Pending');
+  const resolved=contests.filter(c=>c.status!=='Pending');
+  return <div className="content contest-page">
+    <section className="panel"><div className="panel-head"><div><p className="eyebrow">ADMIN REVIEW</p><h3>KPI contests</h3><p>{pending.length} request{pending.length===1?'':'s'} awaiting review.</p></div></div>
+      {notice&&<p className="form-message">{notice}</p>}
+      {pending.length?pending.map(c=><article className="contest-card" key={c.id}><div className="contest-card-head"><div><b>{c.profiles?.full_name||'Employee'}</b><span>{monthLabelFull(c.score_month.slice(0,7))}</span></div><em className="contest-status pending">Pending</em></div><p>{c.message}</p><label>Response to employee<textarea value={response[c.id]||''} onChange={e=>setResponse(old=>({...old,[c.id]:e.target.value}))} placeholder="Explain the review outcome and next steps." maxLength={2000}/></label><div className="contest-actions"><button className="primary" disabled={working===c.id} onClick={()=>void review(c,'Accepted')}>{working===c.id?'Saving…':'Accept contest'}</button><button className="secondary" disabled={working===c.id} onClick={()=>void review(c,'Declined')}>Decline contest</button></div></article>):<p className="empty">No KPI contests are waiting for review.</p>}
+    </section>
+    {resolved.length>0&&<section className="panel"><div className="panel-head"><div><h3>Reviewed contests</h3></div></div><ContestList contests={resolved} adminView/></section>}
+  </div>
+}
+
+function ContestList({contests,adminView=false}:{contests:KpiContest[];adminView?:boolean}){
+  return <div className="contest-list">{contests.length?contests.map(c=><article className="contest-card" key={c.id}><div className="contest-card-head"><div><b>{adminView&&c.profiles?.full_name?`${c.profiles.full_name} · `:''}{monthLabelFull(c.score_month.slice(0,7))}</b><span>Submitted {new Date(c.created_at).toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'})}</span></div><em className={`contest-status ${c.status.toLowerCase()}`}>{c.status}</em></div><p>{c.message}</p>{c.admin_response&&<div className="contest-response"><small>Administrator response</small><p>{c.admin_response}</p></div>}</article>):<p className="empty">You have not submitted any KPI contests.</p>}</div>
 }
 function Quarterly({scores}:{scores:RankRow[]}){const q=useMemo(()=>{const result:Record<string,number[]>={};scores.forEach(s=>{const d=new Date(s.score_month);const k=`${d.getFullYear()} Q${Math.floor(d.getMonth()/3)+1}`;(result[k]??=[]).push(s.kpi_score)});return Object.entries(result).map(([period,v])=>({period,score:v.reduce((a,b)=>a+b,0)/v.length,records:v.length}))},[scores]);return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Quarterly KPI review</h3><p>Average of published monthly scorecards</p></div></div><div className="data-table">{q.length?q.map(x=><div className="data-row" key={x.period}><b>{x.period}</b><span>{x.records} scorecards</span><strong>{pct(x.score)}</strong></div>):<p className="empty">No quarterly KPI records available yet.</p>}</div></section></div>} 
 function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[]}){
