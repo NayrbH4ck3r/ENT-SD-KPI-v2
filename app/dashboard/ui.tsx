@@ -2493,16 +2493,17 @@ function emptyUserRow():NewUserRow{return {full_name:'',job_title:'Service Desk 
 // switched via an internal toggle. Same underlying functions, one sidebar entry.
 function AccountSettings({members,user}:{members:Exclude<Profile,null>[];user:Profile}){
   if(user?.role!=='admin') return <PersonalAccount user={user}/>;
-  const [view,setView]=useState<'accounts'|'add'>('accounts');
+  const [view,setView]=useState<'accounts'|'presence'|'add'>('accounts');
   return <div className="content">
     <div className="template-toolbar">
       <div><p className="eyebrow">ADMINISTRATION</p><h2>Account settings</h2></div>
       <div style={{display:'flex',gap:8}}>
         <button type="button" className={`settings-tab-btn ${view==='accounts'?'active':''}`} onClick={()=>setView('accounts')}><Users size={14}/> Team accounts</button>
+        <button type="button" className={`settings-tab-btn ${view==='presence'?'active':''}`} onClick={()=>setView('presence')}><CheckCircle2 size={14}/> Active users</button>
         <button type="button" className={`settings-tab-btn ${view==='add'?'active':''}`} onClick={()=>setView('add')}><UserPlus size={14}/> Add team members</button>
       </div>
     </div>
-    {view==='accounts'?<><PresencePanel/><Accounts members={members} user={user}/></>:<AddUsersForm/>}
+    {view==='accounts'?<Accounts members={members} user={user}/>:view==='presence'?<PresencePanel/>:<AddUsersForm/>}
   </div>
 }
 type PresenceUser={profile_id:string;full_name:string;job_title:string;role:string;last_seen_at:string|null;is_online:boolean};
