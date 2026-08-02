@@ -2746,6 +2746,26 @@ function buildKpiGradeScorecardAoa(month:string, jobTitle:string, members:Exclud
   ];
 }
 
+type OverviewKpiRow={month:string;employee:string;kpiGrade:number};
+function buildServiceDeskOverview(months:string[], members:Exclude<Profile,null>[], scores:Score[]):{aoa:unknown[][];rows:OverviewKpiRow[]}{
+  const serviceDeskAgents=members.filter(m=>m.job_title==='Service Desk Agent');
+  const metricConfig=JOB_METRIC_CONFIG['Service Desk Agent'];
+  const rows=months.flatMap(month=>serviceDeskAgents.map(agent=>{
+    const raw=scores.find(score=>score.profile_id===agent.id&&score.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined;
+    const kpiGrade=raw?computeKpiGrade('Service Desk Agent',metricConfig,raw):null;
+    return kpiGrade!=null?{month,employee:agent.full_name,kpiGrade}:null;
+  }).filter((row):row is OverviewKpiRow=>row!=null)).sort((a,b)=>a.month.localeCompare(b.month)||a.kpiGrade-b.kpiGrade||a.employee.localeCompare(b.employee));
+
+  return {
+    aoa:[
+      ['SERVICE DESK AGENT — KPI GRADE OVERVIEW'],
+      ['Reporting Month','Employee','KPI Grade (1–5)'],
+      ...rows.map(row=>[monthLabelFull(row.month),row.employee,row.kpiGrade.toFixed(2)])
+    ],
+    rows
+  };
+}
+
 // Builds a quarterly grade view for one job title. The quarterly grade is the
 // average of available monthly grades, matching the Quarterly KPI screen.
 function buildQuarterlyGradeAoa(quarter:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
@@ -2820,41 +2840,54 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
 
       const wb=XLSX.utils.book_new();
 
-      for(const month of monthsToExport){
-        // One compact monthly sheet, with a separate section for each job title.
-        let aoa:unknown[][]=[];
-        activeJobTitles.forEach(jobTitle=>{
-          aoa=aoa.concat(buildJobTitleAoa(month,jobTitle,members,scores,jobScores));
-        });
-        const ws=XLSX.utils.aoa_to_sheet(aoa);
-        ws['!cols']=[{wch:26},{wch:18}];
-        const sheetName=monthShortLabel(month).replace(/[\\/?*\[\]:]/g,'').slice(0,31);
-        XLSX.utils.book_append_sheet(wb,ws,sheetName);
+      const overview=buildServiceDeskOverview(monthsToExport,members,scores);
+      const overviewWs=XLSX.utils.aoa_to_sheet(overview.aoa);
+      overviewWs['!cols']=[{wch:22},{wch:30},{wch:18}];
+      overviewWs['!rows']=[{hpt:24},{hpt:20}];
+      XLSX.utils.book_append_sheet(wb,overviewWs,'Overview');
 
+      for(const month of monthsToExport){
+        // One management-ready scorecard per month, grouped by job title.
         let scorecardAoa:unknown[][]=[];
         activeJobTitles.forEach(jobTitle=>{
           scorecardAoa=scorecardAoa.concat(buildKpiGradeScorecardAoa(month,jobTitle,members,scores,jobScores));
         });
         const scorecardWs=XLSX.utils.aoa_to_sheet(scorecardAoa);
         scorecardWs['!cols']=[{wch:26},...Array.from({length:6},()=>({wch:24})),{wch:18}];
+        scorecardWs['!rows']=scorecardAoa.map((row,index)=>({hpt:index===0||typeof row[0]==='string'&&String(row[0]).includes('KPI GRADE SCORECARD')?24:18}));
         const scorecardName=`${monthShortLabel(month)} Scorecard`.replace(/[\\/?*\[\]:]/g,'').slice(0,31);
         XLSX.utils.book_append_sheet(wb,scorecardWs,scorecardName);
       }
 
-      const quartersToExport=[...new Set(monthsToExport.map(getQuarterKey))].sort();
-      for(const quarter of quartersToExport){
-        let aoa:unknown[][]=[];
-        activeJobTitles.forEach(jobTitle=>{
-          aoa=aoa.concat(buildQuarterlyGradeAoa(quarter,jobTitle,members,scores,jobScores));
+      setMessage('Generating AI Mancom summary from the Service Desk Agent overview…');
+      try{
+        const response=await fetch('/api/admin/kpi-ai-report',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            reportingPeriod:range==='all'?'All selected months':monthLabelFull(singleMonth),
+            overviewRows:overview.rows
+          })
         });
-        const ws=XLSX.utils.aoa_to_sheet(aoa);
-        ws['!cols']=[{wch:26},{wch:14},{wch:14},{wch:14},{wch:25}];
-        XLSX.utils.book_append_sheet(wb,ws,quarter.replace('-',' ').slice(0,31));
+        const data=await response.json();
+        const reportText=response.ok?(data.report||'No AI summary was generated.'):`AI summary unavailable: ${data.error||'Unknown error'}`;
+        const reportWs=XLSX.utils.aoa_to_sheet([
+          ['AI MANCOM REPORT — SERVICE DESK AGENT KPI GRADE OVERVIEW'],
+          [],
+          ...reportText.split('\n').map((line:string)=>[line])
+        ]);
+        reportWs['!cols']=[{wch:120}];
+        reportWs['!rows']=[{hpt:24}];
+        XLSX.utils.book_append_sheet(wb,reportWs,'AI Mancom Report');
+      }catch{
+        const reportWs=XLSX.utils.aoa_to_sheet([['AI MANCOM REPORT — SERVICE DESK AGENT KPI GRADE OVERVIEW'],[],['AI summary unavailable. Please try exporting again.']]);
+        reportWs['!cols']=[{wch:120}];
+        XLSX.utils.book_append_sheet(wb,reportWs,'AI Mancom Report');
       }
 
       const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
       XLSX.writeFile(wb,filename);
-      setMessage(`Exported ${monthsToExport.length} monthly sheet(s), ${monthsToExport.length} KPI Grade Scorecard sheet(s), and ${quartersToExport.length} quarterly sheet(s) to "${filename}".`);
+      setMessage(`Exported the Service Desk Agent overview, AI Mancom report, and ${monthsToExport.length} KPI Grade Scorecard sheet(s) to "${filename}".`);
     }catch(err){
       setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
     }finally{
@@ -2864,7 +2897,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
 
   return <section className="panel">
     <div className="panel-head">
-      <div><h3>Export KPI data</h3><p>Export a clear KPI-grade view for monthly and quarterly reporting.</p></div>
+      <div><h3>Export KPI data</h3><p>Export Service Desk Agent KPI Grade Scorecards with a Mancom overview and AI summary.</p></div>
     </div>
     <div className="export-kpi-controls">
       <label className="field-label">Range
@@ -2879,7 +2912,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-    <p className="form-hint">Each monthly sheet lists employees by job title and shows only their KPI Grade (1–5). A KPI Grade Scorecard is also included for each month, showing only the 1–5 rating for every metric and the final KPI Grade. Each quarterly sheet shows the three monthly grades and the quarterly KPI grade average.</p>
+    <p className="form-hint">The workbook starts with an Overview of all Service Desk Agent KPI Grades, followed by an AI Mancom report generated only from that overview data. Monthly scorecards remain grouped by job title and show only metric ratings and KPI Grade.</p>
   </section>
 }
 // These Service Desk Agent metrics already have SQL triggers computing them from
