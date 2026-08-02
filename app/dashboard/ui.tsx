@@ -2799,41 +2799,15 @@ function buildQuarterlyGradeAoa(quarter:string, jobTitle:string, members:Exclude
 function monthShortLabel(monthKey:string):string{
   return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('en-PH',{month:'short',year:'numeric'});
 }
-
 function applyExecutiveReportStyle(XLSX:any, ws:Record<string,any>, overview=false){
   const range=XLSX.utils.decode_range(ws['!ref']||'A1');
-  const border={top:{style:'thin',color:{rgb:'D9E2F3'}},bottom:{style:'thin',color:{rgb:'D9E2F3'}},left:{style:'thin',color:{rgb:'D9E2F3'}},right:{style:'thin',color:{rgb:'D9E2F3'}}};
-  const titleStyle={font:{name:'Aptos Display',sz:13,bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'17365D'}},alignment:{horizontal:'left',vertical:'center'},border};
-  const headerStyle={font:{name:'Aptos',sz:10,bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'1F4E78'}},alignment:{horizontal:'center',vertical:'center',wrapText:true},border};
-  const dataStyle=(alternate:boolean)=>({font:{name:'Aptos',sz:10,color:{rgb:'1F2937'}},fill:{patternType:'solid',fgColor:{rgb:alternate?'F6F9FC':'FFFFFF'}},alignment:{vertical:'center'},border});
-  const gradeStyle=(grade:number)=>({font:{name:'Aptos',sz:10,bold:true,color:{rgb:grade<=2.5?'1F5E3B':grade<=3.5?'7F6000':'9C0006'}},fill:{patternType:'solid',fgColor:{rgb:grade<=1.5?'E2F0D9':grade<=2.5?'DDEBF7':grade<=3.5?'FFF2CC':'FCE4D6'}},alignment:{horizontal:'center',vertical:'center'},border});
-
-  ws['!merges']=ws['!merges']||[];
   ws['!rows']=ws['!rows']||[];
   for(let row=range.s.r;row<=range.e.r;row++){
     const firstCell=ws[XLSX.utils.encode_cell({r:row,c:0})];
     const firstValue=String(firstCell?.v??'');
     const isTitle=firstValue.includes('KPI GRADE')||firstValue.includes(' Q');
     const isHeader=firstValue==='Employee'||firstValue==='Reporting Month';
-    if(isTitle){
-      for(let col=0;col<=range.e.c;col++){
-        const cellRef=XLSX.utils.encode_cell({r:row,c:col});
-        if(!ws[cellRef]) ws[cellRef]={t:'s',v:''};
-        ws[cellRef].s=titleStyle;
-      }
-      ws['!merges'].push({s:{r:row,c:0},e:{r:row,c:range.e.c}});
-      ws['!rows'][row]={hpt:25};
-      continue;
-    }
-    for(let col=0;col<=range.e.c;col++){
-      const cellRef=XLSX.utils.encode_cell({r:row,c:col});
-      const cell=ws[cellRef];
-      if(!cell) continue;
-      if(isHeader){cell.s=headerStyle;continue;}
-      const numericValue=Number(cell.v);
-      cell.s=!Number.isNaN(numericValue)&&numericValue>=1&&numericValue<=5?gradeStyle(numericValue):dataStyle(row%2===0);
-    }
-    ws['!rows'][row]={hpt:isHeader?22:19};
+    ws['!rows'][row]={hpt:isTitle?25:isHeader?22:19};
   }
   if(overview) ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:1,c:0},e:range.e})};
   ws['!sheetViews']=[{showGridLines:false}];
@@ -2872,7 +2846,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
   async function handleExport(){
     setBusy(true);setMessage('Preparing workbook…');
     try{
-      const XLSX=await import('xlsx-js-style');
+      const XLSX=await import('xlsx');
       const monthsToExport = range==='all' ? allMonths : [singleMonth];
       if(!monthsToExport.length){setMessage('No KPI data available to export.');setBusy(false);return}
       if(!activeJobTitles.length){setMessage('No team members found to export.');setBusy(false);return}
