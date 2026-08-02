@@ -2716,39 +2716,26 @@ function buildJobTitleAoa(month:string, jobTitle:string, members:Exclude<Profile
   ];
 }
 
-/* ---------- KPI GRADE SCORECARD (matches SERVICE_DESK_AGENT_-_TEMPLATE.xlsx) ---------- */
-type SheetMerge={s:{r:number;c:number};e:{r:number;c:number}};
-type SheetBlock={aoa:unknown[][];merges:SheetMerge[];totalCols:number;rowCount:number};
-
-// One job title's scorecard block — Employee, then two columns per metric (Rating
-// Score 1-5, and Grade % or duration for time-based metrics), then KPI Score Grade
-// (%) and KPI Rating Grade (1–5). Mirrors the template's row/column layout exactly.
-function buildScorecardBlock(jobTitle:string, month:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):SheetBlock|null{
+// Builds the scorecard: for each metric — its 1-5 rating, its weight, and the
+// weighted score (rating × weight) that feeds the KPI Rating Grade — followed by
+// the overall KPI Score Grade (0-100%, from kpi_score) and KPI Rating Grade (1-5).
+function buildKpiGradeScorecardAoa(month:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
   const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
   const isSDA=jobTitle==='Service Desk Agent';
   const teamMembers=members.filter(m=>m.job_title===jobTitle);
-  if(!teamMembers.length) return null;
+  if(!teamMembers.length) return [];
 
   const built=teamMembers.map(m=>{
     const raw:Record<string,unknown>|undefined=isSDA
       ? (scores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined)
       : (jobScores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined);
     const kpiGrade=raw?computeKpiGrade(jobTitle,metricConfig,raw):null;
-    const kpiScore=raw?Number(raw.kpi_score??0):null;
-    const metricCells=metricConfig.flatMap(([,field])=>{
+    const kpiScore=raw?Number((raw as Record<string,unknown>).kpi_score??0):null;
+    const metricCells=metricConfig.flatMap(([,field,weightLabel])=>{
       const rating=raw?getMetricRating(jobTitle,field,raw):null;
-      const timeConf=TIME_BASED_FIELDS[field];
-      let valueCell:unknown='—';
-      if(raw){
-        if(timeConf){
-          const minutes=Number(raw[timeConf.minutesField]);
-          valueCell=!isNaN(minutes)?formatSecondsToDuration(minutes*60):'—';
-        }else{
-          const v=Number(raw[field]??NaN);
-          valueCell=!isNaN(v)?Math.round(v*100)/100:'—';
-        }
-      }
-      return [rating?rating.rating:'—', valueCell];
+      const weight=parseFloat(weightLabel)/100;
+      const weightedScore=rating?Math.round(rating.rating*weight*100)/100:'—';
+      return [rating?rating.rating:'—', weightLabel, weightedScore];
     });
     return {name:m.full_name,metricCells,kpiGrade,kpiScore};
   }).sort((a,b)=>{
@@ -2756,101 +2743,61 @@ function buildScorecardBlock(jobTitle:string, month:string, members:Exclude<Prof
     return ag!==bg?ag-bg:a.name.localeCompare(b.name);
   });
 
-  const totalCols=1+metricConfig.length*2+2;
-  const titleRow=[`${jobTitle.toUpperCase()} — KPI GRADE SCORECARD — ${monthLabelFull(month)}`];
-  const groupRow=['Employee',...metricConfig.flatMap(([label])=>[`${label} Grade`,'']),'KPI Score Grade',''];
-  const weightRow=['',...metricConfig.flatMap(([,,weightLabel])=>[weightLabel,'']),'100% weight',''];
-  const subHeaderRow=['',...metricConfig.flatMap(([label,field])=>{
-    const timeConf=TIME_BASED_FIELDS[field];
-    return [`${label} Rating Score (1-5)`, timeConf?`${label} Grade (00:00:00)`:`${label} Grade (%)`];
-  }),'KPI Score Grade (%)','KPI Rating Grade (1–5)'];
-  const dataRows=built.map(row=>[row.name,...row.metricCells,row.kpiScore!=null?Math.round(row.kpiScore*100)/100:'—',row.kpiGrade!=null?row.kpiGrade:'—']);
-
-  const aoa=[titleRow,groupRow,weightRow,subHeaderRow,...dataRows];
-  const merges:SheetMerge[]=[{s:{r:0,c:0},e:{r:0,c:totalCols-1}},{s:{r:1,c:0},e:{r:3,c:0}}];
-  let col=1;
-  metricConfig.forEach(()=>{
-    merges.push({s:{r:1,c:col},e:{r:1,c:col+1}});
-    merges.push({s:{r:2,c:col},e:{r:2,c:col+1}});
-    col+=2;
-  });
-  merges.push({s:{r:1,c:col},e:{r:1,c:col+1}});
-  merges.push({s:{r:2,c:col},e:{r:2,c:col+1}});
-
-  return {aoa,merges,totalCols,rowCount:aoa.length};
+  return [
+    [`${jobTitle.toUpperCase()} — KPI GRADE SCORECARD — ${monthLabelFull(month)}`],
+    ['Employee',...metricConfig.flatMap(([label])=>[`${label} Rating`,`${label} Weight`,`${label} Weighted Score`]),'KPI Score Grade (%)','KPI Rating Grade (1–5)'],
+    ...built.map(row=>[row.name,...row.metricCells,row.kpiScore!=null?row.kpiScore.toFixed(2):'—',row.kpiGrade!=null?row.kpiGrade.toFixed(2):'—']),
+    []
+  ];
 }
 
-// Stacks every job title's block vertically onto one worksheet for the month, each
-// separated by a blank row — same layout as the template, repeated per job title.
-function writeScorecardSheet(XLSX:any, month:string, jobTitles:string[], members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):Record<string,any>{
-  const ws:Record<string,any>={};
-  const allMerges:SheetMerge[]=[];
-  let rowOffset=0, maxCols=1, maxRow=0;
-  jobTitles.forEach(jobTitle=>{
-    const block=buildScorecardBlock(jobTitle,month,members,scores,jobScores);
-    if(!block) return;
-    XLSX.utils.sheet_add_aoa(ws,block.aoa,{origin:{r:rowOffset,c:0}});
-    block.merges.forEach(m=>allMerges.push({s:{r:m.s.r+rowOffset,c:m.s.c},e:{r:m.e.r+rowOffset,c:m.e.c}}));
-    maxCols=Math.max(maxCols,block.totalCols);
-    maxRow=rowOffset+block.rowCount-1;
-    rowOffset+=block.rowCount+2;
-  });
-  ws['!merges']=allMerges;
-  ws['!cols']=Array.from({length:maxCols},(_,i)=>({wch:i===0?30:24}));
-  ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:maxRow,c:maxCols-1}});
-  ws['!sheetViews']=[{showGridLines:false}];
-  return ws;
+type OverviewKpiRow={month:string;employee:string;kpiGrade:number};
+function buildServiceDeskOverview(months:string[], members:Exclude<Profile,null>[], scores:Score[]):{aoa:unknown[][];rows:OverviewKpiRow[]}{
+  const serviceDeskAgents=members.filter(m=>m.job_title==='Service Desk Agent');
+  const metricConfig=JOB_METRIC_CONFIG['Service Desk Agent'];
+  const rows=months.flatMap(month=>serviceDeskAgents.map(agent=>{
+    const raw=scores.find(score=>score.profile_id===agent.id&&score.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined;
+    const kpiGrade=raw?computeKpiGrade('Service Desk Agent',metricConfig,raw):null;
+    return kpiGrade!=null?{month,employee:agent.full_name,kpiGrade}:null;
+  }).filter((row):row is OverviewKpiRow=>row!=null)).sort((a,b)=>a.month.localeCompare(b.month)||a.kpiGrade-b.kpiGrade||a.employee.localeCompare(b.employee));
+
+  return {
+    aoa:[
+      ['SERVICE DESK AGENT — KPI GRADE OVERVIEW'],
+      ['Reporting Month','Employee','KPI Grade (1–5)'],
+      ...rows.map(row=>[monthLabelFull(row.month),row.employee,row.kpiGrade.toFixed(2)])
+    ],
+    rows
+  };
 }
 
-// One quarter's block: title row + Employee/Month1/Month2/Month3/Quarterly KPI Grade
-// header + data rows — same layout as the template's Quarterly tab.
-function buildQuarterlyBlock(quarter:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):SheetBlock|null{
+// Builds a quarterly grade view for one job title. The quarterly grade is the
+// average of available monthly grades, matching the Quarterly KPI screen.
+function buildQuarterlyGradeAoa(quarter:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
   const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
   const isSDA=jobTitle==='Service Desk Agent';
   const months=quarterMonths(quarter);
   const teamMembers=members.filter(m=>m.job_title===jobTitle);
-  if(!teamMembers.length) return null;
+  if(!teamMembers.length) return [];
 
-  const rows=teamMembers.map(m=>{
-    const byMonth=months.map(mo=>{
+  const built=teamMembers.map(m=>{
+    const byMonth=months.map(month=>{
       const raw:Record<string,unknown>|undefined=isSDA
-        ? (scores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===mo) as unknown as Record<string,unknown>|undefined)
-        : (jobScores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===mo) as unknown as Record<string,unknown>|undefined);
+        ? (scores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined)
+        : (jobScores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined);
       return raw?computeKpiGrade(jobTitle,metricConfig,raw):null;
     });
-    const grades=byMonth.filter((g):g is number=>g!=null);
-    const average=grades.length?Math.round((grades.reduce((a,b)=>a+b,0)/grades.length)*100)/100:null;
+    const grades=byMonth.filter((grade):grade is number=>grade!=null);
+    const average=grades.length?Math.round((grades.reduce((sum,grade)=>sum+grade,0)/grades.length)*100)/100:null;
     return {name:m.full_name,byMonth,average};
-  });
+  }).filter(row=>row.average!=null).sort((a,b)=>a.name.localeCompare(b.name));
 
-  const titleRow=[`${jobTitle.toUpperCase()} — ${quarter.replace('-',' ')}`,'','','',''];
-  const headerRow=['Employee',...months.map(monthLabel),'Quarterly KPI Grade'];
-  const dataRows=rows.map(r=>[r.name,...r.byMonth.map(g=>g!=null?g:'—'),r.average!=null?r.average:'—']);
-  const aoa=[titleRow,headerRow,...dataRows];
-  return {aoa,merges:[{s:{r:0,c:0},e:{r:0,c:4}}],totalCols:5,rowCount:aoa.length};
-}
-
-// Places quarter blocks two-per-row side by side (Q1 | Q2, then Q3 | Q4, ...) — same
-// arrangement as the template's Quarterly tab.
-function writeQuarterlySheet(XLSX:any, quarters:string[], jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):Record<string,any>{
-  const ws:Record<string,any>={};
-  const allMerges:SheetMerge[]=[];
-  let maxRow=0, maxCol=0;
-  quarters.forEach((quarter,i)=>{
-    const block=buildQuarterlyBlock(quarter,jobTitle,members,scores,jobScores);
-    if(!block) return;
-    const colOffset=(i%2)*6;
-    const rowOffset=Math.floor(i/2)*(block.rowCount+2);
-    XLSX.utils.sheet_add_aoa(ws,block.aoa,{origin:{r:rowOffset,c:colOffset}});
-    block.merges.forEach(m=>allMerges.push({s:{r:m.s.r+rowOffset,c:m.s.c+colOffset},e:{r:m.e.r+rowOffset,c:m.e.c+colOffset}}));
-    maxRow=Math.max(maxRow,rowOffset+block.rowCount-1);
-    maxCol=Math.max(maxCol,colOffset+block.totalCols-1);
-  });
-  ws['!merges']=allMerges;
-  ws['!cols']=[{wch:30},{wch:8},{wch:8},{wch:8},{wch:20},{wch:4},{wch:30},{wch:8},{wch:8},{wch:8},{wch:20}];
-  ws['!ref']=maxRow||maxCol?XLSX.utils.encode_range({s:{r:0,c:0},e:{r:maxRow,c:maxCol}}):'A1';
-  ws['!sheetViews']=[{showGridLines:false}];
-  return ws;
+  return [
+    [`${jobTitle.toUpperCase()} — ${quarter.replace('-',' ')}`],
+    ['Employee',...months.map(monthLabel),'Quarterly KPI Grade (1–5)'],
+    ...built.map(row=>[row.name,...row.byMonth.map(grade=>grade!=null?grade.toFixed(2):'—'),row.average!.toFixed(2)]),
+    []
+  ];
 }
 
 // Short, sheet-name-safe month label, e.g. "Jan 2026".
@@ -2901,35 +2848,54 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
   const jobTitleOrder=['Service Desk Agent','Sr. Service Desk Agent','Shift Supervisor','Head'];
   const activeJobTitles=useMemo(()=>jobTitleOrder.filter(jt=>members.some(m=>m.job_title===jt)),[members]);
 
-async function handleExport(){
-  setBusy(true);setMessage('Preparing workbook…');
-  try{
-    const XLSX=await import('xlsx');
-    const monthsToExport = range==='all' ? allMonths : [singleMonth];
-    if(!monthsToExport.length){setMessage('No KPI data available to export.');setBusy(false);return}
-    if(!activeJobTitles.length){setMessage('No team members found to export.');setBusy(false);return}
+  async function handleExport(){
+    setBusy(true);setMessage('Preparing workbook…');
+    try{
+      const XLSX=await import('xlsx');
+      const monthsToExport = range==='all' ? allMonths : [singleMonth];
+      if(!monthsToExport.length){setMessage('No KPI data available to export.');setBusy(false);return}
+      if(!activeJobTitles.length){setMessage('No team members found to export.');setBusy(false);return}
 
-    const wb=XLSX.utils.book_new();
+      const wb=XLSX.utils.book_new();
 
-    const quartersToExport=[...new Set(monthsToExport.map(getQuarterKey))].sort();
-    const quarterlyWs=writeQuarterlySheet(XLSX,quartersToExport,'Service Desk Agent',members,scores,jobScores);
-    XLSX.utils.book_append_sheet(wb,quarterlyWs,'Quarterly');
+      const overview=buildServiceDeskOverview(monthsToExport,members,scores);
+      const overviewWs=XLSX.utils.aoa_to_sheet(overview.aoa);
+      overviewWs['!cols']=[{wch:22},{wch:30},{wch:18}];
+      applyExecutiveReportStyle(XLSX,overviewWs,true);
+      XLSX.utils.book_append_sheet(wb,overviewWs,'Overview');
 
-    for(const month of monthsToExport){
-      const scorecardWs=writeScorecardSheet(XLSX,month,activeJobTitles,members,scores,jobScores);
-      const scorecardName=`${monthShortLabel(month)} Scorecard`.replace(/[\\/?*\[\]:]/g,'').slice(0,31);
-      XLSX.utils.book_append_sheet(wb,scorecardWs,scorecardName);
+      for(const month of monthsToExport){
+        // One management-ready scorecard per month, grouped by job title.
+        let scorecardAoa:unknown[][]=[];
+        activeJobTitles.forEach(jobTitle=>{
+          scorecardAoa=scorecardAoa.concat(buildKpiGradeScorecardAoa(month,jobTitle,members,scores,jobScores));
+        });
+        const scorecardWs=XLSX.utils.aoa_to_sheet(scorecardAoa);
+		scorecardWs['!cols']=[{wch:26},...Array.from({length:18},()=>({wch:16})),{wch:18},{wch:20}];
+        applyExecutiveReportStyle(XLSX,scorecardWs);
+        const scorecardName=`${monthShortLabel(month)} Scorecard`.replace(/[\\/?*\[\]:]/g,'').slice(0,31);
+        XLSX.utils.book_append_sheet(wb,scorecardWs,scorecardName);
+      }
+
+      const quartersToExport=[...new Set(monthsToExport.map(getQuarterKey))].sort();
+      let quarterlyAoa:unknown[][]=[];
+      quartersToExport.forEach(quarter=>{
+        quarterlyAoa=quarterlyAoa.concat(buildQuarterlyGradeAoa(quarter,'Service Desk Agent',members,scores,jobScores));
+      });
+      const quarterlyWs=XLSX.utils.aoa_to_sheet(quarterlyAoa);
+      quarterlyWs['!cols']=[{wch:30},{wch:14},{wch:14},{wch:14},{wch:25}];
+      applyExecutiveReportStyle(XLSX,quarterlyWs);
+      XLSX.utils.book_append_sheet(wb,quarterlyWs,'Quarterly KPI Data');
+
+      const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
+      XLSX.writeFile(wb,filename);
+      setMessage(`Exported the Service Desk Agent overview, Quarterly KPI Data, and ${monthsToExport.length} KPI Grade Scorecard sheet(s) to "${filename}".`);
+    }catch(err){
+      setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
+    }finally{
+      setBusy(false);
     }
-
-    const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
-    XLSX.writeFile(wb,filename);
-    setMessage(`Exported "Quarterly" and ${monthsToExport.length} monthly Scorecard sheet(s) to "${filename}", matching the SDA template format.`);
-  }catch(err){
-    setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
-  }finally{
-    setBusy(false);
   }
-}
 
   return <section className="panel">
     <div className="panel-head">
@@ -2948,7 +2914,8 @@ async function handleExport(){
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-	<p className="form-hint">Sheet "Quarterly" lists quarters side-by-side (matching the reference template), each with monthly KPI grades and a quarterly average. Each monthly "Scorecard" sheet shows, per job title, every metric's Rating Score (1–5), its weight, its Grade value (% or duration), plus the overall KPI Score Grade (%) and KPI Rating Grade (1–5).</p>
+	<p className="form-hint">The workbook starts with an Overview of all Service Desk Agent KPI Grades, followed by Quarterly KPI Data with monthly grades and a quarterly average. Monthly scorecards remain grouped by job title and now show each metric's rating, weight, and weighted score, plus the overall KPI Score Grade (%) and KPI Rating Grade.</p>  </section>
+}
 // These Service Desk Agent metrics already have SQL triggers computing them from
 // real data (attendance, tickets, exams, QA reviews). Letting the manual import
 // form also write to them causes exactly the drift bug we hit: whichever path
