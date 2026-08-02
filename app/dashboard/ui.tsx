@@ -2948,7 +2948,7 @@ async function handleExport(){
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-	<p className="form-hint">Sheet "Quarterly" lists quarters side-by-side (matching the reference template), each with monthly KPI grades and a quarterly average. Each monthly "Scorecard" sheet shows, per job title, every metric's Rating Score (1–5), its weight, its Grade value (% or duration), plus the overall KPI Score Grade (%) and KPI Rating Grade (1–5).</p>}
+	<p className="form-hint">Sheet "Quarterly" lists quarters side-by-side (matching the reference template), each with monthly KPI grades and a quarterly average. Each monthly "Scorecard" sheet shows, per job title, every metric's Rating Score (1–5), its weight, its Grade value (% or duration), plus the overall KPI Score Grade (%) and KPI Rating Grade (1–5).</p>
 // These Service Desk Agent metrics already have SQL triggers computing them from
 // real data (attendance, tickets, exams, QA reviews). Letting the manual import
 // form also write to them causes exactly the drift bug we hit: whichever path
