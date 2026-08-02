@@ -2716,6 +2716,36 @@ function buildJobTitleAoa(month:string, jobTitle:string, members:Exclude<Profile
   ];
 }
 
+// Builds a rating-only scorecard: no actual values, weights, or computations.
+function buildKpiGradeScorecardAoa(month:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
+  const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
+  const isSDA=jobTitle==='Service Desk Agent';
+  const teamMembers=members.filter(m=>m.job_title===jobTitle);
+  if(!teamMembers.length) return [];
+
+  const built=teamMembers.map(m=>{
+    const raw:Record<string,unknown>|undefined=isSDA
+      ? (scores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined)
+      : (jobScores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined);
+    const kpiGrade=raw?computeKpiGrade(jobTitle,metricConfig,raw):null;
+    const ratings=metricConfig.map(([,field])=>{
+      const rating=raw?getMetricRating(jobTitle,field,raw):null;
+      return rating?rating.rating:'—';
+    });
+    return {name:m.full_name,ratings,kpiGrade};
+  }).sort((a,b)=>{
+    const ag=a.kpiGrade??Infinity, bg=b.kpiGrade??Infinity;
+    return ag!==bg?ag-bg:a.name.localeCompare(b.name);
+  });
+
+  return [
+    [`${jobTitle.toUpperCase()} — KPI GRADE SCORECARD — ${monthLabelFull(month)}`],
+    ['Employee',...metricConfig.map(([label])=>label),'KPI Grade (1–5)'],
+    ...built.map(row=>[row.name,...row.ratings,row.kpiGrade!=null?row.kpiGrade.toFixed(2):'—']),
+    []
+  ];
+}
+
 // Builds a quarterly grade view for one job title. The quarterly grade is the
 // average of available monthly grades, matching the Quarterly KPI screen.
 function buildQuarterlyGradeAoa(quarter:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
@@ -2800,6 +2830,15 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
         ws['!cols']=[{wch:26},{wch:18}];
         const sheetName=monthShortLabel(month).replace(/[\\/?*\[\]:]/g,'').slice(0,31);
         XLSX.utils.book_append_sheet(wb,ws,sheetName);
+
+        let scorecardAoa:unknown[][]=[];
+        activeJobTitles.forEach(jobTitle=>{
+          scorecardAoa=scorecardAoa.concat(buildKpiGradeScorecardAoa(month,jobTitle,members,scores,jobScores));
+        });
+        const scorecardWs=XLSX.utils.aoa_to_sheet(scorecardAoa);
+        scorecardWs['!cols']=[{wch:26},...Array.from({length:6},()=>({wch:24})),{wch:18}];
+        const scorecardName=`${monthShortLabel(month)} Scorecard`.replace(/[\\/?*\[\]:]/g,'').slice(0,31);
+        XLSX.utils.book_append_sheet(wb,scorecardWs,scorecardName);
       }
 
       const quartersToExport=[...new Set(monthsToExport.map(getQuarterKey))].sort();
@@ -2815,7 +2854,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
 
       const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
       XLSX.writeFile(wb,filename);
-      setMessage(`Exported ${monthsToExport.length} monthly sheet(s) and ${quartersToExport.length} quarterly sheet(s) to "${filename}".`);
+      setMessage(`Exported ${monthsToExport.length} monthly sheet(s), ${monthsToExport.length} KPI Grade Scorecard sheet(s), and ${quartersToExport.length} quarterly sheet(s) to "${filename}".`);
     }catch(err){
       setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
     }finally{
@@ -2840,7 +2879,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-    <p className="form-hint">Each monthly sheet lists employees by job title and shows only their KPI Grade (1–5). Each quarterly sheet shows the three monthly grades and the quarterly KPI grade average for the same job-title groups.</p>
+    <p className="form-hint">Each monthly sheet lists employees by job title and shows only their KPI Grade (1–5). A KPI Grade Scorecard is also included for each month, showing only the 1–5 rating for every metric and the final KPI Grade. Each quarterly sheet shows the three monthly grades and the quarterly KPI grade average.</p>
   </section>
 }
 // These Service Desk Agent metrics already have SQL triggers computing them from
