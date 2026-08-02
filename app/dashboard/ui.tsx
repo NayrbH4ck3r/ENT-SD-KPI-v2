@@ -2716,7 +2716,9 @@ function buildJobTitleAoa(month:string, jobTitle:string, members:Exclude<Profile
   ];
 }
 
-// Builds a rating-only scorecard: no actual values, weights, or computations.
+// Builds the scorecard: for each metric — its 1-5 rating, its weight, and the
+// weighted score (rating × weight) that feeds the KPI Rating Grade — followed by
+// the overall KPI Score Grade (0-100%, from kpi_score) and KPI Rating Grade (1-5).
 function buildKpiGradeScorecardAoa(month:string, jobTitle:string, members:Exclude<Profile,null>[], scores:Score[], jobScores:JobScore[]):unknown[][]{
   const metricConfig=JOB_METRIC_CONFIG[jobTitle]||JOB_METRIC_CONFIG['Service Desk Agent'];
   const isSDA=jobTitle==='Service Desk Agent';
@@ -2728,11 +2730,14 @@ function buildKpiGradeScorecardAoa(month:string, jobTitle:string, members:Exclud
       ? (scores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined)
       : (jobScores.find(s=>s.profile_id===m.id&&s.score_month?.slice(0,7)===month) as unknown as Record<string,unknown>|undefined);
     const kpiGrade=raw?computeKpiGrade(jobTitle,metricConfig,raw):null;
-    const ratings=metricConfig.map(([,field])=>{
+    const kpiScore=raw?Number((raw as Record<string,unknown>).kpi_score??0):null;
+    const metricCells=metricConfig.flatMap(([,field,weightLabel])=>{
       const rating=raw?getMetricRating(jobTitle,field,raw):null;
-      return rating?rating.rating:'—';
+      const weight=parseFloat(weightLabel)/100;
+      const weightedScore=rating?Math.round(rating.rating*weight*100)/100:'—';
+      return [rating?rating.rating:'—', weightLabel, weightedScore];
     });
-    return {name:m.full_name,ratings,kpiGrade};
+    return {name:m.full_name,metricCells,kpiGrade,kpiScore};
   }).sort((a,b)=>{
     const ag=a.kpiGrade??Infinity, bg=b.kpiGrade??Infinity;
     return ag!==bg?ag-bg:a.name.localeCompare(b.name);
@@ -2740,8 +2745,8 @@ function buildKpiGradeScorecardAoa(month:string, jobTitle:string, members:Exclud
 
   return [
     [`${jobTitle.toUpperCase()} — KPI GRADE SCORECARD — ${monthLabelFull(month)}`],
-    ['Employee',...metricConfig.map(([label])=>label),'KPI Grade (1–5)'],
-    ...built.map(row=>[row.name,...row.ratings,row.kpiGrade!=null?row.kpiGrade.toFixed(2):'—']),
+    ['Employee',...metricConfig.flatMap(([label])=>[`${label} Rating`,`${label} Weight`,`${label} Weighted Score`]),'KPI Score Grade (%)','KPI Rating Grade (1–5)'],
+    ...built.map(row=>[row.name,...row.metricCells,row.kpiScore!=null?row.kpiScore.toFixed(2):'—',row.kpiGrade!=null?row.kpiGrade.toFixed(2):'—']),
     []
   ];
 }
@@ -2866,7 +2871,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
           scorecardAoa=scorecardAoa.concat(buildKpiGradeScorecardAoa(month,jobTitle,members,scores,jobScores));
         });
         const scorecardWs=XLSX.utils.aoa_to_sheet(scorecardAoa);
-        scorecardWs['!cols']=[{wch:26},...Array.from({length:6},()=>({wch:24})),{wch:18}];
+		scorecardWs['!cols']=[{wch:26},...Array.from({length:18},()=>({wch:16})),{wch:18},{wch:20}];
         applyExecutiveReportStyle(XLSX,scorecardWs);
         const scorecardName=`${monthShortLabel(month)} Scorecard`.replace(/[\\/?*\[\]:]/g,'').slice(0,31);
         XLSX.utils.book_append_sheet(wb,scorecardWs,scorecardName);
@@ -2909,8 +2914,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-    <p className="form-hint">The workbook starts with an Overview of all Service Desk Agent KPI Grades, followed by Quarterly KPI Data with monthly grades and a quarterly average. Monthly scorecards remain grouped by job title and show only metric ratings and KPI Grade.</p>
-  </section>
+	<p className="form-hint">The workbook starts with an Overview of all Service Desk Agent KPI Grades, followed by Quarterly KPI Data with monthly grades and a quarterly average. Monthly scorecards remain grouped by job title and now show each metric's rating, weight, and weighted score, plus the overall KPI Score Grade (%) and KPI Rating Grade.</p>  </section>
 }
 // These Service Desk Agent metrics already have SQL triggers computing them from
 // real data (attendance, tickets, exams, QA reviews). Letting the manual import
