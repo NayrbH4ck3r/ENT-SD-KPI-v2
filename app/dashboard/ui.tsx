@@ -2800,6 +2800,45 @@ function monthShortLabel(monthKey:string):string{
   return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('en-PH',{month:'short',year:'numeric'});
 }
 
+function applyExecutiveReportStyle(XLSX:any, ws:Record<string,any>, overview=false){
+  const range=XLSX.utils.decode_range(ws['!ref']||'A1');
+  const border={top:{style:'thin',color:{rgb:'D9E2F3'}},bottom:{style:'thin',color:{rgb:'D9E2F3'}},left:{style:'thin',color:{rgb:'D9E2F3'}},right:{style:'thin',color:{rgb:'D9E2F3'}}};
+  const titleStyle={font:{name:'Aptos Display',sz:13,bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'17365D'}},alignment:{horizontal:'left',vertical:'center'},border};
+  const headerStyle={font:{name:'Aptos',sz:10,bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'1F4E78'}},alignment:{horizontal:'center',vertical:'center',wrapText:true},border};
+  const dataStyle=(alternate:boolean)=>({font:{name:'Aptos',sz:10,color:{rgb:'1F2937'}},fill:{patternType:'solid',fgColor:{rgb:alternate?'F6F9FC':'FFFFFF'}},alignment:{vertical:'center'},border});
+  const gradeStyle=(grade:number)=>({font:{name:'Aptos',sz:10,bold:true,color:{rgb:grade<=2.5?'1F5E3B':grade<=3.5?'7F6000':'9C0006'}},fill:{patternType:'solid',fgColor:{rgb:grade<=1.5?'E2F0D9':grade<=2.5?'DDEBF7':grade<=3.5?'FFF2CC':'FCE4D6'}},alignment:{horizontal:'center',vertical:'center'},border});
+
+  ws['!merges']=ws['!merges']||[];
+  ws['!rows']=ws['!rows']||[];
+  for(let row=range.s.r;row<=range.e.r;row++){
+    const firstCell=ws[XLSX.utils.encode_cell({r:row,c:0})];
+    const firstValue=String(firstCell?.v??'');
+    const isTitle=firstValue.includes('KPI GRADE')||firstValue.includes(' Q');
+    const isHeader=firstValue==='Employee'||firstValue==='Reporting Month';
+    if(isTitle){
+      for(let col=0;col<=range.e.c;col++){
+        const cellRef=XLSX.utils.encode_cell({r:row,c:col});
+        if(!ws[cellRef]) ws[cellRef]={t:'s',v:''};
+        ws[cellRef].s=titleStyle;
+      }
+      ws['!merges'].push({s:{r:row,c:0},e:{r:row,c:range.e.c}});
+      ws['!rows'][row]={hpt:25};
+      continue;
+    }
+    for(let col=0;col<=range.e.c;col++){
+      const cellRef=XLSX.utils.encode_cell({r:row,c:col});
+      const cell=ws[cellRef];
+      if(!cell) continue;
+      if(isHeader){cell.s=headerStyle;continue;}
+      const numericValue=Number(cell.v);
+      cell.s=!Number.isNaN(numericValue)&&numericValue>=1&&numericValue<=5?gradeStyle(numericValue):dataStyle(row%2===0);
+    }
+    ws['!rows'][row]={hpt:isHeader?22:19};
+  }
+  if(overview) ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:1,c:0},e:range.e})};
+  ws['!sheetViews']=[{showGridLines:false}];
+}
+
 // Combined admin page: Import KPI data (unchanged) and the new Export KPI data,
 // switched via an internal toggle under one "Data Extraction" sidebar entry.
 function DataExtraction({admin,members,scores,jobScores}:{admin:boolean;members:Exclude<Profile,null>[];scores:Score[];jobScores:JobScore[]}){
@@ -2833,7 +2872,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
   async function handleExport(){
     setBusy(true);setMessage('Preparing workbook…');
     try{
-      const XLSX=await import('xlsx');
+      const XLSX=await import('xlsx-js-style');
       const monthsToExport = range==='all' ? allMonths : [singleMonth];
       if(!monthsToExport.length){setMessage('No KPI data available to export.');setBusy(false);return}
       if(!activeJobTitles.length){setMessage('No team members found to export.');setBusy(false);return}
@@ -2843,7 +2882,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
       const overview=buildServiceDeskOverview(monthsToExport,members,scores);
       const overviewWs=XLSX.utils.aoa_to_sheet(overview.aoa);
       overviewWs['!cols']=[{wch:22},{wch:30},{wch:18}];
-      overviewWs['!rows']=[{hpt:24},{hpt:20}];
+      applyExecutiveReportStyle(XLSX,overviewWs,true);
       XLSX.utils.book_append_sheet(wb,overviewWs,'Overview');
 
       for(const month of monthsToExport){
@@ -2854,40 +2893,24 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
         });
         const scorecardWs=XLSX.utils.aoa_to_sheet(scorecardAoa);
         scorecardWs['!cols']=[{wch:26},...Array.from({length:6},()=>({wch:24})),{wch:18}];
-        scorecardWs['!rows']=scorecardAoa.map((row,index)=>({hpt:index===0||typeof row[0]==='string'&&String(row[0]).includes('KPI GRADE SCORECARD')?24:18}));
+        applyExecutiveReportStyle(XLSX,scorecardWs);
         const scorecardName=`${monthShortLabel(month)} Scorecard`.replace(/[\\/?*\[\]:]/g,'').slice(0,31);
         XLSX.utils.book_append_sheet(wb,scorecardWs,scorecardName);
       }
 
-      setMessage('Generating AI Mancom summary from the Service Desk Agent overview…');
-      try{
-        const response=await fetch('/api/admin/kpi-ai-report',{
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({
-            reportingPeriod:range==='all'?'All selected months':monthLabelFull(singleMonth),
-            overviewRows:overview.rows
-          })
-        });
-        const data=await response.json();
-        const reportText=response.ok?(data.report||'No AI summary was generated.'):`AI summary unavailable: ${data.error||'Unknown error'}`;
-        const reportWs=XLSX.utils.aoa_to_sheet([
-          ['AI MANCOM REPORT — SERVICE DESK AGENT KPI GRADE OVERVIEW'],
-          [],
-          ...reportText.split('\n').map((line:string)=>[line])
-        ]);
-        reportWs['!cols']=[{wch:120}];
-        reportWs['!rows']=[{hpt:24}];
-        XLSX.utils.book_append_sheet(wb,reportWs,'AI Mancom Report');
-      }catch{
-        const reportWs=XLSX.utils.aoa_to_sheet([['AI MANCOM REPORT — SERVICE DESK AGENT KPI GRADE OVERVIEW'],[],['AI summary unavailable. Please try exporting again.']]);
-        reportWs['!cols']=[{wch:120}];
-        XLSX.utils.book_append_sheet(wb,reportWs,'AI Mancom Report');
-      }
+      const quartersToExport=[...new Set(monthsToExport.map(getQuarterKey))].sort();
+      let quarterlyAoa:unknown[][]=[];
+      quartersToExport.forEach(quarter=>{
+        quarterlyAoa=quarterlyAoa.concat(buildQuarterlyGradeAoa(quarter,'Service Desk Agent',members,scores,jobScores));
+      });
+      const quarterlyWs=XLSX.utils.aoa_to_sheet(quarterlyAoa);
+      quarterlyWs['!cols']=[{wch:30},{wch:14},{wch:14},{wch:14},{wch:25}];
+      applyExecutiveReportStyle(XLSX,quarterlyWs);
+      XLSX.utils.book_append_sheet(wb,quarterlyWs,'Quarterly KPI Data');
 
       const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
       XLSX.writeFile(wb,filename);
-      setMessage(`Exported the Service Desk Agent overview, AI Mancom report, and ${monthsToExport.length} KPI Grade Scorecard sheet(s) to "${filename}".`);
+      setMessage(`Exported the Service Desk Agent overview, Quarterly KPI Data, and ${monthsToExport.length} KPI Grade Scorecard sheet(s) to "${filename}".`);
     }catch(err){
       setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
     }finally{
@@ -2897,7 +2920,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
 
   return <section className="panel">
     <div className="panel-head">
-      <div><h3>Export KPI data</h3><p>Export Service Desk Agent KPI Grade Scorecards with a Mancom overview and AI summary.</p></div>
+      <div><h3>Export KPI data</h3><p>Export Service Desk Agent KPI Grade Scorecards with overview and quarterly KPI data.</p></div>
     </div>
     <div className="export-kpi-controls">
       <label className="field-label">Range
@@ -2912,7 +2935,7 @@ function ExportKpiData({members,scores,jobScores}:{members:Exclude<Profile,null>
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-    <p className="form-hint">The workbook starts with an Overview of all Service Desk Agent KPI Grades, followed by an AI Mancom report generated only from that overview data. Monthly scorecards remain grouped by job title and show only metric ratings and KPI Grade.</p>
+    <p className="form-hint">The workbook starts with an Overview of all Service Desk Agent KPI Grades, followed by Quarterly KPI Data with monthly grades and a quarterly average. Monthly scorecards remain grouped by job title and show only metric ratings and KPI Grade.</p>
   </section>
 }
 // These Service Desk Agent metrics already have SQL triggers computing them from
