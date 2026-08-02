@@ -1,69 +1,58 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient as createServerClient } from '@/lib/supabase/server';
+import { NextResponse } from 'next/server';
 
-export async function POST(request: NextRequest) {
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
+type OverviewRow={month:string;employee:string;kpiGrade:number};
 
-  const { data: callerProfile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-  if (callerProfile?.role !== 'admin') return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
+export async function POST(request:Request){
+  try{
+    const body=await request.json() as {reportingPeriod?:string;overviewRows?:OverviewRow[]};
+    const overviewRows=Array.isArray(body.overviewRows)?body.overviewRows:[];
+    if(!overviewRows.length) return NextResponse.json({error:'No Service Desk Agent overview data is available for this report.'},{status:400});
 
-  if (!process.env.GROQ_API_KEY) {
-    return NextResponse.json(
-      { error: 'Server is missing GROQ_API_KEY. Add it to your environment variables (Vercel/​.env.local) and redeploy.' },
-      { status: 500 }
-    );
-  }
+    const apiKey=process.env.GROQ_API_KEY;
+    if(!apiKey) return NextResponse.json({error:'GROQ_API_KEY is not configured.'},{status:503});
 
-  let body: { month?: string; summary?: string };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
-  }
-  if (!body.month || !body.summary) {
-    return NextResponse.json({ error: 'Missing month or summary data.' }, { status: 400 });
-  }
+    const overview=overviewRows.map(row=>({
+      reporting_month:row.month,
+      employee:row.employee,
+      kpi_grade:Number(row.kpiGrade)
+    }));
+    const prompt=`Create a concise management committee (Mancom) report for the Service Desk Agent KPI Grade overview.
 
-  const prompt = `You are preparing a concise management committee (mancom) performance report for a ServiceDesk KPI monitoring system, for reporting month: ${body.month}.
+Reporting period: ${body.reportingPeriod||'Selected months'}
+Data source: the KPI Grade overview below. Use only this data. Do not invent operational causes, targets, or employee facts.
 
-Below is the raw KPI scorecard data for every team member, grouped by job title. Each line already includes the actual value, weight, 1-5 rating, and computed KPI score/grade — do not recompute or invent any numbers, only reference what is given:
+KPI Grade scale: lower is better (1 is best, 5 is worst).
 
-${body.summary}
+Write plain text, with these exact sections:
+EXECUTIVE SUMMARY
+TOP PERFORMERS
+WATCHLIST
+MANAGEMENT ACTIONS
 
-Write a clear, professional mancom report with these exact sections, in plain text (no markdown symbols like # or **):
-1. EXECUTIVE SUMMARY (2-3 sentences)
-2. TOP PERFORMERS (up to 3 per job title, with their KPI grade)
-3. NEEDS COACHING / AT RISK (anyone with KPI grade 4 or 5, or "No Data" — name the specific metric dragging them down)
-4. TRENDS & OBSERVATIONS PER JOB TITLE
-5. RECOMMENDATIONS FOR NEXT MONTH
+For top performers and watchlist, name employees only when directly supported by the data. Where multiple months exist, identify trends only when an employee has more than one record. Keep it suitable for an executive Excel worksheet.
 
-Stay strictly grounded in the data provided.`;
+Overview data:
+${JSON.stringify(overview)}`;
 
-  try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${process.env.GROQ_API_KEY}`
-      },
-      body: JSON.stringify({
-        // Check your Groq console for the model IDs currently available on your
-        // account — Groq's lineup changes; swap this if it's been renamed/retired.
-        model: 'llama-3.3-70b-versatile',
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.4,
-        max_tokens: 2000
+    const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:process.env.GROQ_MODEL||'llama-3.3-70b-versatile',
+        temperature:0.2,
+        messages:[
+          {role:'system',content:'You are a precise Service Desk performance analyst. Ground every statement in the provided KPI Grade overview.'},
+          {role:'user',content:prompt}
+        ]
       })
     });
-    const data = await res.json();
-    if (!res.ok) {
-      return NextResponse.json({ error: data?.error?.message || 'Groq request failed.' }, { status: 502 });
-    }
-    const report = data?.choices?.[0]?.message?.content || 'No report generated.';
-    return NextResponse.json({ report });
-  } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Groq request failed.' }, { status: 500 });
+    const data=await response.json() as {choices?:{message?:{content?:string}}[];error?:{message?:string}};
+    if(!response.ok) return NextResponse.json({error:data.error?.message||'Groq could not generate the report.'},{status:response.status});
+
+    const report=data.choices?.[0]?.message?.content?.trim();
+    if(!report) return NextResponse.json({error:'Groq returned an empty report.'},{status:502});
+    return NextResponse.json({report});
+  }catch{
+    return NextResponse.json({error:'Unable to generate the AI Mancom report.'},{status:500});
   }
 }
