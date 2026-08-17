@@ -2015,9 +2015,19 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
   const [saving,setSaving]=useState(false);
   const [justSaved,setJustSaved]=useState<ExamQuestion[]>([]); // optimistic, until parent props catch up
 
+  // Edit-in-place state for an existing saved question.
+  const [editingId,setEditingId]=useState<string|null>(null);
+  const [editValues,setEditValues]=useState<{question:string;choice_a:string;choice_b:string;choice_c:string;choice_d:string;correct_answer:string;points:number}|null>(null);
+  const [savingEdit,setSavingEdit]=useState(false);
+  // Optimistic edits, keyed by question id, applied on top of `questions`/`justSaved`
+  // until the parent's props catch up after router.refresh().
+  const [localUpdates,setLocalUpdates]=useState<Record<string,ExamQuestion>>({});
+
   // Merge server-confirmed questions with anything we just saved that the parent
-  // hasn't refreshed into props yet (deduped by id once it does).
-  const allQuestions = [...questions, ...justSaved.filter(js=>!questions.some(q=>q.id===js.id))];
+  // hasn't refreshed into props yet (deduped by id once it does), then apply any
+  // in-flight edits on top.
+  const allQuestions = [...questions, ...justSaved.filter(js=>!questions.some(q=>q.id===js.id))]
+    .map(q=>localUpdates[q.id]||q);
   const totalPoints=allQuestions.reduce((s,q)=>s+(Number(q.points)||0),0);
   const draftPoints=draft.reduce((s,q)=>s+(Number(q.points)||0),0);
 
@@ -2039,8 +2049,6 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
     setDraft(d=>d.filter((_,i)=>i!==index));
   }
 
-  // Batch-saves every drafted question, then shows the confirmed rows immediately
-  // (rather than waiting on router.refresh() to update this component's props).
   async function saveQuestions(){
     if(!draft.length) return;
     setSaving(true);
@@ -2063,8 +2071,55 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
     setMessage(error?error.message:'Question removed.');
     if(!error){
       setJustSaved(j=>j.filter(q=>q.id!==id));
+      setLocalUpdates(u=>{const n={...u};delete n[id];return n});
+      if(editingId===id){setEditingId(null);setEditValues(null)}
       router.refresh();
     }
+  }
+
+  // Opens the edit form for a saved question, pre-filled with its current values.
+  function startEdit(q:ExamQuestion){
+    setMessage('');
+    const choices=[q.choices[0]||'',q.choices[1]||'',q.choices[2]||'',q.choices[3]||''];
+    const correctIndex=q.choices.indexOf(q.correct_answer);
+    const correctLetter=correctIndex>=0?['A','B','C','D'][correctIndex]:'A';
+    setEditingId(q.id);
+    setEditValues({question:q.question,choice_a:choices[0],choice_b:choices[1],choice_c:choices[2],choice_d:choices[3],correct_answer:correctLetter,points:q.points});
+  }
+
+  function cancelEdit(){
+    setEditingId(null);
+    setEditValues(null);
+  }
+
+  async function saveEdit(id:string){
+    if(!editValues) return;
+    const choices=[editValues.choice_a,editValues.choice_b,editValues.choice_c,editValues.choice_d].map(s=>s.trim()).filter(Boolean);
+    if(choices.length<2){setMessage('Enter at least two choices.');return}
+    const letterIndex=({A:0,B:1,C:2,D:3} as Record<string,number>)[editValues.correct_answer];
+    const correct_answer=letterIndex!=null?choices[letterIndex]:null;
+    if(!correct_answer){setMessage('Pick a correct answer that matches a filled-in choice.');return}
+    const questionText=editValues.question.trim();
+    if(!questionText){setMessage('Question text cannot be empty.');return}
+    const points=Number(editValues.points);
+    if(!points||points<1){setMessage('Points must be at least 1.');return}
+
+    setSavingEdit(true);
+    const {data,error}=await createClient().from('exam_questions')
+      .update({question:questionText,choices,correct_answer,points})
+      .eq('id',id)
+      .select()
+      .single();
+    setSavingEdit(false);
+    if(error){
+      setMessage(error.message);
+      return;
+    }
+    setMessage('Question updated.');
+    setLocalUpdates(u=>({...u,[id]:data as ExamQuestion}));
+    setEditingId(null);
+    setEditValues(null);
+    router.refresh();
   }
 
   return <section className="panel exam-builder">
@@ -2100,7 +2155,7 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
 
     {message&&<p className="form-message">{message}</p>}
 
-{draft.length>0&&<div style={{marginTop:16}}>
+    {draft.length>0&&<div style={{marginTop:16}}>
       <p className="calendar-controls-title">Drafted questions — not yet saved ({draftPoints} pt{draftPoints===1?'':'s'})</p>
       <div className="exam-question-list">
         {draft.map((q,i)=>
@@ -2123,17 +2178,51 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
     <div style={{marginTop:16}}>
       <p className="calendar-controls-title">Saved questions</p>
       {allQuestions.length?<div className="exam-question-list">
-        {allQuestions.map((q,i)=>
-          <div className="exam-question-card" key={q.id}>
+        {allQuestions.map((q,i)=>{
+          const isEditing=editingId===q.id;
+          return <div className={`exam-question-card ${isEditing?'draft':''}`} key={q.id}>
             <div className="exam-question-card-head">
               <span className="exam-question-num">Q{i+1}</span>
-              <span className="exam-question-points">{q.points} pt{q.points===1?'':'s'}</span>
+              {!isEditing&&<span className="exam-question-points">{q.points} pt{q.points===1?'':'s'}</span>}
             </div>
-            <p className="exam-question-text">{q.question}</p>
-            <QuestionChoices choices={q.choices} correct={q.correct_answer}/>
-            <button className="small-button" onClick={()=>removeQuestion(q.id)}>Remove</button>
+
+            {isEditing&&editValues ? <div style={{display:'grid',gap:10}}>
+              <label className="field-label">Question
+                <textarea value={editValues.question} onChange={e=>setEditValues(v=>v&&({...v,question:e.target.value}))}/>
+              </label>
+              <div className="exam-choices-block">
+                <p className="calendar-controls-title">Choices</p>
+                <div className="exam-choices-grid">
+                  <label className="field-label">A.<input value={editValues.choice_a} onChange={e=>setEditValues(v=>v&&({...v,choice_a:e.target.value}))}/></label>
+                  <label className="field-label">B.<input value={editValues.choice_b} onChange={e=>setEditValues(v=>v&&({...v,choice_b:e.target.value}))}/></label>
+                  <label className="field-label">C.<input value={editValues.choice_c} onChange={e=>setEditValues(v=>v&&({...v,choice_c:e.target.value}))}/></label>
+                  <label className="field-label">D.<input value={editValues.choice_d} onChange={e=>setEditValues(v=>v&&({...v,choice_d:e.target.value}))}/></label>
+                </div>
+              </div>
+              <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+                <label className="field-label exam-points-field">Points
+                  <input type="number" min="1" value={editValues.points} onChange={e=>setEditValues(v=>v&&({...v,points:Number(e.target.value)}))}/>
+                </label>
+                <label className="field-label exam-correct-answer">Correct answer
+                  <select value={editValues.correct_answer} onChange={e=>setEditValues(v=>v&&({...v,correct_answer:e.target.value}))}>
+                    <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+                  </select>
+                </label>
+              </div>
+              <div style={{display:'flex',gap:8}}>
+                <button type="button" className="primary compact" disabled={savingEdit} onClick={()=>saveEdit(q.id)}>{savingEdit?'Saving…':'Save changes'}</button>
+                <button type="button" className="small-button" onClick={cancelEdit}>Cancel</button>
+              </div>
+            </div> : <>
+              <p className="exam-question-text">{q.question}</p>
+              <QuestionChoices choices={q.choices} correct={q.correct_answer}/>
+              <div style={{display:'flex',gap:8}}>
+                <button type="button" className="small-button" onClick={()=>startEdit(q)}>Edit</button>
+                <button type="button" className="small-button" onClick={()=>removeQuestion(q.id)}>Remove</button>
+              </div>
+            </>}
           </div>
-        )}
+        })}
       </div>:<p className="empty">No questions saved yet. Add some above, then click "Save Questions".</p>}
     </div>
     <p className="form-hint">Exam Results Points — maximum score a team member can earn: {totalPoints}.</p>
