@@ -1909,7 +1909,10 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
 
   const allExams=[...exams,...justCreated.filter(je=>!exams.some(x=>x.id===je.id))]
     .filter(x=>!justDeletedIds.includes(x.id))
-    .map(x=>localExamUpdates[x.id]?{...x,...localExamUpdates[x.id]}:x);
+    .map(x=>{
+      const u=localExamUpdates[x.id];
+      return u?{...x,title:u.title,description:u.description??undefined}:x;
+    });
 
 async function add(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
