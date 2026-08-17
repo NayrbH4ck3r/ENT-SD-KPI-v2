@@ -1902,9 +1902,14 @@ function AdminExams({exams,examQuestions,examAttempts,user}:{exams:Exam[];examQu
   // on the SAME click — before router.refresh() has re-fetched exams from the server.
   const [justCreated,setJustCreated]=useState<Exam[]>([]);
   const [justDeletedIds,setJustDeletedIds]=useState<string[]>([]);
+  const [editingExamId,setEditingExamId]=useState<string|null>(null);
+  const [editExamValues,setEditExamValues]=useState<{title:string;description:string}|null>(null);
+  const [savingExamEdit,setSavingExamEdit]=useState(false);
+  const [localExamUpdates,setLocalExamUpdates]=useState<Record<string,{title:string;description:string|null}>>({});
 
   const allExams=[...exams,...justCreated.filter(je=>!exams.some(x=>x.id===je.id))]
-    .filter(x=>!justDeletedIds.includes(x.id));
+    .filter(x=>!justDeletedIds.includes(x.id))
+    .map(x=>localExamUpdates[x.id]?{...x,...localExamUpdates[x.id]}:x);
 
 async function add(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -1955,6 +1960,32 @@ async function add(e:FormEvent<HTMLFormElement>){
     if(activeExamId===examId) setActiveExamId(null);
     router.refresh();
   }
+  function startEditExam(x:Exam){
+    setMessage('');
+    setEditingExamId(x.id);
+    setEditExamValues({title:x.title,description:x.description||''});
+  }
+
+  function cancelEditExam(){
+    setEditingExamId(null);
+    setEditExamValues(null);
+  }
+
+  async function saveExamEdit(id:string){
+    if(!editExamValues) return;
+    const title=editExamValues.title.trim();
+    if(!title){setMessage('Exam title cannot be empty.');return}
+    setSavingExamEdit(true);
+    const description=editExamValues.description.trim()||null;
+    const {error}=await createClient().from('knowledge_exams').update({title,description}).eq('id',id);
+    setSavingExamEdit(false);
+    if(error){setMessage(error.message);return}
+    setMessage('Exam updated.');
+    setLocalExamUpdates(u=>({...u,[id]:{title,description}}));
+    setEditingExamId(null);
+    setEditExamValues(null);
+    router.refresh();
+  }
 
   const monthExams=allExams.filter(x=>x.exam_month?.slice(0,7)===month);
   const activeExam=allExams.find(x=>x.id===activeExamId);
@@ -1987,11 +2018,25 @@ async function add(e:FormEvent<HTMLFormElement>){
 								  <span className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</span>
 								  <span className="exam-card-questions">{qs.length} question{qs.length===1?'':'s'} · {totalPoints} pt{totalPoints===1?'':'s'}</span>
 								</div>
-								<h4>{x.title}</h4>
-								<p>{x.description||'No description'}</p>
+								{editingExamId===x.id&&editExamValues ? <div style={{display:'grid',gap:8}}>
+								  <label className="field-label">Title
+									<input value={editExamValues.title} onChange={e=>setEditExamValues(v=>v&&({...v,title:e.target.value}))}/>
+								  </label>
+								  <label className="field-label">Short description
+									<input value={editExamValues.description} onChange={e=>setEditExamValues(v=>v&&({...v,description:e.target.value}))}/>
+								  </label>
+								  <div style={{display:'flex',gap:8}}>
+									<button type="button" className="primary compact" disabled={savingExamEdit} onClick={()=>saveExamEdit(x.id)}>{savingExamEdit?'Saving…':'Save'}</button>
+									<button type="button" className="small-button" onClick={cancelEditExam}>Cancel</button>
+								  </div>
+								</div> : <>
+								  <h4>{x.title}</h4>
+								  <p>{x.description||'No description'}</p>
+								</>}
 								<div className="exam-card-meta"><Users size={13}/> {attempts.length} agent{attempts.length===1?'':'s'} completed</div>
 								<div className="exam-card-actions">
 								  <button className="small-button" onClick={()=>setActiveExamId(isActive?null:x.id)}>{isActive?'Close':'Manage questions'}</button>
+								  {editingExamId!==x.id&&<button className="small-button" onClick={()=>startEditExam(x)}>Edit</button>}
 								  <button className="small-button" onClick={()=>togglePublish(x.id,x.is_published)}>{x.is_published?'Unpublish':'Publish'}</button>
 								  <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
 								</div>
