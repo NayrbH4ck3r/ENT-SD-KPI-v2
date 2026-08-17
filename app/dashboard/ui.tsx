@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { Fragment, FormEvent, useEffect, useMemo, useState } from 'react';
 import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileDown, FileUp, LayoutDashboard, LogOut, Menu, Plus, ShieldCheck, TicketCheck, Trash2, Trophy, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
@@ -1975,13 +1975,14 @@ async function add(e:FormEvent<HTMLFormElement>){
 			  </form>
 			  <p className="exam-builder-hint">Creates the exam under <b>{monthLabelFull(month)}</b> — change the Reporting month above to create for a different month.</p>
 			  {message&&<p className="form-message">{message}</p>}
-			  <div className="exam-card-grid">
-							{monthExams.length?monthExams.map(x=>{
-							  const qs=examQuestions.filter(q=>q.exam_id===x.id);
-							  const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
-							  const attempts=examAttempts.filter(a=>a.exam_id===x.id);
-							  const isActive=x.id===activeExamId;
-							  return <article className={`exam-card ${isActive?'active':''}`} key={x.id}>
+			<div className="exam-card-grid">
+						  {monthExams.length?monthExams.map(x=>{
+							const qs=examQuestions.filter(q=>q.exam_id===x.id);
+							const totalPoints=qs.reduce((s,q)=>s+(Number(q.points)||0),0);
+							const attempts=examAttempts.filter(a=>a.exam_id===x.id);
+							const isActive=x.id===activeExamId;
+							return <Fragment key={x.id}>
+							  <article className={`exam-card ${isActive?'active':''}`}>
 								<div className="exam-card-top">
 								  <span className={x.is_published?'published':'draft'}>{x.is_published?'Published':'Draft'}</span>
 								  <span className="exam-card-questions">{qs.length} question{qs.length===1?'':'s'} · {totalPoints} pt{totalPoints===1?'':'s'}</span>
@@ -1995,8 +1996,10 @@ async function add(e:FormEvent<HTMLFormElement>){
 								  <button className="small-button" style={{color:'#c85f32',borderColor:'#f0b294'}} disabled={deletingId===x.id} onClick={()=>deleteExam(x.id,x.title)}>{deletingId===x.id?'Deleting…':'Delete'}</button>
 								</div>
 							  </article>
-							}):<p className="empty">No knowledge exams created for {monthLabelFull(month)} yet.</p>}
-						  </div>
+							  {attempts.length>0&&<ExamResultsCard exam={x} attempts={attempts} questions={qs}/>}
+							</Fragment>
+						  }):<p className="empty">No knowledge exams created for {monthLabelFull(month)} yet.</p>}
+						</div>
 				</section>
 				{activeExam&&<ExamBuilder exam={activeExam} questions={activeQuestions} attempts={activeAttempts}/>}
 			  </div>
@@ -2007,6 +2010,35 @@ function QuestionChoices({choices,correct}:{choices:string[];correct:string}){
   return <div className="exam-choice-pills">
     {choices.map((c,ci)=><span key={ci} className={`exam-choice-pill ${c===correct?'correct':''}`}>{String.fromCharCode(65+ci)}. {c}{c===correct?' ✓':''}</span>)}
   </div>
+}
+function ExamResultsCard({exam,attempts,questions}:{exam:Exam;attempts:ExamAttempt[];questions:ExamQuestion[]}){
+  const [expandedAttemptId,setExpandedAttemptId]=useState<string|null>(null);
+  return <article className="exam-card">
+    <div className="exam-card-top">
+      <span className="exam-card-questions" style={{fontWeight:700,color:'#2564bf'}}>AGENT RESULTS</span>
+      <span className="exam-card-questions">{attempts.length} agent{attempts.length===1?'':'s'}</span>
+    </div>
+    <h4 style={{fontSize:13,color:'#8c98aa',textTransform:'uppercase',letterSpacing:.4,margin:'0 0 6px'}}>{exam.title}</h4>
+    <div>
+      {attempts.map(a=>{
+        const isPerfect=a.score_percentage>=100;
+        const isOpen=expandedAttemptId===a.id;
+        return <div key={a.id} style={{borderTop:'1px solid #f0f3f7',padding:'10px 0'}}>
+          <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+            <b style={{flex:'1 1 120px',fontSize:13}}>{a.profiles?.full_name||'Agent'}</b>
+            <span style={{fontSize:11,color:'#77849a'}}>{new Date(a.completed_at).toLocaleString()}</span>
+          </div>
+          <div style={{display:'flex',alignItems:'center',gap:10,marginTop:4,flexWrap:'wrap'}}>
+            <strong className={a.score_percentage>=90?'published':'invalid'} style={{fontSize:12}}>{a.score_percentage}% ({a.earned_points}/{a.total_points})</strong>
+            {isPerfect
+              ? <span style={{fontSize:11,color:'#8c98aa'}}>Perfect score</span>
+              : <button type="button" className="small-button" onClick={()=>setExpandedAttemptId(isOpen?null:a.id)}>{isOpen?'Hide answers':'View answers'}</button>}
+          </div>
+          {isOpen&&!isPerfect&&<AgentAttemptReview attempt={a} questions={questions}/>}
+        </div>
+      })}
+    </div>
+  </article>
 }
 function AgentAttemptReview({attempt,questions}:{attempt:ExamAttempt;questions:ExamQuestion[]}){
   return <div className="exam-question-list" style={{marginTop:10}}>
