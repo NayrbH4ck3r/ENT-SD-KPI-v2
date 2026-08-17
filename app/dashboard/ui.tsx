@@ -2008,11 +2008,38 @@ function QuestionChoices({choices,correct}:{choices:string[];correct:string}){
     {choices.map((c,ci)=><span key={ci} className={`exam-choice-pill ${c===correct?'correct':''}`}>{String.fromCharCode(65+ci)}. {c}{c===correct?' ✓':''}</span>)}
   </div>
 }
+function AgentAttemptReview({attempt,questions}:{attempt:ExamAttempt;questions:ExamQuestion[]}){
+  return <div className="exam-question-list" style={{marginTop:10}}>
+    {questions.map((q,i)=>{
+      const given=attempt.answers?.[q.id];
+      const isCorrect=given===q.correct_answer;
+      return <div className="exam-question-card" style={{borderColor:isCorrect?'#b8e6cf':'#f0b8b8',background:isCorrect?'#fbfefc':'#fffaf9'}} key={q.id}>
+        <div className="exam-question-card-head">
+          <span className="exam-question-num">Q{i+1}</span>
+          <span className="exam-question-points" style={{background:isCorrect?'#e6f7f0':'#fff0f0',color:isCorrect?'#14825d':'#c24143'}}>{isCorrect?'Correct':'Incorrect'}</span>
+        </div>
+        <p className="exam-question-text">{q.question}</p>
+        <div className="exam-choice-pills">
+          {q.choices.map((c,ci)=>{
+            const isGiven=c===given;
+            const isAnswerKey=c===q.correct_answer;
+            const style=isGiven&&!isAnswerKey?{background:'#fff0f0',color:'#c24143',border:'1px solid #f0b8b8',fontWeight:700}:undefined;
+            return <span key={ci} className={`exam-choice-pill ${isAnswerKey?'correct':''}`} style={style}>
+              {String.fromCharCode(65+ci)}. {c}{isAnswerKey?' ✓ correct answer':''}{isGiven&&!isAnswerKey?' ✗ their answer':''}
+            </span>
+          })}
+        </div>
+        {given==null&&<p style={{fontSize:11,color:'#c24143',margin:'6px 0 0'}}>No answer recorded for this question.</p>}
+      </div>
+    })}
+  </div>
+}
 function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion[];attempts:ExamAttempt[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [draft,setDraft]=useState<DraftQuestion[]>([]);
   const [saving,setSaving]=useState(false);
+  const [expandedAttemptId,setExpandedAttemptId]=useState<string|null>(null);
   const [justSaved,setJustSaved]=useState<ExamQuestion[]>([]); // optimistic, until parent props catch up
 
   // Edit-in-place state for an existing saved question.
@@ -2226,11 +2253,25 @@ function ExamBuilder({exam,questions,attempts}:{exam:Exam;questions:ExamQuestion
       </div>:<p className="empty">No questions saved yet. Add some above, then click "Save Questions".</p>}
     </div>
     <p className="form-hint">Exam Results Points — maximum score a team member can earn: {totalPoints}.</p>
-    {attempts.length>0&&<div className="data-table" style={{marginTop:14}}>
-      <p className="calendar-controls-title">Agent results</p>
-      {attempts.map(a=><div className="data-row" key={a.id}><b>{a.profiles?.full_name||'Agent'}</b><span>{new Date(a.completed_at).toLocaleString()}</span><strong className={a.score_percentage>=90?'published':'invalid'}>{a.score_percentage}% ({a.earned_points}/{a.total_points})</strong></div>)}
-    </div>}
-  </section>
+	{attempts.length>0&&<div style={{marginTop:14}}>
+		  <p className="calendar-controls-title">Agent results</p>
+		  {attempts.map(a=>{
+			const isPerfect=a.score_percentage>=100;
+			const isOpen=expandedAttemptId===a.id;
+			return <div key={a.id} style={{borderBottom:'1px solid #f0f3f7',padding:'10px 2px'}}>
+			  <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+				<b style={{flex:'1 1 160px'}}>{a.profiles?.full_name||'Agent'}</b>
+				<span style={{fontSize:12,color:'#77849a'}}>{new Date(a.completed_at).toLocaleString()}</span>
+				<strong className={a.score_percentage>=90?'published':'invalid'}>{a.score_percentage}% ({a.earned_points}/{a.total_points})</strong>
+				{isPerfect
+				  ? <span style={{fontSize:11,color:'#8c98aa'}}>Perfect score</span>
+				  : <button type="button" className="small-button" onClick={()=>setExpandedAttemptId(isOpen?null:a.id)}>{isOpen?'Hide answers':'View answers'}</button>}
+			  </div>
+			  {isOpen&&!isPerfect&&<AgentAttemptReview attempt={a} questions={allQuestions}/>}
+			</div>
+		  })}
+		</div>}
+	  </section>
 }
 
 // Agent-facing list: shows every published exam, whether it's been completed, and lets
