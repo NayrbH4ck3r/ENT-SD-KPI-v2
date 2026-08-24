@@ -1232,20 +1232,28 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={responseRating!=null?`${responseRating} — ${RATING_LABELS[responseRating]} · Average across ${responseSeconds.length} ticket(s) with a recorded time`:`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
     </section>
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
-    {admin&&<>
-      <TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>
-      <div className="ticket-delete-controls">
-        <label className="field-label">Months to delete
-          <select multiple value={deleteMonths} onChange={event=>setDeleteMonths(Array.from(event.currentTarget.selectedOptions,option=>option.value))} disabled={deleting||busy}>
-            {availableDeleteMonths.map(value=><option key={value} value={value}>{value}</option>)}
-          </select>
-        </label>
-        <button type="button" className="small-button" onClick={deleteUploadedTickets} disabled={deleting||busy||deleteMonths.length===0}>
-          {deleting?'Deleting…':'Delete selected uploaded tickets'}
-        </button>
-        <small>Use Ctrl/Cmd-click to select multiple months. This permanently deletes the matching database tickets{agentId?' for the selected agent':''}.</small>
+    {admin&&<section className="ticket-management-panel">
+      <div className="ticket-management-head">
+        <div><p className="eyebrow">ADMINISTRATION</p><h3>Manage ticket uploads</h3><p>Upload a workbook or permanently remove uploaded tickets by reporting month.</p></div>
       </div>
-    </>}
+      <div className="ticket-management-grid">
+        <div className="ticket-management-upload">
+          <TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>
+        </div>
+        <div className="ticket-delete-controls">
+          <div className="ticket-delete-copy"><b>Delete uploaded tickets</b><small>Choose one or more months. This permanently deletes matching database tickets{agentId?' for the selected agent':''}.</small></div>
+          <label className="field-label">Months to delete
+            <select multiple value={deleteMonths} onChange={event=>setDeleteMonths(Array.from(event.currentTarget.selectedOptions,option=>option.value))} disabled={deleting||busy}>
+              {availableDeleteMonths.map(value=><option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <button type="button" className="small-button" onClick={deleteUploadedTickets} disabled={deleting||busy||deleteMonths.length===0}>
+            {deleting?'Deleting…':'Delete selected months'}
+          </button>
+          <small className="ticket-delete-help">Use Ctrl/Cmd-click to select multiple months.</small>
+        </div>
+      </div>
+    </section>}
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
