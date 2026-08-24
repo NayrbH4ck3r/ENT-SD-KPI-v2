@@ -477,8 +477,6 @@ header{position:relative;z-index:100}.header-right{position:relative;z-index:101
   .exam-taker-check{grid-column:1;grid-row:1}
 }
 
-.ticket-delete-controls{display:flex;align-items:center;gap:10px;margin:8px 0 14px}.ticket-delete-controls select{min-width:160px;min-height:80px}
-.ticket-delete-controls small{color:#748197;font-size:12px}
-.ticket-delete-controls .small-button{border-color:#e49b9b;background:#fff5f5;color:#b53e3e}
+.ticket-management-panel{margin:18px 0;padding:18px;border:1px solid #d8e3f2;border-radius:12px;background:linear-gradient(135deg,#fbfdff,#f4f8fd)}.ticket-management-head{margin-bottom:14px}.ticket-management-head h3{margin:2px 0 4px;color:#243854;font-size:16px}.ticket-management-head p:not(.eyebrow){margin:0;color:#748197;font-size:12px}.ticket-management-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);gap:16px;align-items:stretch}.ticket-management-upload .upload-attendance{height:100%;box-sizing:border-box;margin:0}.ticket-delete-controls{display:grid;grid-template-columns:minmax(150px,1fr) 170px;gap:10px 14px;align-items:end;padding:14px;border:1px solid #f0c9c9;border-radius:9px;background:#fffafa}.ticket-delete-controls select{width:100%;min-height:72px}.ticket-delete-copy{grid-column:1/-1;display:grid;gap:3px}.ticket-delete-copy b{color:#923838;font-size:13px}.ticket-delete-controls small{color:#748197;font-size:12px;line-height:1.35}.ticket-delete-controls .small-button{min-height:40px;border-color:#e49b9b;background:#fff5f5;color:#b53e3e}
 .ticket-delete-controls .small-button:disabled{opacity:.55;cursor:not-allowed}
-@media(max-width:700px){.ticket-delete-controls{align-items:flex-start;flex-direction:column}}
+@media(max-width:820px){.ticket-management-grid{grid-template-columns:1fr}.ticket-delete-controls{grid-template-columns:minmax(150px,1fr) 170px}}@media(max-width:500px){.ticket-management-panel{padding:14px}.ticket-delete-controls{grid-template-columns:1fr}.ticket-delete-controls .small-button{width:100%}.ticket-delete-help{grid-row:auto}}
