@@ -1,6 +1,10 @@
 import { createClient } from '@/lib/supabase/server';
 import Dashboard from './ui';
 
+// ServiceNow ticket numbers are case-insensitive identifiers. Remove all spacing
+// too, so legacy rows that differ only by an invisible space cannot display twice.
+const ticketKey = (value: unknown) => String(value ?? '').replace(/\s+/g, '').toUpperCase();
+
 async function fetchAllTicketRecords(supabase: Awaited<ReturnType<typeof createClient>>) {
   const pageSize = 1000;
   let all: any[] = [];
@@ -18,7 +22,10 @@ async function fetchAllTicketRecords(supabase: Awaited<ReturnType<typeof createC
     from += pageSize;
     if (all.length >= 20000) break;
   }
-  return all;
+  // Keep the newest row for each ticket number. This safeguards the dashboard
+  // against any legacy duplicate data while the database unique constraint
+  // prevents new duplicates.
+  return [...new Map(all.map(record => [ticketKey(record.ticket_number), record])).values()];
 }
 
 // NEW: schedules need the same treatment — .limit(40) was silently truncating
