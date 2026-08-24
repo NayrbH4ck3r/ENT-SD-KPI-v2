@@ -1040,7 +1040,8 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   // Ticket Reported: a blank Compliance Count is automatically compliant.
   const reportedCompliant=stateScoped.filter(t=>isBlankComplianceCount(t.compliance_count)).length;
   const reportedNonCompliant=total-reportedCompliant;
-  const reportedSum=reportedCompliant;
+  // Grade = (total tickets - compliance-tagged tickets) / total tickets.
+  const reportedSum=reportedNonCompliant;
   const reportedGrade=total>0?(reportedSum/total)*100:100;
 
   // Ticket Compliance grade: average of the Monitoring and Reported grades.
@@ -1185,7 +1186,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}${stateFilter?` · ${stateFilter}`:''}`} tone="blue"/>
       <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
       <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${monitoringSum} not compliant / ${total} created; ${invalidTagged} tagged as compliance`} tone="orange"/>
-      <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`${reportedSum} blank Compliance Count / ${total} created; ${reportedNonCompliant} non-compliant`} tone="orange"/>
+      <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`(${total} total created − ${reportedCompliant} compliance tagged) ÷ ${total}`} tone="orange"/>
       <Card title="Ticket compliance grade" value={pct(complianceGrade)} note={complianceRating!=null?`${complianceRating} — ${RATING_LABELS[complianceRating]} · Average of Monitoring and Reported grades`:'Average of Monitoring and Reported grades'} tone="green"/>
       <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={responseRating!=null?`${responseRating} — ${RATING_LABELS[responseRating]} · Average across ${responseSeconds.length} ticket(s) with a recorded time`:`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
     </section>
@@ -1376,8 +1377,8 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
   const compliantData=monthScoped.filter(t=>isBlankComplianceCount(t.compliance_count));
   const compliantCount=compliantData.length;
   const nonCompliantCount=total-compliantCount;
-  const sum=compliantCount;
-  // Ticket reported grade = compliant tickets / total tickets created
+  // Ticket reported grade = (total created - compliance tagged) / total created.
+  const sum=nonCompliantCount;
   const reported=total>0?(sum/total)*100:100;
 
   // Table only shows the tickets that actually qualify as compliant.
@@ -1386,8 +1387,8 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
   return <div className="content">
     <section className="ticket-kpis">
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="Compliant tickets" value={String(compliantCount)} note="Blank Compliance Count" tone="green"/>
-      <Card title="Ticket reported grade" value={pct(reported)} note={`${sum} compliant / ${total} created; ${nonCompliantCount} with a Compliance Count`} tone="purple"/>
+      <Card title="Total compliance tagged as compliant" value={String(compliantCount)} note="Blank Compliance Count" tone="green"/>
+      <Card title="Ticket reported grade" value={pct(reported)} note={`(${total} total created − ${compliantCount} compliance tagged) ÷ ${total}`} tone="purple"/>
     </section>
     {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
