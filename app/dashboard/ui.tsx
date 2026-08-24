@@ -110,6 +110,7 @@ function canonicalOpenState(raw:string):string|null{
 const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00 — 18:00','10:00 — 19:00','11:00 — 20:00','12:00 — 21:00','13:00 — 22:00','14:00 — 23:00','21:00 — 06:00','22:00 — 07:00','23:00 — 08:00'];
 const weekdayOptions=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
+const isBlankComplianceCount=(value?:string|null)=>!value?.trim();
 
 const RATING_LABELS: Record<number,string> = {1:'Exceptional',2:'Exceeds Expectation',3:'Meets Expectation',4:'Needs Improvement',5:'Unsatisfactory'};
 
@@ -739,7 +740,9 @@ function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;mem
           from+=pageSize;
           if(all.length>=20000) break;
         }
-        if(!cancelled){setRows(all);setLoading(false)}
+        // Do not render a ticket more than once if legacy duplicate rows exist.
+        const uniqueRows=[...new Map(all.map(ticket=>[ticket.ticket_number,ticket])).values()];
+        if(!cancelled){setRows(uniqueRows);setLoading(false)}
       }catch(err){
         if(!cancelled){setError(err instanceof Error?err.message:'Failed to load tickets.');setLoading(false)}
       }
@@ -1027,15 +1030,15 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const total=stateScoped.length;
   const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
 
-  // Ticket Monitoring grade: Total created - Invalid remarks = Sum; grade = Sum / Total.
-  // (Matches the formula used on the Ticket Monitoring tab, so both views agree.)
+  // Ticket Monitoring: a ticket tagged Invalid is compliant.
   const invalidTagged=stateScoped.filter(t=>t.remarks==='Invalid').length;
-  const monitoringSum=total-invalidTagged;
+  const monitoringSum=invalidTagged;
   const monitoringGrade=total>0?(monitoringSum/total)*100:100;
 
-  // Ticket Reported grade: Total created - No reported date/time = Sum; grade = Sum / Total.
-  const noReportedCount=stateScoped.filter(t=>!t.reported_at).length;
-  const reportedSum=total-noReportedCount;
+  // Ticket Reported: a blank Compliance Count is automatically compliant.
+  const reportedCompliant=stateScoped.filter(t=>isBlankComplianceCount(t.compliance_count)).length;
+  const reportedNonCompliant=total-reportedCompliant;
+  const reportedSum=reportedCompliant;
   const reportedGrade=total>0?(reportedSum/total)*100:100;
 
   // Ticket Compliance grade: average of the Monitoring and Reported grades.
@@ -1143,12 +1146,17 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
         return;
       }
 
-      const {error}=await createClient().from('ticket_compliance_records').upsert(records,{onConflict:'ticket_number'});
+      // A workbook can contain the same ticket more than once. Keep its last row so
+      // one upload can never create/display duplicate ticket records.
+      const uniqueRecords=[...new Map(records.map(record=>[record.ticket_number,record])).values()];
+      const duplicateCount=records.length-uniqueRecords.length;
+      const {error}=await createClient().from('ticket_compliance_records').upsert(uniqueRecords,{onConflict:'ticket_number'});
       if(error)throw error;
 
       const skipped=rows.length-records.length;
       setMessage(
-        `${records.length} of ${rows.length} ticket(s) imported successfully.`+
+        `${uniqueRecords.length} of ${rows.length} ticket(s) imported successfully.`+
+        (duplicateCount?` ${duplicateCount} duplicate ticket row(s) consolidated.`:'')+
         (skipped?` ${skipped} row(s) skipped (unmatched employee, missing ticket number, or missing opened date).`:'')
       );
       router.refresh();
@@ -1174,8 +1182,8 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 	<section className="ticket-kpis">
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}${stateFilter?` · ${stateFilter}`:''}`} tone="blue"/>
       <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
-      <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${total} created − ${invalidTagged} invalid = ${monitoringSum}`} tone="orange"/>
-      <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`${total} created − ${noReportedCount} no-reported = ${reportedSum}`} tone="orange"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${invalidTagged} Invalid tag(s) compliant / ${total} created`} tone="orange"/>
+      <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`${reportedSum} blank Compliance Count / ${total} created; ${reportedNonCompliant} non-compliant`} tone="orange"/>
       <Card title="Ticket compliance grade" value={pct(complianceGrade)} note={complianceRating!=null?`${complianceRating} — ${RATING_LABELS[complianceRating]} · Average of Monitoring and Reported grades`:'Average of Monitoring and Reported grades'} tone="green"/>
       <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={responseRating!=null?`${responseRating} — ${RATING_LABELS[responseRating]} · Average across ${responseSeconds.length} ticket(s) with a recorded time`:`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
     </section>
@@ -1234,7 +1242,7 @@ function FullTicketTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:b
                 <span><small>Reported time</small>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</span>
                 <span><small>Parent</small>{t.parent_ticket || '—'}</span>
                 <span><small>Response time</small>{t.response_time || '—'}</span>
-                <span className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}><small>Compliance count</small>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</span>
+                <span className={isBlankComplianceCount(t.compliance_count) ? 'tt-status-valid' : 'tt-status-invalid'}><small>Compliance count</small>{isBlankComplianceCount(t.compliance_count) ? 'Compliant' : `Non-compliant (${t.compliance_count})`}</span>
                 <span><small>Resolution code</small>{t.resolution_code || '—'}</span>
                 <span><small>Proactive case</small>{t.proactive_case || '—'}</span>
                 <span><small>Remarks</small>{admin ? <select value={t.remarks} onChange={e => updateRemarks(t.id, e.target.value)}><option value="For Validation">For Validation</option><option value="Valid">Valid</option><option value="Invalid">Invalid</option></select> : t.remarks}</span>
@@ -1264,9 +1272,9 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
   const total=monthScoped.length;
   const stillOpened=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
   const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
-  // Sum = Total tickets created - Invalid remarks
-  const sum=total-invalidTagged;
-  // Ticket monitoring grade = Sum / Total tickets created
+  // A ticket tagged Invalid counts as compliant for Ticket Monitoring.
+  const sum=invalidTagged;
+  // Ticket monitoring grade = Invalid-tagged tickets / total tickets created
   const monitoring=total>0?(sum/total)*100:100;
 
   // Table pool: every ticket tagged Invalid this month (optionally narrowed by state).
@@ -1284,7 +1292,7 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
       <Card title="Total invalid remarks" value={String(invalidTagged)} note="Tickets tagged Invalid on Ticket Compliance" tone="orange"/>
-      <Card title="Ticket monitoring grade" value={pct(monitoring)} note={`${total} created − ${invalidTagged} invalid = ${sum}, then ${sum} / ${total}`} tone="green"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoring)} note={`${invalidTagged} Invalid tag(s) compliant / ${total} created`} tone="green"/>
     </section>
 	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
 		{message&&<p className="form-message">{message}</p>}
@@ -1350,7 +1358,7 @@ function MonitoringTable({rows,admin,updateRemarks}:{rows:TicketRecord[];admin:b
 // compliance_count instead of ticket_state. No upload here; use Ticket Monitoring's
 // Ticket Compliance upload, which feeds this tab automatically.
 // TICKET REPORTED — every record for the month from the shared table, judged by
-// whether Reported Time was ever recorded. A blank Reported Time is tagged as
+// whether Compliance Count is blank. A blank Compliance Count is tagged as
 // Compliance. No upload here; use Ticket Compliance's upload, which feeds this
 // tab automatically.
 function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];ticketRecords:TicketRecord[]}){
@@ -1362,21 +1370,22 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
 
   const total=monthScoped.length;
-  // Tickets with no Reported Time value — tagged as Compliance.
-  const noReportedCount=monthScoped.filter(t=>!t.reported_at).length;
-  // Sum = Total tickets created - Total no-reported-date-and-time
-  const sum=total-noReportedCount;
-  // Ticket reported grade = Sum / Total tickets created
+  // A blank Compliance Count automatically means the ticket is compliant.
+  const compliantData=monthScoped.filter(t=>isBlankComplianceCount(t.compliance_count));
+  const compliantCount=compliantData.length;
+  const nonCompliantCount=total-compliantCount;
+  const sum=compliantCount;
+  // Ticket reported grade = compliant tickets / total tickets created
   const reported=total>0?(sum/total)*100:100;
 
-  // Table shows the tickets tagged Compliance (i.e. no Reported Time recorded).
-  const noReportedData=monthScoped.filter(t=>!t.reported_at);
+  // Table only shows the tickets that actually qualify as compliant.
+  const noReportedData=compliantData;
 
   return <div className="content">
     <section className="ticket-kpis">
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
-      <Card title="No reported date & time" value={String(noReportedCount)} note="Tag as Compliance" tone="green"/>
-      <Card title="Ticket reported grade" value={pct(reported)} note={`${total} created − ${noReportedCount} no-reported = ${sum}, then ${sum} / ${total}`} tone="purple"/>
+      <Card title="Compliant tickets" value={String(compliantCount)} note="Blank Compliance Count" tone="green"/>
+      <Card title="Ticket reported grade" value={pct(reported)} note={`${sum} compliant / ${total} created; ${nonCompliantCount} with a Compliance Count`} tone="purple"/>
     </section>
     {admin&&<p className="form-hint">Data comes from the Ticket Compliance upload on the Ticket Compliance tab — upload there to update this view.</p>}
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId}/>
@@ -1384,12 +1393,12 @@ function TicketReported({admin,user,members,ticketRecords}:{admin:boolean;user:P
       <div className="panel-head">
         <div>
           <h3>Ticket reported</h3>
-          <p>Tickets with no Reported Time value (tagged Compliance), for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
+          <p>Tickets with a blank Compliance Count (tagged Compliance), for {month}{agentId?` — ${members.find(m=>m.id===agentId)?.full_name}`:''}.</p>
         </div>
       </div>
       {noReportedData.length
         ? <ReportedTable rows={noReportedData}/>
-        : <p className="empty">No compliant tickets (blank Reported Time) found for {month}{agentId?` for the selected agent`:''}.</p>}
+        : <p className="empty">No compliant tickets (blank Compliance Count) found for {month}{agentId?` for the selected agent`:''}.</p>}
     </section>
   </div>
 }
@@ -1420,7 +1429,7 @@ function ReportedTable({rows}:{rows:TicketRecord[]}){
             <td>{t.reported_at ? new Date(t.reported_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
             <td>{t.parent_ticket || '—'}</td>
             <td>{t.response_time || '—'}</td>
-            <td className={t.compliance_count ? 'tt-status-invalid' : 'tt-status-valid'}>{t.compliance_count ? `Non-compliant (${t.compliance_count})` : 'Compliant'}</td>
+            <td className={isBlankComplianceCount(t.compliance_count) ? 'tt-status-valid' : 'tt-status-invalid'}>{isBlankComplianceCount(t.compliance_count) ? 'Compliant' : `Non-compliant (${t.compliance_count})`}</td>
             <td>{t.resolution_code || '—'}</td>
             <td>{t.proactive_case || '—'}</td>
           </tr>
