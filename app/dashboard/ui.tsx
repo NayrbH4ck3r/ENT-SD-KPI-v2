@@ -111,6 +111,7 @@ const shiftOptions=['06:00 — 15:00','07:00 — 16:00','08:00 — 17:00','09:00
 const weekdayOptions=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const pct=(v:number)=>`${Number(v??0).toFixed(1)}%`;
 const isBlankComplianceCount=(value?:string|null)=>!value?.trim();
+const normalizeTicketNumber=(value:unknown)=>String(value??'').replace(/\s+/g,'').toUpperCase();
 
 const RATING_LABELS: Record<number,string> = {1:'Exceptional',2:'Exceeds Expectation',3:'Meets Expectation',4:'Needs Improvement',5:'Unsatisfactory'};
 
@@ -741,7 +742,7 @@ function AllTicketsExplorer({admin,user,members}:{admin:boolean;user:Profile;mem
           if(all.length>=20000) break;
         }
         // Do not render a ticket more than once if legacy duplicate rows exist.
-        const uniqueRows=[...new Map(all.map(ticket=>[ticket.ticket_number,ticket])).values()];
+        const uniqueRows=[...new Map(all.map(ticket=>[normalizeTicketNumber(ticket.ticket_number),ticket])).values()];
         if(!cancelled){setRows(uniqueRows);setLoading(false)}
       }catch(err){
         if(!cancelled){setError(err instanceof Error?err.message:'Failed to load tickets.');setLoading(false)}
@@ -1109,7 +1110,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
         const name=String(getField(r,'Created by')||getField(r,'Employee')||getField(r,'Assigned to')||getField(r,'Name')||'');
         const excelWords=name?excelNameToWords(name):[];
         const found=findMemberMatch(excelWords,members);
-        const ticket_number=String(getField(r,'Number')||getField(r,'Ticket Number')||'').trim();
+        const ticket_number=normalizeTicketNumber(getField(r,'Number')||getField(r,'Ticket Number'));
         const opened_at=toISODateTime(getField(r,'Opened'));
         if(!found){noMatch++; if(name) unmatchedNames.add(name);}
         if(!ticket_number) noNumber++;
@@ -1149,7 +1150,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 
       // A workbook can contain the same ticket more than once. Keep its last row so
       // one upload can never create/display duplicate ticket records.
-      const uniqueRecords=[...new Map(records.map(record=>[record.ticket_number,record])).values()];
+      const uniqueRecords=[...new Map(records.map(record=>[normalizeTicketNumber(record.ticket_number),record])).values()];
       const duplicateCount=records.length-uniqueRecords.length;
       const {error}=await createClient().from('ticket_compliance_records').upsert(uniqueRecords,{onConflict:'ticket_number'});
       if(error)throw error;
