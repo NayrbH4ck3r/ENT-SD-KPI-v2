@@ -1013,6 +1013,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const router=useRouter();
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
+  const [deleting,setDeleting]=useState(false);
 
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
@@ -1062,6 +1063,25 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   async function updateRemarks(id:string,value:string){
     const {error}=await createClient().from('ticket_compliance_records').update({remarks:value}).eq('id',id);
     setMessage(error?error.message:`Remarks updated to "${value}".`);
+    if(!error)router.refresh();
+  }
+  async function deleteUploadedTickets(){
+    const agentName=agentId?members.find(member=>member.id===agentId)?.full_name:'all agents';
+    const scope=agentId?` for ${agentName}`:' for all agents';
+    if(!window.confirm(`Delete every uploaded ticket for ${month}${scope}? This cannot be undone.`))return;
+    const [year,monthNumber]=month.split('-').map(Number);
+    const nextMonth=`${monthNumber===12?year+1:year}-${String(monthNumber===12?1:monthNumber+1).padStart(2,'0')}`;
+    setDeleting(true);
+    setMessage('Deleting uploaded tickets…');
+    let request=createClient()
+      .from('ticket_compliance_records')
+      .delete()
+      .gte('opened_at',`${month}-01T00:00:00.000Z`)
+      .lt('opened_at',`${nextMonth}-01T00:00:00.000Z`);
+    if(agentId)request=request.eq('profile_id',agentId);
+    const {data,error}=await request.select('id');
+    setDeleting(false);
+    setMessage(error?error.message:`Deleted ${data?.length??0} uploaded ticket(s) for ${month}${scope}.`);
     if(!error)router.refresh();
   }
  function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,setMessage}:{members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;busy:boolean;setBusy:(v:boolean)=>void;message:string;setMessage:(v:string)=>void}){
@@ -1191,7 +1211,15 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={responseRating!=null?`${responseRating} — ${RATING_LABELS[responseRating]} · Average across ${responseSeconds.length} ticket(s) with a recorded time`:`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
     </section>
     <TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
-    {admin&&<TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>}
+    {admin&&<>
+      <TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>
+      <div className="ticket-delete-controls">
+        <button type="button" className="small-button" onClick={deleteUploadedTickets} disabled={deleting||busy||total===0}>
+          {deleting?'Deleting…':`Delete uploaded tickets for ${month}${agentId?' (selected agent)':''}`}
+        </button>
+        <small>This deletes all uploaded tickets in the selected month{agentId?' for the selected agent':''}.</small>
+      </div>
+    </>}
     {message&&<p className="form-message">{message}</p>}
     <section className="panel">
       <div className="panel-head">
