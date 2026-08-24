@@ -1187,8 +1187,15 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
       // one upload can never create/display duplicate ticket records.
       const uniqueRecords=[...new Map(records.map(record=>[normalizeTicketNumber(record.ticket_number),record])).values()];
       const duplicateCount=records.length-uniqueRecords.length;
-      const {error}=await createClient().from('ticket_compliance_records').upsert(uniqueRecords,{onConflict:'ticket_number'});
-      if(error)throw error;
+      // Smaller requests avoid Supabase statement timeouts on large workbooks.
+      // The database refreshes KPI values once per batch instead of once per ticket.
+      const uploadBatchSize=25;
+      for(let start=0;start<uniqueRecords.length;start+=uploadBatchSize){
+        const batch=uniqueRecords.slice(start,start+uploadBatchSize);
+        const {error}=await createClient().from('ticket_compliance_records').upsert(batch,{onConflict:'ticket_number'});
+        if(error)throw error;
+        if(uniqueRecords.length>uploadBatchSize)setMessage(`Importing tickets… ${Math.min(start+batch.length,uniqueRecords.length)} of ${uniqueRecords.length}.`);
+      }
 
       const skipped=rows.length-records.length;
       setMessage(
