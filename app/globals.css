@@ -476,3 +476,9 @@ header{position:relative;z-index:100}.header-right{position:relative;z-index:101
   .exam-taker-question-head .exam-question-points{grid-column:2}
   .exam-taker-check{grid-column:1;grid-row:1}
 }
+
+.ticket-delete-controls{display:flex;align-items:center;gap:10px;margin:8px 0 14px}
+.ticket-delete-controls small{color:#748197;font-size:12px}
+.ticket-delete-controls .small-button{border-color:#e49b9b;background:#fff5f5;color:#b53e3e}
+.ticket-delete-controls .small-button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:700px){.ticket-delete-controls{align-items:flex-start;flex-direction:column}}
