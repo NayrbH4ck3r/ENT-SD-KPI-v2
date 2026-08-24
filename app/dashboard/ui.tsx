@@ -1014,6 +1014,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [deleting,setDeleting]=useState(false);
+  const [deleteMonths,setDeleteMonths]=useState<string[]>([]);
 
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [agentId,setAgentId]=useState('');
@@ -1025,6 +1026,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   // Scoped to the selected reporting month, then narrowed further by ticket
   // state if one is selected. Month + Agent + State all apply together.
   const monthScoped=ownScoped.filter(t=>t.opened_at&&t.opened_at.slice(0,7)===month);
+  const availableDeleteMonths=[...new Set(ownScoped.map(t=>t.opened_at?.slice(0,7)).filter((value):value is string=>Boolean(value)))].sort().reverse();
   const stateScoped = stateFilter
     ? monthScoped.filter(t=>canonicalOpenState(t.ticket_state)===stateFilter)
     : monthScoped;
@@ -1068,21 +1070,33 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   async function deleteUploadedTickets(){
     const agentName=agentId?members.find(member=>member.id===agentId)?.full_name:'all agents';
     const scope=agentId?` for ${agentName}`:' for all agents';
-    if(!window.confirm(`Delete every uploaded ticket for ${month}${scope}? This cannot be undone.`))return;
-    const [year,monthNumber]=month.split('-').map(Number);
-    const nextMonth=`${monthNumber===12?year+1:year}-${String(monthNumber===12?1:monthNumber+1).padStart(2,'0')}`;
+    if(!deleteMonths.length){setMessage('Select at least one month to delete.');return;}
+    if(!window.confirm(`Delete every uploaded ticket for ${deleteMonths.join(', ')}${scope}? This cannot be undone.`))return;
     setDeleting(true);
     setMessage('Deleting uploaded tickets…');
-    let request=createClient()
-      .from('ticket_compliance_records')
-      .delete()
-      .gte('opened_at',`${month}-01T00:00:00.000Z`)
-      .lt('opened_at',`${nextMonth}-01T00:00:00.000Z`);
-    if(agentId)request=request.eq('profile_id',agentId);
-    const {data,error}=await request.select('id');
-    setDeleting(false);
-    setMessage(error?error.message:`Deleted ${data?.length??0} uploaded ticket(s) for ${month}${scope}.`);
-    if(!error)router.refresh();
+    let deleted=0;
+    try{
+      for(const deleteMonth of deleteMonths){
+        const [year,monthNumber]=deleteMonth.split('-').map(Number);
+        const nextMonth=`${monthNumber===12?year+1:year}-${String(monthNumber===12?1:monthNumber+1).padStart(2,'0')}`;
+        let request=createClient()
+          .from('ticket_compliance_records')
+          .delete()
+          .gte('opened_at',`${deleteMonth}-01T00:00:00.000Z`)
+          .lt('opened_at',`${nextMonth}-01T00:00:00.000Z`);
+        if(agentId)request=request.eq('profile_id',agentId);
+        const {data,error}=await request.select('id');
+        if(error)throw error;
+        deleted+=(data?.length??0);
+      }
+      setMessage(`Deleted ${deleted} uploaded ticket(s) for ${deleteMonths.join(', ')}${scope}.`);
+      setDeleteMonths([]);
+      router.refresh();
+    }catch(error){
+      setMessage(extractErrorMessage(error));
+    }finally{
+      setDeleting(false);
+    }
   }
  function TicketComplianceUpload({members,month,setMonth,busy,setBusy,message,setMessage}:{members:Exclude<Profile,null>[];month:string;setMonth:(v:string)=>void;busy:boolean;setBusy:(v:boolean)=>void;message:string;setMessage:(v:string)=>void}){
   const router=useRouter();
@@ -1214,10 +1228,15 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     {admin&&<>
       <TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>
       <div className="ticket-delete-controls">
-        <button type="button" className="small-button" onClick={deleteUploadedTickets} disabled={deleting||busy||total===0}>
-          {deleting?'Deleting…':`Delete uploaded tickets for ${month}${agentId?' (selected agent)':''}`}
+        <label className="field-label">Months to delete
+          <select multiple value={deleteMonths} onChange={event=>setDeleteMonths(Array.from(event.currentTarget.selectedOptions,option=>option.value))} disabled={deleting||busy}>
+            {availableDeleteMonths.map(value=><option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+        <button type="button" className="small-button" onClick={deleteUploadedTickets} disabled={deleting||busy||deleteMonths.length===0}>
+          {deleting?'Deleting…':'Delete selected uploaded tickets'}
         </button>
-        <small>This deletes all uploaded tickets in the selected month{agentId?' for the selected agent':''}.</small>
+        <small>Use Ctrl/Cmd-click to select multiple months. This permanently deletes the matching database tickets{agentId?' for the selected agent':''}.</small>
       </div>
     </>}
     {message&&<p className="form-message">{message}</p>}
