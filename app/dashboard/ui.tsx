@@ -1030,9 +1030,10 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
   const total=stateScoped.length;
   const stillOpened=stateScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
 
-  // Ticket Monitoring: a ticket tagged Invalid is compliant.
+  // Ticket Monitoring: tickets tagged Invalid are the compliance exceptions.
+  // Grade = (total tickets - Invalid tags) / total tickets.
   const invalidTagged=stateScoped.filter(t=>t.remarks==='Invalid').length;
-  const monitoringSum=invalidTagged;
+  const monitoringSum=total-invalidTagged;
   const monitoringGrade=total>0?(monitoringSum/total)*100:100;
 
   // Ticket Reported: a blank Compliance Count is automatically compliant.
@@ -1182,7 +1183,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
 	<section className="ticket-kpis">
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}${stateFilter?` · ${stateFilter}`:''}`} tone="blue"/>
       <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
-      <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${invalidTagged} Invalid tag(s) compliant / ${total} created`} tone="orange"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoringGrade)} note={`${monitoringSum} not compliant / ${total} created; ${invalidTagged} tagged as compliance`} tone="orange"/>
       <Card title="Ticket reported grade" value={pct(reportedGrade)} note={`${reportedSum} blank Compliance Count / ${total} created; ${reportedNonCompliant} non-compliant`} tone="orange"/>
       <Card title="Ticket compliance grade" value={pct(complianceGrade)} note={complianceRating!=null?`${complianceRating} — ${RATING_LABELS[complianceRating]} · Average of Monitoring and Reported grades`:'Average of Monitoring and Reported grades'} tone="green"/>
       <Card title="Response time" value={avgResponseSeconds!=null?formatSecondsToDuration(avgResponseSeconds):'—'} note={responseRating!=null?`${responseRating} — ${RATING_LABELS[responseRating]} · Average across ${responseSeconds.length} ticket(s) with a recorded time`:`Average across ${responseSeconds.length} ticket(s) with a recorded time`} tone="blue"/>
@@ -1272,9 +1273,9 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
   const total=monthScoped.length;
   const stillOpened=monthScoped.filter(t=>canonicalOpenState(t.ticket_state)!==null).length;
   const invalidTagged=monthScoped.filter(t=>t.remarks==='Invalid').length;
-  // A ticket tagged Invalid counts as compliant for Ticket Monitoring.
-  const sum=invalidTagged;
-  // Ticket monitoring grade = Invalid-tagged tickets / total tickets created
+  // Grade = tickets not tagged Invalid / total tickets created.
+  // Example: (132 total - 2 tagged as compliance) / 132 = 98.5%.
+  const sum=total-invalidTagged;
   const monitoring=total>0?(sum/total)*100:100;
 
   // Table pool: every ticket tagged Invalid this month (optionally narrowed by state).
@@ -1291,8 +1292,8 @@ function TicketMonitoring({admin,user,members,ticketRecords}:{admin:boolean;user
     <section className="ticket-kpis">
       <Card title="Total tickets created" value={String(total)} note={`Opened in ${month}`} tone="blue"/>
       <Card title="Total open tickets" value={String(stillOpened)} note="New, Open, Endorsed - FSM, In Progress, On Hold, Awaiting Client/3rd Party/FSM, PERMIT - TPMO/RTA/LGU, For Continuation" tone="purple"/>
-      <Card title="Total invalid remarks" value={String(invalidTagged)} note="Tickets tagged Invalid on Ticket Compliance" tone="orange"/>
-      <Card title="Ticket monitoring grade" value={pct(monitoring)} note={`${invalidTagged} Invalid tag(s) compliant / ${total} created`} tone="green"/>
+      <Card title="Total compliance tagged as Invalid" value={String(invalidTagged)} note="Tickets tagged Invalid on Ticket Compliance" tone="orange"/>
+      <Card title="Ticket monitoring grade" value={pct(monitoring)} note={`(${total} total created − ${invalidTagged} compliance tagged Invalid) ÷ ${total}`} tone="green"/>
     </section>
 	<TicketFilters admin={admin} members={members} month={month} setMonth={setMonth} agentId={agentId} setAgentId={setAgentId} stateFilter={stateFilter} setStateFilter={setStateFilter}/>
 		{message&&<p className="form-message">{message}</p>}
