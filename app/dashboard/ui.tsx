@@ -1215,11 +1215,11 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     }
   }
 
-  return <label className={`ticket-upload-dropzone${busy?' is-busy':''}`}>
-    <span className="ticket-upload-icon"><FileUp size={22}/></span>
-    <span className="ticket-upload-copy"><b>{busy?'Importing workbook…':'Upload Ticket Compliance workbook'}</b><small>Excel files only (.xlsx or .xls). Ticket number, employee, state, opened date, and compliance data are mapped automatically.</small></span>
-    <span className="ticket-upload-action">{busy?'Please wait':'Choose file'}</span>
-    <input className="ticket-upload-input" type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
+  return <label className={`ticket-upload-dropzone${busy?' is-busy':''}`} style={{display:'grid',gridTemplateColumns:'auto minmax(0, 1fr) auto',alignItems:'center',gap:16,width:'100%',minHeight:174,padding:22,border:'1.5px dashed #93b8ef',borderRadius:12,background:'linear-gradient(135deg,#edf5ff,#fafdff 60%)',cursor:busy?'wait':'pointer',position:'relative'}}>
+    <span className="ticket-upload-icon" style={{width:46,height:46,borderRadius:12,background:'#dceaff',color:'#1e62c5',display:'grid',placeItems:'center'}}><FileUp size={22}/></span>
+    <span className="ticket-upload-copy" style={{display:'grid',gap:5,minWidth:0}}><b style={{color:'#174c9d',fontSize:14,lineHeight:1.3}}>{busy?'Importing workbook…':'Upload Ticket Compliance workbook'}</b><small style={{color:'#6380a7',fontSize:11.5,lineHeight:1.5}}>Excel files only (.xlsx or .xls). Ticket number, employee, state, opened date, and compliance data are mapped automatically.</small></span>
+    <span className="ticket-upload-action" style={{border:'1px solid #2461bf',background:'#2868d9',color:'#fff',borderRadius:8,padding:'10px 13px',fontSize:12,fontWeight:800,whiteSpace:'nowrap'}}>{busy?'Please wait':'Choose file'}</span>
+    <input className="ticket-upload-input" style={{position:'absolute',width:1,height:1,opacity:0,pointerEvents:'none'}} type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
   </label>
 }
 
@@ -1241,8 +1241,8 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
         <div className="ticket-management-upload">
           <TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>
         </div>
-        <div className="ticket-delete-controls">
-          <div className="ticket-delete-copy"><span className="ticket-delete-icon"><Trash2 size={16}/></span><div><b>Delete uploaded tickets</b><small>Choose one or more months. This permanently deletes matching database tickets{agentId?' for the selected agent':''}.</small></div></div>
+        <div className="ticket-delete-controls" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:'13px 14px',padding:20,border:'1px solid #f0c7c7',borderRadius:12,background:'linear-gradient(145deg,#fffafa,#fff5f5)'}}>
+          <div className="ticket-delete-copy" style={{gridColumn:'1 / -1',display:'flex',alignItems:'flex-start',gap:10}}><span className="ticket-delete-icon" style={{width:30,height:30,flex:'0 0 30px',display:'grid',placeItems:'center',borderRadius:8,background:'#ffe4e4',color:'#bb3e3e'}}><Trash2 size={16}/></span><div style={{display:'grid',gap:4}}><b style={{color:'#a53434',fontSize:14}}>Delete uploaded tickets</b><small style={{color:'#8d6060',fontSize:11.5,lineHeight:1.5}}>Choose one or more months. This permanently deletes matching database tickets{agentId?' for the selected agent':''}.</small></div></div>
           <label className="field-label">Months to delete
             <select multiple value={deleteMonths} onChange={event=>setDeleteMonths(Array.from(event.currentTarget.selectedOptions,option=>option.value))} disabled={deleting||busy}>
               {availableDeleteMonths.map(value=><option key={value} value={value}>{value}</option>)}
