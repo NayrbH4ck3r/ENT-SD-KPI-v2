@@ -588,3 +588,12 @@ header{background:rgba(252,253,255,.92)}.crumb{color:#607797}.date{color:#4f6380
 @media (max-height:500px) and (orientation:landscape){
   header{position:relative}.mobile-tabbar{position:static;height:auto}.workspace,.content{padding-bottom:20px}.sidebar{padding-bottom:0}
 }
+
+/* Keep native month/year pickers inside their container on every phone browser. */
+@media (max-width:700px){
+  label.month-select,.month-select,.field-label{min-width:0;max-width:100%}
+  .month-select input[type="month"],.field-label input[type="month"],input[type="month"]{display:block;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box}
+  .month-select select{display:block;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .panel-head>div:first-child,.roster-title>div:first-child,.template-toolbar>div:first-child{min-width:0}
+  .panel-head .month-select,.roster-title .month-select{width:100%;margin:0}
+}
