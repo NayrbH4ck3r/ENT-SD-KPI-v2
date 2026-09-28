@@ -227,12 +227,15 @@ export default function Dashboard({user,scores,jobScores,members,schedules,ticke
    document.addEventListener('keydown',dismissOnEscape);
     return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',dismissOnEscape)};
   },[open]);
-  useEffect(()=>{
+ useEffect(()=>{
     const heartbeat=()=>void createClient().rpc('update_my_presence');
     heartbeat();
     const timer=window.setInterval(heartbeat,45000);
     document.addEventListener('visibilitychange',heartbeat);
     return ()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',heartbeat)};
+  },[]);
+  useEffect(()=>{
+    if('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(()=>undefined);
   },[]);
   useEffect(()=>{
     const avatar=document.querySelector<HTMLElement>('.header-right > .avatar');
@@ -1212,14 +1215,12 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     }
   }
 
-  return <div className="upload-attendance ticket-upload">
-    <FileUp/>
-    <div>
-      <b>Upload Ticket Compliance Excel</b>
-      <small>Mapped from: Number, Created by, State, Opened, Reported Time, Compliance Count, and other ticket columns.</small>
-    </div>
-    <input type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
-  </div>
+  return <label className={`ticket-upload-dropzone${busy?' is-busy':''}`}>
+    <span className="ticket-upload-icon"><FileUp size={22}/></span>
+    <span className="ticket-upload-copy"><b>{busy?'Importing workbook…':'Upload Ticket Compliance workbook'}</b><small>Excel files only (.xlsx or .xls). Ticket number, employee, state, opened date, and compliance data are mapped automatically.</small></span>
+    <span className="ticket-upload-action">{busy?'Please wait':'Choose file'}</span>
+    <input className="ticket-upload-input" type="file" accept=".xlsx,.xls" onChange={uploadExcel} disabled={busy}/>
+  </label>
 }
 
   return <div className="content">
@@ -1241,7 +1242,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
           <TicketComplianceUpload members={members} month={month} setMonth={setMonth} busy={busy} setBusy={setBusy} message={message} setMessage={setMessage}/>
         </div>
         <div className="ticket-delete-controls">
-          <div className="ticket-delete-copy"><b>Delete uploaded tickets</b><small>Choose one or more months. This permanently deletes matching database tickets{agentId?' for the selected agent':''}.</small></div>
+          <div className="ticket-delete-copy"><span className="ticket-delete-icon"><Trash2 size={16}/></span><div><b>Delete uploaded tickets</b><small>Choose one or more months. This permanently deletes matching database tickets{agentId?' for the selected agent':''}.</small></div></div>
           <label className="field-label">Months to delete
             <select multiple value={deleteMonths} onChange={event=>setDeleteMonths(Array.from(event.currentTarget.selectedOptions,option=>option.value))} disabled={deleting||busy}>
               {availableDeleteMonths.map(value=><option key={value} value={value}>{value}</option>)}
@@ -1250,7 +1251,7 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
           <button type="button" className="small-button" onClick={deleteUploadedTickets} disabled={deleting||busy||deleteMonths.length===0}>
             {deleting?'Deleting…':'Delete selected months'}
           </button>
-          <small className="ticket-delete-help">Use Ctrl/Cmd-click to select multiple months.</small>
+          <small className="ticket-delete-help">Tip: use Ctrl/Cmd-click to select multiple months.</small>
         </div>
       </div>
     </section>}
