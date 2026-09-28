@@ -16,7 +16,7 @@ type ExamQuestion={id:string;exam_id:string;question:string;choices:string[];cor
 type ExamQuestionPublic={id:string;exam_id:string;question:string;choices:string[];points:number};
 type ExamAttempt={id:string;exam_id:string;profile_id:string;earned_points:number;total_points:number;score_percentage:number;answers:Record<string,string>;completed_at:string;profiles?:{full_name:string}};
 type QaReview={id:string;profile_id:string;review_date:string;kpi_month?:string|null;channel:string;reference_number?:string;documentation:number;resolution:number;ticket_state:number;data_privacy:number;courtesy:number;remarks?:string;rubric_remarks?:Record<string,string>|null;total_score:number;profiles?:{full_name:string}};
-type CoachingLog={id:string;employee_id:string;qa_review_id?:string|null;coaching_date:string;performance_category:string;incident_observation?:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
+type CoachingLog={id:string;employee_id:string;qa_review_id?:string|null;coach_id?:string;head_id?:string|null;coaching_date:string;performance_category:string;incident_observation?:string;reality?:string;smart_goal?:string;action_plan?:string;wrap_up?:string;employee_acknowledged:boolean;profiles?:{full_name:string}};
 type AgentTeam={id:string;team_name:string;created_at:string};
 type AgentTeamMember={id:string;team_id:string;profile_id:string;profiles?:{full_name:string;job_title:string}};
 type Attendance={id:string;profile_id:string;work_date:string;login_at?:string|null;logout_at?:string|null;source_file?:string|null};
@@ -2687,10 +2687,10 @@ function QaEditorForm({user,members,qaReviews}:{user:Profile;members:Exclude<Pro
     ['Data Privacy','Security and privacy compliance; no sensitive information disclosed.','10%','data_privacy'],
     ['Courtesy','Courteous, professional communication without call avoidance.','10%','courtesy'],
   ];
-  const [profileId,setProfileId]=useState(''); const [reviewDate,setReviewDate]=useState(''); const [kpiMonth,setKpiMonth]=useState(new Date().toISOString().slice(0,7));
+  const [profileId,setProfileId]=useState(''); const [reviewDate,setReviewDate]=useState(''); const [selectedQaId,setSelectedQaId]=useState(''); const [kpiMonth,setKpiMonth]=useState(new Date().toISOString().slice(0,7));
   const [channel,setChannel]=useState('Phone'); const [reference,setReference]=useState('');
   const [scores,setScores]=useState([0,0,0,0,0]); const [rowRemarks,setRowRemarks]=useState(['','','','','']); const [remarks,setRemarks]=useState(''); const [message,setMessage]=useState('');
-  const saved=qaReviews.find(q=>q.profile_id===profileId&&q.review_date===reviewDate);
+  const saved=qaReviews.find(q=>q.id===selectedQaId)||qaReviews.find(q=>q.profile_id===profileId&&q.review_date===reviewDate);
   useEffect(()=>{
     if(saved){setKpiMonth((saved.kpi_month||saved.review_date).slice(0,7));setChannel(saved.channel||'Phone');setReference(saved.reference_number||'');setScores([saved.documentation,saved.resolution,saved.ticket_state,saved.data_privacy,saved.courtesy]);setRowRemarks(fields.map(([, , ,field])=>saved.rubric_remarks?.[field]||''));setRemarks(saved.remarks||'')}
     else {setChannel('Phone');setReference('');setScores([0,0,0,0,0]);setRowRemarks(['','','','','']);setRemarks('')}
@@ -2698,16 +2698,16 @@ function QaEditorForm({user,members,qaReviews}:{user:Profile;members:Exclude<Pro
   const total=scores.reduce((sum,value,index)=>sum+value*[.5,.2,.1,.1,.1][index],0);
   const ratingNumber=ratingCommunicationQA(total);
   const rating=[String(ratingNumber),RATING_LABELS[ratingNumber]];
-  function openSavedReview(review:QaReview){setProfileId(review.profile_id);setReviewDate(review.review_date);requestAnimationFrame(()=>formRef.current?.scrollIntoView({behavior:'smooth',block:'start'}));}
+  function openSavedReview(review:QaReview){setSelectedQaId(review.id);setProfileId(review.profile_id);setReviewDate(review.review_date);requestAnimationFrame(()=>formRef.current?.scrollIntoView({behavior:'smooth',block:'start'}));}
   async function save(e:FormEvent){e.preventDefault(); const rubric_remarks=Object.fromEntries(fields.map(([, , ,field],index)=>[field,rowRemarks[index].trim()])); const record={profile_id:profileId,reviewed_by:user?.id,review_date:reviewDate,kpi_month:`${kpiMonth}-01`,channel,reference_number:reference||null,documentation:scores[0],resolution:scores[1],ticket_state:scores[2],data_privacy:scores[3],courtesy:scores[4],rubric_remarks,remarks:remarks||null}; const client=createClient(); const {error}=saved?await client.from('communication_qa_reviews').update(record).eq('id',saved.id):await client.from('communication_qa_reviews').insert(record); setMessage(error?error.message:saved?'QA form updated.':'QA form saved.'); if(!error)router.refresh()}
-  return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA &amp; Coaching Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div><QaCompletionDashboard members={members} qaReviews={qaReviews} onSelectReview={openSavedReview}/><form ref={formRef} className="qa-paper enhanced-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta qa-meta-kpi"><label>Employee<select required value={profileId} onChange={e=>setProfileId(e.target.value)}><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>QA date<input required type="date" value={reviewDate} onChange={e=>setReviewDate(e.target.value)}/></label><label>KPI Matrix month<input required type="month" value={kpiMonth} onChange={e=>setKpiMonth(e.target.value)}/></label><label>Channel<select value={channel} onChange={e=>setChannel(e.target.value)}><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input value={reference} onChange={e=>setReference(e.target.value)}/></label></div><p className="form-hint">The QA score will reflect in the selected KPI Matrix month. Coaching records document follow-up only and do not change the KPI score.</p>{saved&&<p className="form-message">Loaded saved QA form. Changes will update this record.</p>}<div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria &amp; Description</b><b>Weight</b><b>Score</b><b>Remarks</b></div>{fields.map(([name,text,weight],index)=><div className="rubric-row" key={name}><b>{name}</b><p>{text}</p><span>{weight}</span><input required type="number" min="0" max="100" value={scores[index]} onChange={e=>setScores(old=>old.map((x,i)=>i===index?Number(e.target.value):x))}/><textarea value={rowRemarks[index]} onChange={e=>setRowRemarks(old=>old.map((value,i)=>i===index?e.target.value:value))} placeholder="Enter remarks" aria-label={`${name} remarks`}/></div>)}</div><div className="score-result"><div><small>TOTAL SCORE</small><strong>{total.toFixed(2)}%</strong></div><div><small>ACTUAL RATING SCORE</small><strong>{rating[0]} — {rating[1]}</strong></div><div className={total>=90?'pass':'fail'}><small>RESULT</small><strong>{total>=90?'PASS':'FOR COACHING'}</strong></div></div><label className="overall-remarks">Overall QA remarks<textarea value={remarks} onChange={e=>setRemarks(e.target.value)} placeholder="Summarize strengths, opportunities, and specific feedback."/></label><button className="primary qa-save">{saved?'Update QA form':'Save QA form'}</button>{message&&<p className="form-message">{message}</p>}</form></div>
+  return <div className="content qa-page"><div className="template-toolbar"><div><p className="eyebrow">COMMUNICATION QUALITY ASSURANCE</p><h2>QA &amp; Coaching Form</h2></div><button className="secondary" onClick={()=>window.print()}>Print form</button></div><QaCompletionDashboard members={members} qaReviews={qaReviews} onSelectReview={openSavedReview}/><form ref={formRef} className="qa-paper enhanced-paper" onSubmit={save}><div className="qa-paper-title">COMMUNICATION QA FORM</div><div className="qa-meta qa-meta-kpi"><label>Employee<select required value={profileId} onChange={e=>{setSelectedQaId('');setProfileId(e.target.value)}}><option value="">Select employee</option>{members.map(m=><option value={m.id} key={m.id}>{m.full_name}</option>)}</select></label><label>QA date<input required type="date" value={reviewDate} onChange={e=>{setSelectedQaId('');setReviewDate(e.target.value)}}/></label><label>KPI Matrix month<input required type="month" value={kpiMonth} onChange={e=>setKpiMonth(e.target.value)}/></label><label>Channel<select value={channel} onChange={e=>setChannel(e.target.value)}><option>Phone</option><option>Email</option><option>Chat</option><option>Messaging</option><option>Web</option></select></label><label>Ticket / Case No.<input value={reference} onChange={e=>setReference(e.target.value)}/></label></div><p className="form-hint">The QA score will reflect in the selected KPI Matrix month. Coaching records document follow-up only and do not change the KPI score.</p>{saved&&<p className="form-message">Loaded saved QA form. Changes will update this record.</p>}<div className="qa-rubric"><div className="rubric-head"><b>Category</b><b>Criteria &amp; Description</b><b>Weight</b><b>Score</b><b>Remarks</b></div>{fields.map(([name,text,weight],index)=><div className="rubric-row" key={name}><b>{name}</b><p>{text}</p><span>{weight}</span><input required type="number" min="0" max="100" value={scores[index]} onChange={e=>setScores(old=>old.map((x,i)=>i===index?Number(e.target.value):x))}/><textarea value={rowRemarks[index]} onChange={e=>setRowRemarks(old=>old.map((value,i)=>i===index?e.target.value:value))} placeholder="Enter remarks" aria-label={`${name} remarks`}/></div>)}</div><div className="score-result"><div><small>TOTAL SCORE</small><strong>{total.toFixed(2)}%</strong></div><div><small>ACTUAL RATING SCORE</small><strong>{rating[0]} — {rating[1]}</strong></div><div className={total>=90?'pass':'fail'}><small>RESULT</small><strong>{total>=90?'PASS':'FOR COACHING'}</strong></div></div><label className="overall-remarks">Overall QA remarks<textarea value={remarks} onChange={e=>setRemarks(e.target.value)} placeholder="Summarize strengths, opportunities, and specific feedback."/></label><button className="primary qa-save">{saved?'Update QA form':'Save QA form'}</button>{message&&<p className="form-message">{message}</p>}</form></div>
 }
 
 function CoachingConnectedTemplate(p:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){
   if(!p.admin) return <MonthlyQaCoachingView user={p.user} qaReviews={p.qaReviews} coachingLogs={p.coachingLogs}/>;
-  return <><QaEditorForm user={p.user} members={p.members} qaReviews={p.qaReviews}/><CoachingLogForm user={p.user} members={p.members} qaReviews={p.qaReviews}/></>;
+  return <><QaEditorForm user={p.user} members={p.members} qaReviews={p.qaReviews}/><CoachingLogForm user={p.user} members={p.members} qaReviews={p.qaReviews} coachingLogs={p.coachingLogs}/></>;
 }
-function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[]}){
+function CoachingLogForm({user,members,qaReviews,coachingLogs}:{user:Profile;members:Exclude<Profile,null>[];qaReviews:QaReview[];coachingLogs:CoachingLog[]}){
   const router=useRouter();
   const [message,setMessage]=useState('');
   const coaches=members.filter(m=>m.job_title==='Shift Supervisor'||m.job_title==='Head');
@@ -2718,29 +2718,40 @@ function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<
   const [coachId,setCoachId]=useState(user?.id||'');
   const [headId,setHeadId]=useState('');
   const [coachingDate,setCoachingDate]=useState('');
+  const [savedCoachingId,setSavedCoachingId]=useState('');
+  const [incident,setIncident]=useState('');
+  const [reality,setReality]=useState('');
+  const [smartGoal,setSmartGoal]=useState('');
+  const [actionPlan,setActionPlan]=useState('');
+  const [wrapUp,setWrapUp]=useState('');
 
   const selectedReview=qaReviews.find(q=>q.id===qaReviewId);
+  const savedCoaching=coachingLogs.find(log=>log.id===savedCoachingId);
   const employeeName=selectedReview?.profiles?.full_name||'EMPLOYEE SIGNATURE / PRINTED NAME';
   const coachName=coaches.find(c=>c.id===coachId)?.full_name||'COACH';
   const headName=members.find(m=>m.id===headId)?.full_name||'HEAD';
-  useEffect(()=>{if(selectedReview)setCoachingDate(selectedReview.review_date)},[selectedReview?.id]);
+  useEffect(()=>{if(selectedReview&&!savedCoaching)setCoachingDate(selectedReview.review_date)},[selectedReview?.id,savedCoaching?.id]);
+  useEffect(()=>{if(savedCoaching){setQaReviewId(savedCoaching.qa_review_id||'');setCoachId(savedCoaching.coach_id||user?.id||'');setHeadId(savedCoaching.head_id||'');setCoachingDate(savedCoaching.coaching_date);setIncident(savedCoaching.incident_observation||'');setReality(savedCoaching.reality||'');setSmartGoal(savedCoaching.smart_goal||'');setActionPlan(savedCoaching.action_plan||'');setWrapUp(savedCoaching.wrap_up||'')}},[savedCoaching?.id]);
+  function startNew(){setSavedCoachingId('');setQaReviewId('');setCoachId(user?.id||'');setHeadId('');setCoachingDate('');setIncident('');setReality('');setSmartGoal('');setActionPlan('');setWrapUp('');setMessage('')}
 
   async function save(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const f=new FormData(e.currentTarget);
     const review=qaReviews.find(q=>q.id===f.get('qa_review_id'));
-    const {error}=await createClient().from('coaching_logs').insert({qa_review_id:f.get('qa_review_id'),employee_id:review?.profile_id,coach_id:f.get('coach_id'),head_id:f.get('head_id')||null,coaching_date:f.get('coaching_date'),performance_category:'Communication QA',incident_observation:f.get('incident_observation')||null,reality:f.get('reality')||null,smart_goal:f.get('smart_goal')||null,action_plan:f.get('action_plan')||null,wrap_up:f.get('wrap_up')||null});
-    setMessage(error?error.message:'Coaching Log saved.');
-    if(!error){e.currentTarget.reset();setQaReviewId('');setCoachId(user?.id||'');setHeadId('');setCoachingDate('');router.refresh()}
+    const record={qa_review_id:f.get('qa_review_id'),employee_id:review?.profile_id,coach_id:f.get('coach_id'),head_id:f.get('head_id')||null,coaching_date:f.get('coaching_date'),performance_category:'Communication QA',incident_observation:incident||null,reality:reality||null,smart_goal:smartGoal||null,action_plan:actionPlan||null,wrap_up:wrapUp||null};
+    const {error}=savedCoaching?await createClient().from('coaching_logs').update(record).eq('id',savedCoaching.id):await createClient().from('coaching_logs').insert(record);
+    setMessage(error?error.message:savedCoaching?'Coaching Log updated.':'Coaching Log saved.');
+    if(!error){if(!savedCoaching)startNew();router.refresh()}
   }
 
   return <div className="content coach-save-wrap">
     <div className="template-toolbar"><div><p className="eyebrow">COACHING</p><h2>Coaching Log Form</h2></div><button type="button" className="secondary" onClick={()=>window.print()}>Print form</button></div>
     <form className="coaching-paper auto-coach" onSubmit={save}>
       <div className="coach-title">C O A C H I N G &nbsp; L O G &nbsp; F O R M</div>
+      <div className="coaching-load-control"><label>Saved coaching log<select value={savedCoachingId} onChange={e=>{const id=e.target.value;if(!id)startNew();else setSavedCoachingId(id)}}><option value="">New coaching log</option>{coachingLogs.map(log=><option value={log.id} key={log.id}>{log.profiles?.full_name||'Employee'} — {log.coaching_date}</option>)}</select></label>{savedCoaching&&<button type="button" className="secondary" onClick={startNew}>Create new coaching log</button>}</div>
       <div className="coach-meta">
         <label>Communication QA review
-          <select name="qa_review_id" required value={qaReviewId} onChange={e=>setQaReviewId(e.target.value)}>
+          <select name="qa_review_id" required value={qaReviewId} onChange={e=>{const review=qaReviews.find(item=>item.id===e.target.value);setSavedCoachingId('');setQaReviewId(e.target.value);setIncident(review?.remarks||'')}}>
             <option value="">Select completed QA</option>
             {qaReviews.map(q=><option key={q.id} value={q.id}>{q.profiles?.full_name||'Employee'} — QA {q.review_date} · KPI {monthLabelFull((q.kpi_month||q.review_date).slice(0,7))} ({q.total_score.toFixed(2)}%)</option>)}
           </select>
@@ -2761,12 +2772,12 @@ function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<
         <label>Coaching date<input name="coaching_date" type="date" required value={coachingDate} onChange={e=>setCoachingDate(e.target.value)}/></label>
         <label>KPI Matrix month<input value={selectedReview?monthLabelFull((selectedReview.kpi_month||selectedReview.review_date).slice(0,7)):''} readOnly placeholder="Select a completed QA"/></label>
       </div>
-      <div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" defaultValue={selectedReview?.remarks||''} placeholder="Describe the incident, QA findings, and supporting evidence."/></div>
+      <div className="coach-block"><b>NATURE OF INCIDENT, EVENT AND OBSERVATION</b><textarea name="incident_observation" value={incident} onChange={e=>setIncident(e.target.value)} placeholder="Describe the incident, QA findings, and supporting evidence."/></div>
       <div className="coach-columns">
-        <label><b>Reality</b><textarea name="reality" placeholder="Current performance facts and impact."/></label>
-        <label><b>Goal (S.M.A.R.T)</b><textarea name="smart_goal" placeholder="Specific, measurable improvement goal."/></label>
-        <label><b>Action Plan</b><textarea name="action_plan" placeholder="Actions, owner, support required, and due date."/></label>
-        <label><b>Wrap</b><textarea name="wrap_up" placeholder="Summary, follow-up, and employee commitment."/></label>
+        <label><b>Reality</b><textarea name="reality" value={reality} onChange={e=>setReality(e.target.value)} placeholder="Current performance facts and impact."/></label>
+        <label><b>Goal (S.M.A.R.T)</b><textarea name="smart_goal" value={smartGoal} onChange={e=>setSmartGoal(e.target.value)} placeholder="Specific, measurable improvement goal."/></label>
+        <label><b>Action Plan</b><textarea name="action_plan" value={actionPlan} onChange={e=>setActionPlan(e.target.value)} placeholder="Actions, owner, support required, and due date."/></label>
+        <label><b>Wrap</b><textarea name="wrap_up" value={wrapUp} onChange={e=>setWrapUp(e.target.value)} placeholder="Summary, follow-up, and employee commitment."/></label>
       </div>
       <div className="agreements">
         <b>AGREEMENTS</b>
@@ -2775,7 +2786,7 @@ function CoachingLogForm({user,members,qaReviews}:{user:Profile;members:Exclude<
         <span>{coachName}<br/>COACH</span>
         <span>{headName}<br/>HEAD</span>
       </div>
-      <button className="primary qa-save">Save Coaching Log</button>
+      <button className="primary qa-save">{savedCoaching?'Update Coaching Log':'Save Coaching Log'}</button>
       {message&&<p className="form-message">{message}</p>}
     </form>
   </div>
