@@ -521,3 +521,70 @@ header{background:rgba(252,253,255,.92)}.crumb{color:#607797}.date{color:#4f6380
 
 /* Intelligence Brief keeps its deliberate dark treatment despite shared panel styling. */
 .panel.ai-panel{background:radial-gradient(circle at 100% 0%,rgba(85,137,237,.35) 0,transparent 35%),linear-gradient(145deg,#10284c 0%,#173f75 100%);border-color:#244f8f;color:#e8f1ff}.panel.ai-panel .eyebrow{color:#a8c7ff}.panel.ai-panel h3,.panel.ai-panel b{color:#fff}.panel.ai-panel p:not(.eyebrow){color:#e7f0ff}.panel.ai-panel .brief-label{color:#a9c8ff}.panel.ai-panel ul{color:#e2ecff}.panel.ai-panel li::marker{color:#82b1ff}.panel.ai-panel .ai-badge{border-color:#8eb7ff;color:#b9d1ff;background:rgba(14,40,80,.28)}
+
+/* ---------- Phone-first layout hardening ----------
+   Phones use the full screen width for actions and forms. Data grids retain a
+   deliberate horizontal scroll only when they contain true multi-column data. */
+@media (max-width:700px){
+  html{font-size:16px;-webkit-text-size-adjust:100%}
+  body{min-width:320px;overscroll-behavior-y:contain}
+  input,select,textarea,button{font-size:16px!important}
+  input[type="checkbox"],input[type="radio"]{min-width:20px!important;min-height:20px!important}
+  .app-shell{min-height:100dvh}
+  .workspace{min-width:0;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;height:64px;padding:0 13px;padding-top:env(safe-area-inset-top);z-index:60}
+  header h1{font-size:16px;max-width:calc(100vw - 142px)}
+  .crumb{display:none}
+  .header-right{gap:3px}.header-right>.avatar{display:none}
+  .menu-btn,.bell{min-width:42px!important;min-height:42px!important}
+  .content{width:100%;max-width:none;padding:18px 13px calc(94px + env(safe-area-inset-bottom))}
+  .welcome,.template-toolbar,.roster-title,.reliability-head{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-bottom:16px}
+  .welcome h2,.template-toolbar h2,.roster-title h2,.reliability-head h2{font-size:22px;line-height:1.15}
+  .template-toolbar>div:last-child,.welcome>div:last-child{width:100%;display:grid!important;grid-template-columns:1fr!important;gap:9px!important}
+  .template-toolbar>.secondary,.template-toolbar .secondary,.template-toolbar .primary{width:100%}
+  .panel{padding:15px 13px;margin-bottom:13px;border-radius:12px}
+  .panel-head{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin-bottom:12px}
+  .panel-head .month-select,.panel-head .status{align-self:stretch}.panel-head .month-select select,.panel-head .month-select input{width:100%}
+  .summary-grid,.ticket-kpis{grid-template-columns:1fr!important;gap:10px;margin-bottom:13px}
+  .stat-card{min-height:0;padding:14px 16px}.stat-card h3{font-size:25px}
+  .grid-two{grid-template-columns:1fr;gap:13px;margin-bottom:13px}
+  .entry-form,.coaching-form,.reliability-controls,.reliability-calendar-controls,.export-kpi-controls{display:grid!important;grid-template-columns:1fr!important;gap:10px}
+  .entry-form input,.entry-form select,.entry-form button,.coaching-form input,.coaching-form select,.coaching-form textarea,.reliability-controls input,.reliability-controls select,.reliability-controls button,.export-kpi-controls input,.export-kpi-controls select,.export-kpi-controls button{width:100%!important;min-width:0!important}
+  .primary,.secondary,.small-button,.danger-button{width:100%;min-height:46px!important;justify-content:center}
+  .primary.compact{width:100%;margin-top:8px}
+  .form-message,.form-hint{font-size:12px!important;line-height:1.45}
+
+  /* Communication QA becomes a card form, without a forced 620px canvas. */
+  .qa-paper,.coaching-paper{margin-inline:0;padding:15px 12px;overflow:visible}
+  .qa-paper-title,.coach-title{font-size:12px;letter-spacing:1px;line-height:1.35}
+  .qa-meta,.qa-meta.qa-meta-kpi{display:grid;grid-template-columns:1fr!important;min-width:0;gap:11px}
+  .qa-meta label,.qa-remarks label{font-size:11px}.qa-meta input,.qa-meta select,.qa-remarks textarea{width:100%;min-height:46px;font-size:16px!important}
+  .qa-rubric{min-width:0;border:0;display:grid;gap:10px}
+  .rubric-head{display:none}
+  .rubric-row{min-height:0;display:grid;grid-template-columns:1fr 92px;border:1px solid #d4dfed;border-radius:10px;overflow:hidden;background:#fff}
+  .rubric-row>*{border:0!important;padding:10px!important}
+  .rubric-row>b{grid-column:1/-1;background:#f1f6ff;font-size:13px}
+  .rubric-row>p{grid-column:1/-1;font-size:11px;line-height:1.45}
+  .rubric-row>span:nth-child(3){display:flex;align-items:center;justify-content:flex-start;font-size:11px;background:#f9fbfe}
+  .rubric-row input[type="number"],.rubric-row .rubric-score-readonly{min-height:44px;height:44px;align-self:center;font-size:16px!important}
+  .rubric-row textarea,.rubric-row .rubric-remarks-readonly{grid-column:1/-1;min-height:78px;height:auto;font-size:13px!important;background:#fff}
+  .score-result{min-width:0;grid-template-columns:1fr;border:1px solid #d4dfed;border-radius:10px;overflow:hidden}
+  .score-result>div{border:0;border-bottom:1px solid #d4dfed;display:flex;justify-content:space-between;align-items:center;padding:11px 12px}.score-result>div:last-child{border-bottom:0}
+  .score-result small{font-size:10px}.score-result strong{margin:0;font-size:16px}.qa-remarks{grid-template-columns:1fr;min-width:0;gap:10px}.rating{display:none}.overall-remarks textarea{width:100%;min-height:110px;font-size:16px!important}.qa-save{width:100%;margin-top:14px}
+  .qa-completed-grid{grid-template-columns:1fr}.qa-review-actions{align-items:stretch;flex-direction:column;gap:6px}.qa-completed-review{min-height:74px;padding:12px}.qa-completed-review strong{font-size:12px}
+
+  /* Coaching fields and history are also single-column and touch-friendly. */
+  .coaching-load-control{display:grid;grid-template-columns:1fr;gap:9px}.coaching-load-control label,.coaching-load-control select{width:100%}.coach-meta{grid-template-columns:1fr!important;border:0;padding:0;gap:10px}.coach-meta label{border:1px solid #d4dfed;border-radius:8px;padding:8px;background:#f8fbff}.auto-coach .coach-meta select,.auto-coach .coach-meta input{min-height:42px;font-size:16px!important;background:#fff}.coach-block{grid-template-columns:1fr;border:1px solid #d4dfed;border-radius:9px;overflow:hidden}.coach-block>*{padding:10px}.coach-block textarea{min-height:105px;font-size:16px!important}.coach-columns{grid-template-columns:1fr;gap:10px}.coach-columns label{min-height:0;border-color:#d4dfed;border-radius:9px;overflow:hidden}.coach-columns textarea{min-height:105px;font-size:16px!important}.agreements{display:grid;grid-template-columns:1fr;gap:12px}.agreements>span{width:100%;padding-top:24px;font-size:9px}.coach-history{grid-template-columns:1fr}
+
+  /* Readable mobile rows; wide operational tables preserve their scroll affordance. */
+  .data-row,.qa-row{grid-template-columns:1fr!important;gap:6px;padding:13px 2px}.data-row strong{grid-column:auto;text-align:left}.data-row span{overflow-wrap:anywhere}.ticket-row .small-button{grid-column:auto}.table-row{grid-template-columns:42px minmax(0,1fr) auto;gap:8px}.table-row>span:nth-child(3),.table-row>span:nth-child(5){display:none}.table-row b,.table-row span{min-width:0;overflow-wrap:anywhere}.ticket-table-wrap,.roster-sheet,.roster-summary,.calendar-panel{margin-inline:0;border-radius:10px}.calendar-weekdays,.calendar-grid{min-width:490px}.calendar-day{min-height:76px;padding:7px}.ticket-table-wrap:after,.roster-sheet:after{bottom:5px}
+  .mobile-tabbar{height:calc(68px + env(safe-area-inset-bottom));padding:6px 3px calc(6px + env(safe-area-inset-bottom))}.mobile-tabbar button{min-height:48px!important;font-size:9px!important}.mobile-tabbar button span{max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+@media (max-width:390px){
+  .content{padding-inline:10px}.panel{padding:13px 11px}.qa-paper,.coaching-paper{padding:13px 9px}.qa-completed-review{align-items:flex-start;flex-direction:column}.qa-completed-review strong{text-align:left}.rubric-row{grid-template-columns:1fr 82px}.rubric-row>*{padding:8px!important}.mobile-tabbar button{font-size:8px!important}.mobile-tabbar svg{width:18px;height:18px}
+}
+
+@media (max-height:500px) and (orientation:landscape){
+  header{position:relative}.mobile-tabbar{position:static;height:auto}.workspace,.content{padding-bottom:20px}.sidebar{padding-bottom:0}
+}
