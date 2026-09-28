@@ -224,6 +224,10 @@ h1,h2,h3{letter-spacing:-.01em}
 .coach-columns p{margin:0;padding:9px;font-size:12px;color:#3a4a63;line-height:1.5;min-height:74px}
 .month-select select{border:1px solid var(--line);border-radius:7px;padding:8px;background:white;color:var(--ink)}
 
+/* Monthly Communication QA completion records */
+.qa-completed-list{border-top:1px solid var(--line);padding-top:16px}.qa-completed-list>div:first-child{display:grid;gap:3px;margin-bottom:10px}.qa-completed-list>div:first-child b{color:#27344c}.qa-completed-list>div:first-child small{color:#8490a5;font-size:11px}.qa-completed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.qa-completed-review{border:1px solid #dce5f0;background:#fff;border-radius:9px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;color:#27344c;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}.qa-completed-review:hover,.qa-completed-review:focus-visible{border-color:#5d8df5;box-shadow:0 4px 14px #2768f51a;outline:none;transform:translateY(-1px)}.qa-completed-review span{display:grid;gap:3px;min-width:0}.qa-completed-review span b{font-size:12px}.qa-completed-review span small{color:#78859a;font-size:10.5px}.qa-completed-review strong{color:#187e5d;font-size:12px;text-align:right;white-space:nowrap}.qa-completed-review em{display:block;color:#3d6dcc;font-size:10px;font-style:normal;font-weight:600;margin-top:3px}
+@media(max-width:700px){.qa-completed-grid{grid-template-columns:1fr}.qa-completed-review{min-height:64px}}
+
 /* ---------- Import KPI data: metric rows ---------- */
 .import-kpi-select-row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;padding-bottom:18px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .import-kpi-select-row select,.import-kpi-select-row input{border:1px solid #d6dfeb;border-radius:8px;padding:11px 13px;font-size:13.5px;background:#fff;color:#26344c;min-width:220px}
