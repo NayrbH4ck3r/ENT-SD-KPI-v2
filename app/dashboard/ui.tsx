@@ -1827,12 +1827,31 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
         return;
       }
 
-      const {error}=await createClient().from('attendance_logs').upsert(records,{onConflict:'profile_id,work_date'});
+      // attendance_logs permits one row per agent per work date. A Time In / Time Out
+      // export can include multiple punches for the same agent/day; Postgres rejects an
+      // upsert batch containing that duplicate conflict key. Keep the earliest login and
+      // latest logout so the imported record represents the complete work day.
+      const attendanceByDay=new Map<string,typeof records[number]>();
+      for(const record of records){
+        const key=`${record.profile_id}:${record.work_date}`;
+        const existing=attendanceByDay.get(key);
+        if(!existing){attendanceByDay.set(key,record);continue}
+        attendanceByDay.set(key,{
+          ...existing,
+          login_at:record.login_at!<existing.login_at!?record.login_at:existing.login_at,
+          logout_at:record.logout_at!>existing.logout_at!?record.logout_at:existing.logout_at,
+          source_file:file.name,
+        });
+      }
+      const uniqueRecords=[...attendanceByDay.values()];
+      const duplicateCount=records.length-uniqueRecords.length;
+      const {error}=await createClient().from('attendance_logs').upsert(uniqueRecords,{onConflict:'profile_id,work_date'});
       if(error)throw error;
 
       const skipped=rows.length-records.length;
       setMessage(
-        `${records.length} of ${rows.length} attendance log(s) imported successfully.`+
+        `${uniqueRecords.length} of ${rows.length} attendance log(s) imported successfully.`+
+        (duplicateCount?` ${duplicateCount} duplicate punch row(s) consolidated by employee and date.`:'')+
         (skipped?` ${skipped} row(s) skipped (unmatched employee, missing date, or missing time).`:'')+
         ' Reliability will update automatically.'
       );
