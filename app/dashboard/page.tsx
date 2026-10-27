@@ -51,6 +51,26 @@ async function fetchAllSchedules(supabase: Awaited<ReturnType<typeof createClien
   return all;
 }
 
+// Reliability is calculated in the browser for the selected agent and month.
+// A fixed row limit silently drops older attendance and makes that preview
+// disagree with the database scorecard, so page through the full accessible set.
+async function fetchAllAttendance(supabase: Awaited<ReturnType<typeof createClient>>, profileId?: string) {
+  const pageSize = 1000;
+  let all: any[] = [];
+  let from = 0;
+  while (true) {
+    let query = supabase.from('attendance_logs').select('*').order('work_date', { ascending: false });
+    if (profileId) query = query.eq('profile_id', profileId);
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    all = all.concat(data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+  return all;
+}
+
 export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -70,7 +90,7 @@ export default async function DashboardPage() {
       : (user ? supabase.from('exam_attempts').select('*').eq('profile_id', user.id) : Promise.resolve({ data: [] })),
     supabase.from('communication_qa_reviews').select('*, profiles!communication_qa_reviews_profile_id_fkey(full_name)').order('review_date', { ascending: false }).limit(50),
     supabase.from('coaching_logs').select('*, profiles!coaching_logs_employee_id_fkey(full_name)').order('coaching_date', { ascending: false }).limit(50),
-    admin ? supabase.from('attendance_logs').select('*').order('work_date', { ascending: false }).limit(500) : (user ? supabase.from('attendance_logs').select('*').eq('profile_id', user.id).order('work_date', { ascending: false }).limit(200) : Promise.resolve({ data: [] })),
+    admin ? fetchAllAttendance(supabase) : (user ? fetchAllAttendance(supabase, user.id) : Promise.resolve([])),
     supabase.from('agent_teams').select('*').order('created_at', { ascending: true }),
     supabase.from('agent_team_members').select('*, profiles(full_name, job_title)'),
     user ? supabase.rpc('get_my_admin_notifications', { p_limit: 30 }) : Promise.resolve({ data: [] }),
@@ -89,7 +109,7 @@ return <Dashboard
     examAttempts={examAttempts.data ?? []}
     qaReviews={qaReviews.data ?? []}
     coachingLogs={coachingLogs.data ?? []}
-    attendance={attendance.data ?? []}
+    attendance={attendance ?? []}
     agentTeams={agentTeams.data ?? []}
     agentTeamMembers={agentTeamMembers.data ?? []}
     notifications={notifications.data ?? []}
