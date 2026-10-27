@@ -194,7 +194,18 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
 
     const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
     if(!att?.login_at||!att?.logout_at) continue;
-    const loginAt=new Date(att.login_at), logoutAt=new Date(att.logout_at);
+    const loginAt=new Date(att.login_at);
+    let logoutAt=new Date(att.logout_at);
+    // Attendance imports sometimes contain a GY logout clock time (for example,
+    // 22:04) on the shift date.  The date, not the clock value, determines which
+    // overnight shift it belongs to.  Normalise it to the following day before
+    // calculating hours so it cannot be read as a one-hour shift.
+    const isOvernight=!!s.start_time&&!!s.end_time&&s.end_time<=s.start_time;
+    if(isOvernight&&logoutAt.toISOString().slice(0,10)===s.shift_date){
+      logoutAt=new Date(logoutAt.getTime()+24*3600000);
+    }else if(logoutAt<=loginAt){
+      logoutAt=new Date(logoutAt.getTime()+24*3600000);
+    }
     let hrs=(logoutAt.getTime()-loginAt.getTime())/3600000;
     if(s.start_time){
       const [sh,sm]=s.start_time.split(':').map(Number);
@@ -1725,7 +1736,9 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
     if(!profile_id||!work_date||!timeIn||!timeOut){setMessage('Select a team member above, then fill in date, time in, and time out.');return}
 	const loginAtDate=new Date(`${work_date}T${timeIn}:00Z`);
 	let logoutAtDate=new Date(`${work_date}T${timeOut}:00Z`);
-	if(logoutAtDate<=loginAtDate) logoutAtDate=new Date(logoutAtDate.getTime()+24*3600*1000); // overnight shift crossed midnight
+	const scheduledShift=mergedSchedules.find(s=>s.profile_id===profile_id&&s.shift_date===work_date);
+	const isOvernight=!!scheduledShift?.start_time&&!!scheduledShift?.end_time&&scheduledShift.end_time<=scheduledShift.start_time;
+	if(isOvernight||logoutAtDate<=loginAtDate) logoutAtDate=new Date(logoutAtDate.getTime()+24*3600*1000); // overnight shift crossed midnight
 	const login_at=loginAtDate.toISOString();
 	const logout_at=logoutAtDate.toISOString();
     const {error}=await createClient().from('attendance_logs').upsert({profile_id,work_date,login_at,logout_at,source_file:'manual'},{onConflict:'profile_id,work_date'});
@@ -1805,7 +1818,9 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
 		  login_at=loginAtDate.toISOString();
 		  if(outTime){
 			let logoutAtDate=new Date(`${work_date}T${outTime}Z`);
-			if(logoutAtDate<=loginAtDate) logoutAtDate=new Date(logoutAtDate.getTime()+24*3600*1000); // overnight shift crossed midnight
+			const scheduledShift=schedules.find(s=>s.profile_id===found?.id&&s.shift_date===work_date);
+			const isOvernight=!!scheduledShift?.start_time&&!!scheduledShift?.end_time&&scheduledShift.end_time<=scheduledShift.start_time;
+			if(isOvernight||logoutAtDate<=loginAtDate) logoutAtDate=new Date(logoutAtDate.getTime()+24*3600*1000); // overnight shift crossed midnight
 			logout_at=logoutAtDate.toISOString();
 		  }
 		}
