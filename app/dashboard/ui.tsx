@@ -663,7 +663,7 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='KPI contests')return p.admin?<KpiContestReview contests={p.kpiContests}/>:null;
   if(p.tab==='Agent Ranking')return <AgentRankingWorkspace admin={p.admin} scores={p.scores} jobScores={p.jobScores} members={p.members} agentTeams={p.agentTeams} agentTeamMembers={p.agentTeamMembers}/>;
   if(p.tab==='Quarterly KPI')return <QuarterlyByRole scores={p.scores} jobScores={p.jobScores}/>;
-  if(p.tab==='Reliability')return <ReliabilityHub admin={p.admin} user={p.user} members={p.members} schedules={p.schedules} attendance={p.attendance}/>;
+  if(p.tab==='Reliability')return <ReliabilityHub admin={p.admin} user={p.user} members={p.members} scores={p.scores} schedules={p.schedules} attendance={p.attendance}/>;
   if(p.tab==='Ticket compliance')return <TicketComplianceHub admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
   if(p.tab==='Ticket monitoring')return <TicketComplianceHub key="monitoring" defaultView="monitoring" admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
   if(p.tab==='Ticket reported')return <TicketComplianceHub key="reported" defaultView="reported" admin={p.admin} user={p.user} members={p.members} ticketRecords={p.ticketRecords}/>;
@@ -1598,7 +1598,7 @@ function AllScorecards({members,scores,jobScores}:{members:Exclude<Profile,null>
 // Reliability and Weekly Schedule. Same pattern as TicketComplianceHub. Neither
 // ReliabilityWorkspace nor WeeklyRoster change at all — this only controls which
 // one is visible.
-function ReliabilityHub({admin,user,members,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[];attendance:Attendance[]}){
+function ReliabilityHub({admin,user,members,scores,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];scores:Score[];schedules:Schedule[];attendance:Attendance[]}){
   const [view,setView]=useState<'reliability'|'schedule'>('reliability');
   return <>
     <div className="content" style={{paddingBottom:0}}>
@@ -1610,13 +1610,13 @@ function ReliabilityHub({admin,user,members,schedules,attendance}:{admin:boolean
         </div>
       </div>
     </div>
-    {view==='reliability'&&<ReliabilityWorkspace admin={admin} user={user} members={members} schedules={schedules} attendance={attendance}/>}
+    {view==='reliability'&&<ReliabilityWorkspace admin={admin} user={user} members={members} scores={scores} schedules={schedules} attendance={attendance}/>}
     {view==='schedule'&&<WeeklyRoster user={user} members={members} schedules={schedules}/>}
   </>
 }
 
 /* ---------- MERGED RELIABILITY PANEL ---------- */
-function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[];attendance:Attendance[]}){
+function ReliabilityWorkspace({admin,user,members,scores,schedules,attendance}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];scores:Score[];schedules:Schedule[];attendance:Attendance[]}){
   const router=useRouter();
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
   const [person,setPerson]=useState(admin?'':(user?.id||''));
@@ -1654,6 +1654,10 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
   const visible=mergedSchedules.filter(s=>s.profile_id===person&&s.shift_date.startsWith(month));
   const visibleAttendance=attendance.filter(a=>a.profile_id===person&&a.work_date.startsWith(month));
   const running=useMemo(()=>computeRunningReliability(mergedSchedules,attendance,person,month),[mergedSchedules,attendance,person,month]);
+  // The saved KPI row is the authoritative calculation. Showing it here keeps
+  // this card and the KPI scorecard exactly synchronized after each refresh.
+  const savedReliability=scores.find(s=>s.profile_id===person&&s.score_month.slice(0,7)===month)?.reliability;
+  const displayedReliability=savedReliability??running.score;
 
    async function applyCalendar(){
     if(!person||!selected.length){setMessage('Select a team member and one or more calendar dates.');return}
@@ -1970,7 +1974,7 @@ function ReliabilityWorkspace({admin,user,members,schedules,attendance}:{admin:b
       </div>}
 
       {person&&<div style={{maxWidth:300,margin:'18px 0'}}>
-        <Card title="Running reliability" value={pct(running.score)} note={running.scheduledDays?`${running.scheduledDays} scheduled day(s) in ${month} — updates instantly as attendance is logged`:`No shifts scheduled for ${month} yet`} tone={running.score>=90?'green':'orange'}/>
+        <Card title="Running reliability" value={pct(displayedReliability)} note={running.scheduledDays?`${running.scheduledDays} scheduled day(s) in ${month} — synced with the KPI scorecard`:`No shifts scheduled for ${month} yet`} tone={displayedReliability>=90?'green':'orange'}/>
       </div>}
 
       <div className="reliability-legend">
