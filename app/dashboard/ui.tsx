@@ -188,8 +188,10 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
     scheduledDays++;
     const isHalfDay = code==='HD EL' || code==='HD SL';
 
+    // Half-day leave is four scheduled, fully credited hours.  This mirrors
+    // the database formula so the tab and KPI scorecard cannot diverge.
+    if(isHalfDay){ scheduledHours+=4; workedHours+=4; continue }
     scheduledHours += 8;
-    if(isHalfDay){ workedHours+=4; continue }
     if(affected.includes(code)){ continue } // SL/EL/ABS = 0 credit, but still a scheduled day
 
     const att=attendance.find(a=>a.profile_id===profileId && a.work_date===s.shift_date);
@@ -206,12 +208,10 @@ function computeRunningReliability(schedules:Schedule[], attendance:Attendance[]
     }else if(logoutAt<=loginAt){
       logoutAt=new Date(logoutAt.getTime()+24*3600000);
     }
-    let hrs=(logoutAt.getTime()-loginAt.getTime())/3600000;
-    if(s.start_time){
-      const [sh,sm]=s.start_time.split(':').map(Number);
-      const lateMinutes=Math.max(0,(loginAt.getUTCHours()*60+loginAt.getUTCMinutes())-(sh*60+sm));
-      hrs-=lateMinutes/60;
-    }
+    // Each scheduled shift contains a one-hour unpaid break. The elapsed
+    // time already includes any late arrival, so subtracting lateness again
+    // would penalize it twice.
+    const hrs=(logoutAt.getTime()-loginAt.getTime())/3600000-1;
     workedHours+=Math.max(0,Math.min(8,hrs));
   }
   return {score:scheduledHours>0?Math.round(Math.min(100,workedHours/scheduledHours*100)*100)/100:100, scheduledDays};
@@ -481,6 +481,7 @@ function Overview({user,scores,jobScores,members,month,setMonth}:{user:Profile;s
             return <div className="metric" key={String(l)}>
 				  <div>
 					<b>{l}</b><small>{w}</small>
+					{isOverridden&&<small style={{color:'#c15a25',display:'block'}}>Manual override — not auto-syncing</small>}
 				  </div>
               <div className="bar"><i style={{width:`${Number(v??0)}%`}}/></div>
               <strong>{metricDisplay}{rating?` · ${rating.rating} — ${rating.label}`:''}</strong>
