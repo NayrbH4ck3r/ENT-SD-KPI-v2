@@ -12,7 +12,7 @@ export async function POST(request:Request){
       const apiKey=process.env.GEMINI_API_KEY;
       if(!apiKey) return NextResponse.json({error:'AI chat is not configured. Add GEMINI_API_KEY to enable Gemini answers.'},{status:503});
       const snapshot=JSON.stringify(body.kpiContext).slice(0,60000);
-      const prompt=`You are a precise Service Desk KPI analyst. Answer only from the dashboard data snapshot below.\n\nUser question: ${question}\n\nRules:\n- KPI grade: lower is better (1 is best, 5 is worst).\n- Use plain text that is easy to paste into a report.\n- Never invent causes, targets, people, dates, or values. If data is missing, say so.\n- For a summary report, use these headings exactly: EXECUTIVE SUMMARY, KEY FINDINGS, WATCHLIST, RECOMMENDED ACTIONS.\n\nDashboard data snapshot:\n${snapshot}`;
+      const prompt=`You are a precise Service Desk KPI analyst. Answer only from the dashboard data snapshot below.\n\nUser question: ${question}\n\nRules:\n- KPI grade: lower is better (1 is best, 5 is worst).\n- Use plain text that is easy to paste into a report.\n- Never invent causes, targets, people, dates, or values. If data is missing, say so.\n- For Knowledge Check questions, match published knowledge_exams to knowledge_check_attempts by exam_id. Anyone in team_members without an attempt for that published exam did not take it.\n- For a summary report, use these headings exactly: EXECUTIVE SUMMARY, KEY FINDINGS, WATCHLIST, RECOMMENDED ACTIONS.\n\nDashboard data snapshot:\n${snapshot}`;
       const model=process.env.GEMINI_MODEL||'gemini-2.5-flash';
       const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
         method:'POST',
