@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileDown, FileUp, LayoutDashboard, LogOut, Menu, Plus, ShieldCheck, TicketCheck, Trash2, Trophy, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FileDown, FileUp, LayoutDashboard, LogOut, Menu, MessageSquareText, Plus, ShieldCheck, Sparkles, TicketCheck, Trash2, Trophy, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
@@ -71,7 +71,7 @@ function combinedRanking(scores:Score[], jobScores:JobScore[], month?:string):Ra
   return [...sd,...jb].sort((a,b)=>b.kpi_score-a.kpi_score);
 }
 function liveQaTotal(){const values=[...document.querySelectorAll<HTMLInputElement>('[data-qa-score]')].map(i=>Math.min(100,Math.max(0,Number(i.value)||0)));const weights=[.5,.2,.1,.1,.1];const total=values.reduce((sum,v,i)=>sum+v*weights[i],0);const rating=ratingCommunicationQA(total);const totalEl=document.getElementById('qa-total');const ratingEl=document.getElementById('qa-rating');if(totalEl)totalEl.textContent=`${total.toFixed(2)}%`;if(ratingEl)ratingEl.textContent=`${rating} — ${RATING_LABELS[rating]}`;}
-const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['Agent Ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users]];
+const nav: [string, LucideIcon][]=[['Overview',LayoutDashboard],['Agent Ranking',Trophy],['Quarterly KPI',ClipboardCheck],['Reliability',CheckCircle2],['Knowledge check',ShieldCheck],['Communication QA',Users],['KPI AI Chat',MessageSquareText]];
 const ticketComplianceNav: [string, LucideIcon][]=[['Ticket compliance',TicketCheck]];
 const ticketStates=['New','Open','Endorsed - FSM','In Progress','On Hold','Awaiting Client','Awaiting 3rd Party','Awaiting FSM','PERMIT - TPMO','PERMIT - RTA','PERMIT - LGU','For Continuation'];
 
@@ -657,6 +657,7 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
   </section>
 }
 function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];kpiContests:KpiContest[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
+  if(p.tab==='KPI AI Chat')return <KpiAiChat admin={p.admin} user={p.user} scores={p.scores} jobScores={p.jobScores} ticketRecords={p.ticketRecords}/>;
   if(p.tab==='Account settings')return <AccountSettings members={p.members} user={p.user}/>;
   if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
   if(p.tab==='Contest my KPI')return !p.admin?<ContestMyKpi contests={p.kpiContests}/>:null;
@@ -671,6 +672,46 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
   if(p.tab==='Communication QA')return <CoachingConnectedTemplate {...p}/>;
   if(p.tab==='Data Extraction')return <DataExtraction admin={p.admin} members={p.members} scores={p.scores} jobScores={p.jobScores}/>;
   return <KpiForm {...p}/>
+}
+
+type ChatMessage={role:'assistant'|'user';text:string};
+function KpiAiChat({admin,user,scores,jobScores,ticketRecords}:{admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];ticketRecords:TicketRecord[]}){
+  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+  const [question,setQuestion]=useState('');
+  const [messages,setMessages]=useState<ChatMessage[]>([{role:'assistant',text:'Ask about the KPI data for the selected month, or choose “Generate summary report”. I use only the KPI data already available in this dashboard.'}]);
+  const scopedScores=useMemo(()=>admin?scores:scores.filter(row=>row.profile_id===user?.id),[admin,scores,user]);
+  const scopedJobScores=useMemo(()=>admin?jobScores:jobScores.filter(row=>row.profile_id===user?.id),[admin,jobScores,user]);
+  const scopedTickets=useMemo(()=>admin?ticketRecords:ticketRecords.filter(row=>row.profile_id===user?.id),[admin,ticketRecords,user]);
+  const rows=useMemo(()=>combinedRanking(scopedScores,scopedJobScores,month),[scopedScores,scopedJobScores,month]);
+  const ticketRows=useMemo(()=>scopedTickets.filter(ticket=>ticket.opened_at?.slice(0,7)===month),[scopedTickets,month]);
+  const report=()=>{
+    if(!rows.length) return `EXECUTIVE SUMMARY\nNo KPI scorecards are available for ${monthLabelFull(month)} in this dashboard scope.\n\nKEY FINDINGS\nTicket records: ${ticketRows.length}.\n\nWATCHLIST\nNo KPI grade data is available to identify a watchlist.\n\nRECOMMENDED ACTIONS\nUpload or record the monthly KPI scorecards, then regenerate this report.`;
+    const graded=rows.filter(row=>row.kpi_grade!=null);
+    const average=graded.length?graded.reduce((sum,row)=>sum+(row.kpi_grade||0),0)/graded.length:null;
+    const best=[...graded].sort((a,b)=>(a.kpi_grade||99)-(b.kpi_grade||99))[0];
+    const watch=[...graded].sort((a,b)=>(b.kpi_grade||0)-(a.kpi_grade||0)).filter(row=>(row.kpi_grade||0)>3).slice(0,3);
+    const scoresAbove90=rows.filter(row=>row.kpi_score>=90).length;
+    return `EXECUTIVE SUMMARY\n${rows.length} scorecard${rows.length===1?'':'s'} available for ${monthLabelFull(month)}.${average!=null?` Average KPI grade is ${average.toFixed(2)} (lower is better).`:''}\n\nKEY FINDINGS\n${scoresAbove90} of ${rows.length} scored 90% or higher. ${best?`Best KPI grade: ${best.full_name} at ${best.kpi_grade?.toFixed(2)}.`:'No calculated KPI grades are available.'} ${ticketRows.length?`${ticketRows.length} ticket record${ticketRows.length===1?'':'s'} opened in the selected month.`:'No ticket records opened in the selected month.'}\n\nWATCHLIST\n${watch.length?watch.map(row=>`${row.full_name}: grade ${row.kpi_grade?.toFixed(2)} (${pct(row.kpi_score)} score).`).join('\n'):'No team member has a KPI grade above 3.00 in the available scorecards.'}\n\nRECOMMENDED ACTIONS\nReview the lowest-scoring KPI measures for each watchlist member, confirm the underlying monthly data, and set a focused coaching action before the next reporting cycle.`;
+  };
+  const answer=(raw:string)=>{
+    const q=raw.toLowerCase();
+    if(q.includes('summary')||q.includes('report')||q.includes('executive')) return report();
+    if(!rows.length) return `There are no KPI scorecards for ${monthLabelFull(month)} in your current dashboard scope.`;
+    const graded=rows.filter(row=>row.kpi_grade!=null);
+    const average=graded.length?graded.reduce((sum,row)=>sum+(row.kpi_grade||0),0)/graded.length:null;
+    if(q.includes('average')||q.includes('overall')) return `For ${monthLabelFull(month)}, ${rows.length} scorecards are available.${average!=null?` The average KPI grade is ${average.toFixed(2)} (lower is better).`:''} ${rows.filter(row=>row.kpi_score>=90).length} scorecard(s) have a KPI score of 90% or higher.`;
+    if(q.includes('top')||q.includes('best')||q.includes('perform')){const best=[...graded].sort((a,b)=>(a.kpi_grade||99)-(b.kpi_grade||99)).slice(0,3);return best.length?`Top performers for ${monthLabelFull(month)} by KPI grade (lower is better):\n${best.map((row,index)=>`${index+1}. ${row.full_name} — grade ${row.kpi_grade?.toFixed(2)}, score ${pct(row.kpi_score)}.`).join('\n')}`:'No calculated KPI grades are available.'}
+    if(q.includes('watch')||q.includes('low')||q.includes('risk')){const watch=[...graded].sort((a,b)=>(b.kpi_grade||0)-(a.kpi_grade||0)).filter(row=>(row.kpi_grade||0)>3);return watch.length?`Watchlist for ${monthLabelFull(month)}:\n${watch.map(row=>`${row.full_name} — grade ${row.kpi_grade?.toFixed(2)}, score ${pct(row.kpi_score)}.`).join('\n')}`:'No KPI grades above 3.00 were found in the selected month.'}
+    if(q.includes('ticket')) return `For ${monthLabelFull(month)}, there are ${ticketRows.length} ticket record(s) in your dashboard scope. ${ticketRows.filter(ticket=>canonicalOpenState(ticket.ticket_state)).length} are in an open state, and ${ticketRows.filter(ticket=>!isBlankComplianceCount(ticket.compliance_count)).length} are marked non-compliant.`;
+    const person=rows.find(row=>q.includes(row.full_name.toLowerCase()));
+    if(person) return `${person.full_name} — ${monthLabelFull(month)} KPI score: ${pct(person.kpi_score)}${person.kpi_grade!=null?`, KPI grade: ${person.kpi_grade.toFixed(2)} (lower is better)`:''}, job title: ${person.job_title}.`;
+    return `I can answer from the selected month's data: summary report, average KPI grade, top performers, watchlist, ticket counts, or a named employee's KPI. Try “Who are the top performers?” or “Generate a summary report.”`;
+  };
+  const ask=(prompt:string)=>{const clean=prompt.trim();if(!clean)return;setMessages(current=>[...current,{role:'user',text:clean},{role:'assistant',text:answer(clean)}]);setQuestion('')};
+  return <div className="content ai-chat-page">
+    <div className="welcome"><div><p className="eyebrow">KPI DATA ASSISTANT</p><h2>Ask your KPI data</h2><p>Answers are calculated from the dashboard data in your current access scope; no data is sent to an external AI service.</p></div><label className="month-select">Reporting month<input type="month" value={month} onChange={event=>setMonth(event.target.value)}/></label></div>
+    <section className="panel ai-chat-panel"><div className="ai-chat-head"><div className="ai-chat-icon"><MessageSquareText size={22}/></div><div><h3>KPI assistant</h3><p>{admin?'Team KPI and ticket data':'Your KPI and ticket data'} · {monthLabelFull(month)}</p></div><span className="status good">Local data</span></div><div className="ai-suggestions"><button onClick={()=>ask('Generate a summary report')}><Sparkles size={14}/> Generate summary report</button><button onClick={()=>ask('Who are the top performers?')}>Top performers</button><button onClick={()=>ask('Who is on the watchlist?')}>Watchlist</button><button onClick={()=>ask('What is the average KPI grade?')}>Average KPI grade</button></div><div className="ai-chat-history" aria-live="polite">{messages.map((message,index)=><div className={`ai-message ${message.role}`} key={index}><b>{message.role==='assistant'?'KPI assistant':'You'}</b><p>{message.text}</p></div>)}</div><form className="ai-chat-form" onSubmit={event=>{event.preventDefault();ask(question)}}><input value={question} onChange={event=>setQuestion(event.target.value)} placeholder="Example: Which agents need coaching this month?" aria-label="Ask a KPI question"/><button className="primary" type="submit">Ask question</button></form></section>
+  </div>
 }
 
 function ContestMyKpi({contests}:{contests:KpiContest[]}){
