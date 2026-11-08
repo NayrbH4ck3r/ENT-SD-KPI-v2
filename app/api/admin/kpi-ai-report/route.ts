@@ -9,20 +9,27 @@ export async function POST(request:Request){
     if(body.question&&body.kpiContext){
       const question=body.question.trim().slice(0,2000);
       if(!question) return NextResponse.json({error:'Enter a KPI question first.'},{status:400});
-      const apiKey=process.env.GEMINI_API_KEY;
-      if(!apiKey) return NextResponse.json({error:'AI chat is not configured. Add GEMINI_API_KEY to enable Gemini answers.'},{status:503});
+      const apiKey=process.env.KPI_CHAT_GROQ_API_KEY;
+      if(!apiKey) return NextResponse.json({error:'AI chat is not configured. Add KPI_CHAT_GROQ_API_KEY to enable Groq answers.'},{status:503});
       const snapshot=JSON.stringify(body.kpiContext).slice(0,60000);
       const prompt=`You are a precise Service Desk KPI analyst. Answer only from the dashboard data snapshot below.\n\nUser question: ${question}\n\nRules:\n- KPI grade: lower is better (1 is best, 5 is worst).\n- Use plain text that is easy to paste into a report.\n- Never invent causes, targets, people, dates, or values. If data is missing, say so.\n- For Knowledge Check questions, match published knowledge_exams to knowledge_check_attempts by exam_id. Anyone in team_members without an attempt for that published exam did not take it.\n- For an individual KPI ranking request, return only the requested period in uppercase followed by “ INDIVIDUAL RANKING”, a blank line, then each agent on its own line as: “1. AGENT NAME - 1.00”. Sort KPI grades from lowest to highest. Include exactly two decimal places. Do not include score percentages, explanations, markdown table syntax, or other headings.\n- For a summary report, use these headings exactly: EXECUTIVE SUMMARY, KEY FINDINGS, WATCHLIST, RECOMMENDED ACTIONS.\n\nDashboard data snapshot:\n${snapshot}`;
-      const model=process.env.GEMINI_MODEL||'gemini-3.8-flash';
-      const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+      const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
         method:'POST',
-        headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:1400}})
+        headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},
+        body:JSON.stringify({
+          model:process.env.KPI_CHAT_GROQ_MODEL||'llama-3.3-70b-versatile',
+          temperature:0.1,
+          max_tokens:1400,
+          messages:[
+            {role:'system',content:'You are a precise Service Desk KPI analyst. Ground every answer solely in the supplied dashboard data.'},
+            {role:'user',content:prompt}
+          ]
+        })
       });
-      const data=await response.json() as {candidates?:{content?:{parts?:{text?:string}[]}}[];error?:{message?:string}};
-      if(!response.ok) return NextResponse.json({error:data.error?.message||'Gemini could not answer this question.'},{status:response.status});
-      const answer=data.candidates?.[0]?.content?.parts?.map(part=>part.text||'').join('').trim();
-      if(!answer) return NextResponse.json({error:'Gemini returned an empty answer.'},{status:502});
+      const data=await response.json() as {choices?:{message?:{content?:string}}[];error?:{message?:string}};
+      if(!response.ok) return NextResponse.json({error:data.error?.message||'Groq could not answer this question.'},{status:response.status});
+      const answer=data.choices?.[0]?.message?.content?.trim();
+      if(!answer) return NextResponse.json({error:'Groq returned an empty answer.'},{status:502});
       return NextResponse.json({answer});
     }
     const overviewRows=Array.isArray(body.overviewRows)?body.overviewRows:[];
