@@ -17,7 +17,7 @@ export async function POST(request:Request){
       const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.15,maxOutputTokens:1800}})
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:1400}})
       });
       const data=await response.json() as {candidates?:{content?:{parts?:{text?:string}[]}}[];error?:{message?:string}};
       if(!response.ok) return NextResponse.json({error:data.error?.message||'Gemini could not answer this question.'},{status:response.status});
