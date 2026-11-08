@@ -61,6 +61,16 @@ function yearFromQuestion(question:string):string|null{
   if(/\bthis year\b/i.test(question)) return String(new Date().getFullYear());
   return question.match(/\b(20\d{2})\b/)?.[1]||null;
 }
+function rangeFromQuestion(question:string):{start:string;end:string;label:string}|null{
+  const normalized=question.toLowerCase();
+  const names=['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const found=[...normalized.matchAll(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/g)].map(match=>names.findIndex(name=>name.startsWith(match[1].slice(0,3))));
+  const year=yearFromQuestion(question);
+  if(found.length>=2&&year){const first=Math.min(found[0],found[1]),last=Math.max(found[0],found[1]);return {start:`${year}-${String(first+1).padStart(2,'0')}`,end:`${year}-${String(last+1).padStart(2,'0')}`,label:`${monthLabelFull(`${year}-${String(first+1).padStart(2,'0')}`)} – ${monthLabelFull(`${year}-${String(last+1).padStart(2,'0')}`)}`}}
+  const numeric=[...normalized.matchAll(/\b(20\d{2})[-/](0?[1-9]|1[0-2])\b/g)];
+  if(numeric.length>=2){const dates=numeric.slice(0,2).map(match=>`${match[1]}-${match[2].padStart(2,'0')}`).sort();return {start:dates[0],end:dates[1],label:`${monthLabelFull(dates[0])} – ${monthLabelFull(dates[1])}`}}
+  return null;
+}
 const JOB_METRIC_CONFIG: Record<string,[string,string,string][]> = {
   'Service Desk Agent': [['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket compliance','ticket_compliance','20% weight'],['Communication QA','communication_qa','10% weight'],['MTTR','mttr','10% weight'],['First response','first_response_time','20% weight']],
   'Sr. Service Desk Agent': [['Escalation support responsiveness','escalation_support_responsiveness','20% weight'],['Service level & responsiveness','service_level_responsiveness','20% weight'],['Reliability','reliability','30% weight'],['Knowledge check','knowledge_check','10% weight'],['Ticket quality / resolution time','ticket_quality_resolution','10% weight'],['MTTR','mttr','10% weight']],
@@ -670,7 +680,7 @@ function RoleRanking({title,rows}:{title:string;rows:RankRow[]}){
   </section>
 }
 function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];members:Exclude<Profile,null>[];schedules:Schedule[];ticketRecords:TicketRecord[];exams:Exam[];examQuestions:ExamQuestion[];examQuestionsPublic:ExamQuestionPublic[];examAttempts:ExamAttempt[];qaReviews:QaReview[];coachingLogs:CoachingLog[];attendance:Attendance[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[];kpiContests:KpiContest[];takeExamId:string|null;setTakeExamId:(id:string|null)=>void}){
-  if(p.tab==='KPI AI Chat')return <KpiAiChat admin={p.admin} user={p.user} scores={p.scores} jobScores={p.jobScores} ticketRecords={p.ticketRecords}/>;
+  if(p.tab==='KPI AI Chat')return <KpiAiChat admin={p.admin} user={p.user} scores={p.scores} jobScores={p.jobScores} ticketRecords={p.ticketRecords} agentTeams={p.agentTeams} agentTeamMembers={p.agentTeamMembers}/>;
   if(p.tab==='Account settings')return <AccountSettings members={p.members} user={p.user}/>;
   if(p.tab==='All KPI Scorecards')return p.admin?<AllScorecards members={p.members} scores={p.scores} jobScores={p.jobScores}/>:null;
   if(p.tab==='Contest my KPI')return !p.admin?<ContestMyKpi contests={p.kpiContests}/>:null;
@@ -688,7 +698,7 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
 }
 
 type ChatMessage={role:'assistant'|'user';text:string};
-function KpiAiChat({admin,user,scores,jobScores,ticketRecords}:{admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];ticketRecords:TicketRecord[]}){
+function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTeamMembers}:{admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];ticketRecords:TicketRecord[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}){
   const [question,setQuestion]=useState('');
   const [messages,setMessages]=useState<ChatMessage[]>([{role:'assistant',text:'Ask about any KPI data in your dashboard. Include a month or year when needed (for example, “Who needed coaching in September 2026?”); otherwise I will use all available data.'}]);
   const scopedScores=useMemo(()=>admin?scores:scores.filter(row=>row.profile_id===user?.id),[admin,scores,user]);
@@ -706,11 +716,23 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords}:{admin:boolean;us
   };
   const answer=(raw:string)=>{
     const q=raw.toLowerCase();
+    const requestedRange=rangeFromQuestion(raw);
     const requestedMonth=monthFromQuestion(raw);
     const requestedYear=yearFromQuestion(raw);
-    const rows=requestedMonth?allRows.filter(row=>row.score_month?.slice(0,7)===requestedMonth):requestedYear?allRows.filter(row=>row.score_month?.slice(0,4)===requestedYear):allRows;
-    const ticketRows=requestedMonth?scopedTickets.filter(ticket=>ticket.opened_at?.slice(0,7)===requestedMonth):requestedYear?scopedTickets.filter(ticket=>ticket.opened_at?.slice(0,4)===requestedYear):scopedTickets;
-    const period=requestedMonth?monthLabelFull(requestedMonth):requestedYear?requestedYear:'all available periods';
+    const rows=requestedRange?allRows.filter(row=>{const key=row.score_month?.slice(0,7);return key>=requestedRange.start&&key<=requestedRange.end}):requestedMonth?allRows.filter(row=>row.score_month?.slice(0,7)===requestedMonth):requestedYear?allRows.filter(row=>row.score_month?.slice(0,4)===requestedYear):allRows;
+    const ticketRows=requestedRange?scopedTickets.filter(ticket=>{const key=ticket.opened_at?.slice(0,7);return key>=requestedRange.start&&key<=requestedRange.end}):requestedMonth?scopedTickets.filter(ticket=>ticket.opened_at?.slice(0,7)===requestedMonth):requestedYear?scopedTickets.filter(ticket=>ticket.opened_at?.slice(0,4)===requestedYear):scopedTickets;
+    const period=requestedRange?requestedRange.label:requestedMonth?monthLabelFull(requestedMonth):requestedYear?requestedYear:'all available periods';
+    if(q.includes('rank')){
+      const individual=[...rows.reduce((byPerson,row)=>{const entry=byPerson.get(row.profile_id)||{name:row.full_name,grades:[] as number[],scores:[] as number[]};if(row.kpi_grade!=null)entry.grades.push(row.kpi_grade);entry.scores.push(row.kpi_score);byPerson.set(row.profile_id,entry);return byPerson},new Map<string,{name:string;grades:number[];scores:number[]}>()).entries()].map(([profileId,entry])=>({profileId,...entry,grade:entry.grades.length?entry.grades.reduce((a,b)=>a+b,0)/entry.grades.length:null,score:entry.scores.reduce((a,b)=>a+b,0)/entry.scores.length})).filter(entry=>entry.grade!=null).sort((a,b)=>(a.grade||99)-(b.grade||99));
+      const individualText=individual.length?individual.map((entry,index)=>`${index+1}. ${entry.name} — average grade ${entry.grade?.toFixed(2)}, average score ${pct(entry.score)}.`).join('\n'):'No calculated KPI grades are available.';
+      if(q.includes('team')){
+        const gradesByPerson=new Map(individual.map(entry=>[entry.profileId,entry.grade!]));
+        const teams=agentTeams.map(team=>{const memberIds=agentTeamMembers.filter(member=>member.team_id===team.id).map(member=>member.profile_id);const grades=memberIds.map(id=>gradesByPerson.get(id)).filter((grade):grade is number=>grade!=null);return {name:team.team_name,grades,average:grades.length?grades.reduce((a,b)=>a+b,0)/grades.length:null}}).filter(team=>team.average!=null).sort((a,b)=>(a.average||99)-(b.average||99));
+        const teamText=teams.length?teams.map((team,index)=>`${index+1}. ${team.name} — average grade ${team.average?.toFixed(2)} (${team.grades.length} scored member${team.grades.length===1?'':'s'}).`).join('\n'):'No configured teams have KPI grade data for this period.';
+        return `KPI RANKING — ${period}\n\nINDIVIDUAL RANKING\n${individualText}\n\nTEAM RANKING\n${teamText}`;
+      }
+      return `INDIVIDUAL KPI RANKING — ${period}\n${individualText}`;
+    }
     if(q.includes('summary')||q.includes('report')||q.includes('executive')) return report(rows,ticketRows,period);
     if(!rows.length) return `There are no KPI scorecards for ${period} in your current dashboard scope.`;
     const graded=rows.filter(row=>row.kpi_grade!=null);
