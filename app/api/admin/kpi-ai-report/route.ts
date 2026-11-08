@@ -17,7 +17,7 @@ export async function POST(request:Request){
         method:'POST',
         headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},
         body:JSON.stringify({
-          model:process.env.KPI_CHAT_GROQ_MODEL||'llama-3.3-70b-versatile',
+          model:process.env.KPI_CHAT_GROQ_MODEL||'openai/gpt-oss-20b',
           temperature:0.1,
           max_tokens:1400,
           messages:[
@@ -65,7 +65,7 @@ ${JSON.stringify(overview)}`;
       method:'POST',
       headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},
       body:JSON.stringify({
-        model:process.env.GROQ_MODEL||'llama-3.3-70b-versatile',
+        model:process.env.GROQ_MODEL||'openai/gpt-oss-20b',
         temperature:0.2,
         messages:[
           {role:'system',content:'You are a precise Service Desk performance analyst. Ground every statement in the provided KPI Grade overview.'},
