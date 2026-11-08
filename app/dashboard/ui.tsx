@@ -551,6 +551,8 @@ function TeamRanking({admin,members,scores,agentTeams,agentTeamMembers}:{admin:b
   const [agentA,setAgentA]=useState('');
   const [agentB,setAgentB]=useState('');
   const [teamName,setTeamName]=useState('');
+  const [editingTeamId,setEditingTeamId]=useState<string|null>(null);
+  const [editingTeamName,setEditingTeamName]=useState('');
 
   const serviceDeskAgents=members.filter(m=>m.job_title==='Service Desk Agent');
   const assignedIds=new Set(agentTeamMembers.map(t=>t.profile_id));
@@ -603,6 +605,15 @@ function TeamRanking({admin,members,scores,agentTeams,agentTeamMembers}:{admin:b
     setMessage(error?error.message:`"${name}" deleted.`);
     if(!error)router.refresh();
   }
+  async function saveTeamName(teamId:string){
+    const name=editingTeamName.trim();
+    if(!name){setMessage('Enter a team name before saving.');return}
+    setBusy(true);
+    const {error}=await createClient().from('agent_teams').update({team_name:name}).eq('id',teamId);
+    setBusy(false);
+    if(error){setMessage(error.message);return}
+    setEditingTeamId(null);setEditingTeamName('');setMessage('Team name updated.');router.refresh();
+  }
 
   return <div className="content" style={{paddingTop:20}}>
     {admin&&<section className="panel team-assign-panel">
@@ -634,7 +645,7 @@ function TeamRanking({admin,members,scores,agentTeams,agentTeamMembers}:{admin:b
           const status=gradeStatus(t.avgGrade);
           return <div className="table-row team-rank-row" key={t.team.id}>
             <b>0{i+1}</b>
-            <span>{t.team.team_name}</span>
+            <span>{admin&&editingTeamId===t.team.id?<span className="team-name-edit"><input value={editingTeamName} onChange={event=>setEditingTeamName(event.target.value)} aria-label="Team name"/><button className="small-button" disabled={busy} onClick={()=>void saveTeamName(t.team.id)}>Save</button><button className="text-button" disabled={busy} onClick={()=>{setEditingTeamId(null);setEditingTeamName('')}}>Cancel</button></span>:<span className="team-name-display"><b>{t.team.team_name}</b>{admin&&<button className="text-button" disabled={busy} onClick={()=>{setEditingTeamId(t.team.id);setEditingTeamName(t.team.team_name)}}>Edit</button>}</span>}</span>
             <span>{t.memberRows.map(m=>m.full_name).join(' & ')||'No members'}</span>
             <b>{t.avgGrade!=null?t.avgGrade.toFixed(2):'—'} <small style={{fontWeight:400,color:'#8c98aa'}}>({formatMinutesToDuration(t.avgResponse)})</small></b>
             <span className={status.className||'status risk'}>{status.text}</span>
@@ -1016,20 +1027,24 @@ function RoleQuarterly({title,rows,quarter}:{title:string;rows:RankRow[];quarter
 }
 function QuarterlyTeamRanking({quarter,members,scores,agentTeams,agentTeamMembers}:{quarter:string;members:Exclude<Profile,null>[];scores:Score[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}){
   const months=quarterMonths(quarter);
-  const gradeByMember=new Map<string,number>();
+  const gradeByMemberMonth=new Map<string,Record<string,number>>();
   members.filter(member=>member.job_title==='Service Desk Agent').forEach(member=>{
-    const grades=months.map(month=>{
+    const byMonth:Record<string,number>={};
+    months.forEach(month=>{
       const raw=scores.find(score=>score.profile_id===member.id&&score.score_month?.slice(0,7)===month);
-      return raw?computeKpiGrade('Service Desk Agent',JOB_METRIC_CONFIG['Service Desk Agent'],raw as unknown as Record<string,unknown>):null;
-    }).filter((grade):grade is number=>grade!=null);
-    if(grades.length) gradeByMember.set(member.id,grades.reduce((sum,grade)=>sum+grade,0)/grades.length);
+      const grade=raw?computeKpiGrade('Service Desk Agent',JOB_METRIC_CONFIG['Service Desk Agent'],raw as unknown as Record<string,unknown>):null;
+      if(grade!=null) byMonth[month]=grade;
+    });
+    if(Object.keys(byMonth).length) gradeByMemberMonth.set(member.id,byMonth);
   });
   const teams=agentTeams.map(team=>{
     const teamMembers=agentTeamMembers.filter(member=>member.team_id===team.id);
-    const grades=teamMembers.map(member=>gradeByMember.get(member.profile_id)).filter((grade):grade is number=>grade!=null);
-    return {team,memberNames:teamMembers.map(member=>member.profiles?.full_name||members.find(profile=>profile.id===member.profile_id)?.full_name||'Unassigned'),average:grades.length?grades.reduce((sum,grade)=>sum+grade,0)/grades.length:null};
+    const byMonth:Record<string,number|null>={};
+    months.forEach(month=>{const grades=teamMembers.map(member=>gradeByMemberMonth.get(member.profile_id)?.[month]).filter((grade):grade is number=>grade!=null);byMonth[month]=grades.length?grades.reduce((sum,grade)=>sum+grade,0)/grades.length:null});
+    const grades=Object.values(byMonth).filter((grade):grade is number=>grade!=null);
+    return {team,memberNames:teamMembers.map(member=>member.profiles?.full_name||members.find(profile=>profile.id===member.profile_id)?.full_name||'Unassigned'),byMonth,average:grades.length?grades.reduce((sum,grade)=>sum+grade,0)/grades.length:null};
   }).filter(team=>team.average!=null).sort((a,b)=>(a.average??Infinity)-(b.average??Infinity));
-  return <section className="panel"><div className="panel-head"><div><h3>Team ranking</h3><p>{quarter.replace('-',' ')} — average quarterly KPI grade, lower is better</p></div></div>{teams.length?<div className="ticket-table-wrap"><table className="quarterly-table"><thead><tr><th>Rank</th><th>Team</th><th>Members</th><th>Quarterly grade</th><th>Status</th></tr></thead><tbody>{teams.map((team,index)=>{const status=gradeStatus(team.average);return <tr key={team.team.id}><td>{index+1}</td><td><b>{team.team.team_name}</b></td><td>{team.memberNames.join(' & ')}</td><td><b>{team.average?.toFixed(2)}</b></td><td className={team.average!=null&&team.average<=2.5?'tt-status-valid':'tt-status-invalid'}>{status.text}</td></tr>})}</tbody></table></div>:<p className="empty">No configured teams have KPI grades for {quarter.replace('-',' ')}.</p>}</section>
+  return <section className="panel"><div className="panel-head"><div><p className="eyebrow">QUARTERLY PER TEAM</p><h3>Team KPI ranking</h3><p>{quarter.replace('-',' ')} — monthly and quarterly average KPI grades, lower is better</p></div></div>{teams.length?<div className="ticket-table-wrap"><table className="quarterly-table"><thead><tr><th>Rank</th><th>Team</th><th>Members</th>{months.map(month=><th key={month}>{monthLabel(month)}</th>)}<th>Quarterly grade</th><th>Status</th></tr></thead><tbody>{teams.map((team,index)=>{const status=gradeStatus(team.average);return <tr key={team.team.id}><td>{index+1}</td><td><b>{team.team.team_name}</b></td><td>{team.memberNames.join(' & ')}</td>{months.map(month=><td key={month}>{team.byMonth[month]!=null?team.byMonth[month]!.toFixed(2):'—'}</td>)}<td><b>{team.average?.toFixed(2)}</b></td><td className={team.average!=null&&team.average<=2.5?'tt-status-valid':'tt-status-invalid'}>{status.text}</td></tr>})}</tbody></table></div>:<p className="empty">No configured teams have KPI grades for {quarter.replace('-',' ')}.</p>}</section>
 }
 function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
 
