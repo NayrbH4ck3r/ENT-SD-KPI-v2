@@ -700,11 +700,18 @@ function Workspace(p:{tab:string;admin:boolean;user:Profile;scores:Score[];jobSc
 type ChatMessage={role:'assistant'|'user';text:string};
 function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTeamMembers}:{admin:boolean;user:Profile;scores:Score[];jobScores:JobScore[];ticketRecords:TicketRecord[];agentTeams:AgentTeam[];agentTeamMembers:AgentTeamMember[]}){
   const [question,setQuestion]=useState('');
+  const [asking,setAsking]=useState(false);
   const [messages,setMessages]=useState<ChatMessage[]>([{role:'assistant',text:'Ask about any KPI data in your dashboard. Include a month or year when needed (for example, “Who needed coaching in September 2026?”); otherwise I will use all available data.'}]);
   const scopedScores=useMemo(()=>admin?scores:scores.filter(row=>row.profile_id===user?.id),[admin,scores,user]);
   const scopedJobScores=useMemo(()=>admin?jobScores:jobScores.filter(row=>row.profile_id===user?.id),[admin,jobScores,user]);
   const scopedTickets=useMemo(()=>admin?ticketRecords:ticketRecords.filter(row=>row.profile_id===user?.id),[admin,ticketRecords,user]);
   const allRows=useMemo(()=>combinedRanking(scopedScores,scopedJobScores),[scopedScores,scopedJobScores]);
+  const kpiContext=useMemo(()=>({
+    scope:admin?'team dashboard':'signed-in user dashboard',
+    scorecards:allRows.slice(0,750).map(row=>({employee:row.full_name,job_title:row.job_title,month:row.score_month?.slice(0,7),kpi_score:row.kpi_score,kpi_grade:row.kpi_grade,response_minutes:row.response_minutes})),
+    tickets:scopedTickets.slice(0,1000).map(ticket=>({employee:ticket.profiles?.full_name||'Unassigned',opened_at:ticket.opened_at,ticket_state:ticket.ticket_state,compliance_count:ticket.compliance_count,response_time:ticket.response_time})),
+    teams:agentTeams.map(team=>({team_name:team.team_name,members:agentTeamMembers.filter(member=>member.team_id===team.id).map(member=>member.profiles?.full_name||'Unassigned')}))
+  }),[admin,allRows,scopedTickets,agentTeams,agentTeamMembers]);
   const report=(rows:RankRow[],ticketRows:TicketRecord[],period:string)=>{
     if(!rows.length) return `EXECUTIVE SUMMARY\nNo KPI scorecards are available for ${period} in this dashboard scope.\n\nKEY FINDINGS\nTicket records: ${ticketRows.length}.\n\nWATCHLIST\nNo KPI grade data is available to identify a watchlist.\n\nRECOMMENDED ACTIONS\nUpload or record the monthly KPI scorecards, then regenerate this report.`;
     const graded=rows.filter(row=>row.kpi_grade!=null);
@@ -745,10 +752,22 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
     if(person) return `${person.full_name} — ${monthLabelFull(person.score_month.slice(0,7))} KPI score: ${pct(person.kpi_score)}${person.kpi_grade!=null?`, KPI grade: ${person.kpi_grade.toFixed(2)} (lower is better)`:''}, job title: ${person.job_title}.`;
     return `I can answer from all available KPI data, or a period you state in your message. Try “Who are the top performers in September 2026?”, “Show ticket compliance for 2026-09”, or “Generate a summary report for 2026-09”.`;
   };
-  const ask=(prompt:string)=>{const clean=prompt.trim();if(!clean)return;setMessages(current=>[...current,{role:'user',text:clean},{role:'assistant',text:answer(clean)}]);setQuestion('')};
+  const ask=async(prompt:string)=>{
+    const clean=prompt.trim();if(!clean||asking)return;
+    setQuestion('');setAsking(true);setMessages(current=>[...current,{role:'user',text:clean}]);
+    try{
+      const response=await fetch('/api/admin/kpi-ai-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:clean,kpiContext})});
+      const payload=await response.json() as {answer?:string;error?:string};
+      if(!response.ok||!payload.answer) throw new Error(payload.error||'Gemini could not answer this question.');
+      setMessages(current=>[...current,{role:'assistant',text:payload.answer!}]);
+    }catch(error){
+      const detail=error instanceof Error?error.message:'Gemini is unavailable.';
+      setMessages(current=>[...current,{role:'assistant',text:`${detail}\n\nLocal KPI answer:\n${answer(clean)}`}]);
+    }finally{setAsking(false)};
+  };
   return <div className="content ai-chat-page">
     <div className="welcome"><div><p className="eyebrow">KPI DATA ASSISTANT</p><h2>Ask your KPI data</h2><p>Write the person, month, or year in your message. Without a period, answers use all available dashboard data.</p></div></div>
-    <section className="panel ai-chat-panel"><div className="ai-chat-head"><div className="ai-chat-icon"><MessageSquareText size={22}/></div><div><h3>KPI assistant</h3><p>{admin?'Team KPI and ticket data':'Your KPI and ticket data'} · message-driven scope</p></div><span className="status good">Local data</span></div><div className="ai-suggestions"><button onClick={()=>ask('Generate a summary report')}><Sparkles size={14}/> Generate summary report</button><button onClick={()=>ask('Who are the top performers?')}>Top performers</button><button onClick={()=>ask('Who is on the watchlist?')}>Watchlist</button><button onClick={()=>ask('What is the average KPI grade?')}>Average KPI grade</button></div><div className="ai-chat-history" aria-live="polite">{messages.map((message,index)=><div className={`ai-message ${message.role}`} key={index}><b>{message.role==='assistant'?'KPI assistant':'You'}</b><p>{message.text}</p></div>)}</div><form className="ai-chat-form" onSubmit={event=>{event.preventDefault();ask(question)}}><input value={question} onChange={event=>setQuestion(event.target.value)} placeholder="Example: Who needed coaching in September 2026?" aria-label="Ask a KPI question"/><button className="primary" type="submit">Ask question</button></form></section>
+    <section className="panel ai-chat-panel"><div className="ai-chat-head"><div className="ai-chat-icon"><MessageSquareText size={22}/></div><div><h3>KPI assistant</h3><p>{admin?'Team KPI and ticket data':'Your KPI and ticket data'} · message-driven scope</p></div><span className="status good">Gemini AI</span></div><div className="ai-suggestions"><button disabled={asking} onClick={()=>void ask('Generate a summary report')}><Sparkles size={14}/> Generate summary report</button><button disabled={asking} onClick={()=>void ask('Who are the top performers?')}>Top performers</button><button disabled={asking} onClick={()=>void ask('Who is on the watchlist?')}>Watchlist</button><button disabled={asking} onClick={()=>void ask('What is the average KPI grade?')}>Average KPI grade</button></div><div className="ai-chat-history" aria-live="polite">{messages.map((message,index)=><div className={`ai-message ${message.role}`} key={index}><b>{message.role==='assistant'?'KPI assistant':'You'}</b><p>{message.text}</p></div>)}{asking&&<div className="ai-message assistant"><b>KPI assistant</b><p>Reviewing the KPI data…</p></div>}</div><form className="ai-chat-form" onSubmit={event=>{event.preventDefault();void ask(question)}}><input value={question} disabled={asking} onChange={event=>setQuestion(event.target.value)} placeholder="Example: Who needed coaching in September 2026?" aria-label="Ask a KPI question"/><button className="primary" disabled={asking} type="submit">{asking?'Thinking…':'Ask question'}</button></form></section>
   </div>
 }
 
