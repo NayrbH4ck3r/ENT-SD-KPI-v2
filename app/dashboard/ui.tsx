@@ -742,7 +742,7 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
         const teamText=teams.length?teams.map((team,index)=>`${index+1}. ${team.name} — average grade ${team.average?.toFixed(2)} (${team.grades.length} scored member${team.grades.length===1?'':'s'}).`).join('\n'):'No configured teams have KPI grade data for this period.';
         return `KPI RANKING — ${period}\n\nINDIVIDUAL RANKING\n${individualText}\n\nTEAM RANKING\n${teamText}`;
       }
-      return `INDIVIDUAL KPI RANKING — ${period}\n${individualText}`;
+      return `${period.toUpperCase()} INDIVIDUAL RANKING\n\n${individual.length?individual.map((entry,index)=>`${index+1}. ${entry.name.toUpperCase()} - ${entry.grade?.toFixed(2)}`).join('\n'):'No calculated KPI grades are available.'}`;
     }
     if(q.includes('summary')||q.includes('report')||q.includes('executive')) return report(rows,ticketRows,period);
     if(!rows.length) return `There are no KPI scorecards for ${period} in your current dashboard scope.`;
