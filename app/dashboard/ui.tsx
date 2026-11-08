@@ -709,11 +709,11 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
   const allRows=useMemo(()=>combinedRanking(scopedScores,scopedJobScores),[scopedScores,scopedJobScores]);
   const kpiContext=useMemo(()=>({
     scope:admin?'team dashboard':'signed-in user dashboard',
-    scorecards:allRows.slice(0,300).map(row=>({employee:row.full_name,job_title:row.job_title,month:row.score_month?.slice(0,7),kpi_score:row.kpi_score,kpi_grade:row.kpi_grade,response_minutes:row.response_minutes})),
-    tickets:scopedTickets.slice(0,250).map(ticket=>({employee:ticket.profiles?.full_name||'Unassigned',opened_at:ticket.opened_at,ticket_state:ticket.ticket_state,compliance_count:ticket.compliance_count,response_time:ticket.response_time})),
+    scorecards:allRows.slice(0,100).map(row=>({employee:row.full_name,job_title:row.job_title,month:row.score_month?.slice(0,7),kpi_score:row.kpi_score,kpi_grade:row.kpi_grade,response_minutes:row.response_minutes})),
+    tickets:scopedTickets.slice(0,80).map(ticket=>({employee:ticket.profiles?.full_name||'Unassigned',opened_at:ticket.opened_at,ticket_state:ticket.ticket_state,compliance_count:ticket.compliance_count,response_time:ticket.response_time})),
     team_members:scopedMembers.map(member=>({employee:member.full_name,job_title:member.job_title})),
     knowledge_exams:exams.map(exam=>({exam_id:exam.id,title:exam.title,month:exam.exam_month?.slice(0,7),published:exam.is_published})),
-    knowledge_check_attempts:examAttempts.map(attempt=>({exam_id:attempt.exam_id,employee:attempt.profiles?.full_name||scopedMembers.find(member=>member.id===attempt.profile_id)?.full_name||'Current user',completed_at:attempt.completed_at,score_percentage:attempt.score_percentage})),
+    knowledge_check_attempts:examAttempts.slice(0,100).map(attempt=>({exam_id:attempt.exam_id,employee:attempt.profiles?.full_name||scopedMembers.find(member=>member.id===attempt.profile_id)?.full_name||'Current user',completed_at:attempt.completed_at,score_percentage:attempt.score_percentage})),
     teams:agentTeams.map(team=>({team_name:team.team_name,members:agentTeamMembers.filter(member=>member.team_id===team.id).map(member=>member.profiles?.full_name||'Unassigned')}))
   }),[admin,allRows,scopedTickets,scopedMembers,exams,examAttempts,agentTeams,agentTeamMembers]);
   const contextForQuestion=(prompt:string)=>{
@@ -725,10 +725,10 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
     const lower=prompt.toLowerCase();
     return {
       ...kpiContext,
-      scorecards:kpiContext.scorecards.filter(row=>matchesPeriod(row.month)),
-      tickets:lower.includes('ticket')?kpiContext.tickets.filter(row=>matchesPeriod(row.opened_at)):[],
+      scorecards:kpiContext.scorecards.filter(row=>matchesPeriod(row.month)).slice(0,60),
+      tickets:lower.includes('ticket')?kpiContext.tickets.filter(row=>matchesPeriod(row.opened_at)).slice(0,50):[],
       knowledge_exams:lower.includes('knowledge')||lower.includes('exam')?kpiContext.knowledge_exams.filter(exam=>matchesPeriod(exam.month)):[],
-      knowledge_check_attempts:lower.includes('knowledge')||lower.includes('exam')?kpiContext.knowledge_check_attempts:[]
+      knowledge_check_attempts:lower.includes('knowledge')||lower.includes('exam')?kpiContext.knowledge_check_attempts.slice(0,60):[]
     };
   };
   const report=(rows:RankRow[],ticketRows:TicketRecord[],period:string)=>{
