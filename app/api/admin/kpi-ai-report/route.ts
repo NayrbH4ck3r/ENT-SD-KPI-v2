@@ -11,7 +11,10 @@ export async function POST(request:Request){
       if(!question) return NextResponse.json({error:'Enter a KPI question first.'},{status:400});
       const apiKey=process.env.KPI_CHAT_GROQ_API_KEY;
       if(!apiKey) return NextResponse.json({error:'AI chat is not configured. Add KPI_CHAT_GROQ_API_KEY to enable Groq answers.'},{status:503});
-      const snapshot=JSON.stringify(body.kpiContext).slice(0,60000);
+      // Groq developer plans have a small token-per-minute budget. The browser
+      // already sends a topic-filtered snapshot; this final cap avoids one chat
+      // request consuming the whole minute's allowance.
+      const snapshot=JSON.stringify(body.kpiContext).slice(0,12000);
       const prompt=`You are a precise Service Desk KPI analyst. Answer only from the dashboard data snapshot below.\n\nUser question: ${question}\n\nRules:\n- KPI grade: lower is better (1 is best, 5 is worst).\n- Use plain text that is easy to paste into a report.\n- Never invent causes, targets, people, dates, or values. If data is missing, say so.\n- For Knowledge Check questions, match published knowledge_exams to knowledge_check_attempts by exam_id. Anyone in team_members without an attempt for that published exam did not take it.\n- For an individual KPI ranking request, return only the requested period in uppercase followed by “ INDIVIDUAL RANKING”, a blank line, then each agent on its own line as: “1. AGENT NAME - 1.00”. Sort KPI grades from lowest to highest. Include exactly two decimal places. Do not include score percentages, explanations, markdown table syntax, or other headings.\n- For a summary report, use these headings exactly: EXECUTIVE SUMMARY, KEY FINDINGS, WATCHLIST, RECOMMENDED ACTIONS.\n\nDashboard data snapshot:\n${snapshot}`;
       const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
         method:'POST',
