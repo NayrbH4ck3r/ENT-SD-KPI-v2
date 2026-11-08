@@ -709,13 +709,28 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
   const allRows=useMemo(()=>combinedRanking(scopedScores,scopedJobScores),[scopedScores,scopedJobScores]);
   const kpiContext=useMemo(()=>({
     scope:admin?'team dashboard':'signed-in user dashboard',
-    scorecards:allRows.slice(0,750).map(row=>({employee:row.full_name,job_title:row.job_title,month:row.score_month?.slice(0,7),kpi_score:row.kpi_score,kpi_grade:row.kpi_grade,response_minutes:row.response_minutes})),
-    tickets:scopedTickets.slice(0,1000).map(ticket=>({employee:ticket.profiles?.full_name||'Unassigned',opened_at:ticket.opened_at,ticket_state:ticket.ticket_state,compliance_count:ticket.compliance_count,response_time:ticket.response_time})),
+    scorecards:allRows.slice(0,300).map(row=>({employee:row.full_name,job_title:row.job_title,month:row.score_month?.slice(0,7),kpi_score:row.kpi_score,kpi_grade:row.kpi_grade,response_minutes:row.response_minutes})),
+    tickets:scopedTickets.slice(0,250).map(ticket=>({employee:ticket.profiles?.full_name||'Unassigned',opened_at:ticket.opened_at,ticket_state:ticket.ticket_state,compliance_count:ticket.compliance_count,response_time:ticket.response_time})),
     team_members:scopedMembers.map(member=>({employee:member.full_name,job_title:member.job_title})),
     knowledge_exams:exams.map(exam=>({exam_id:exam.id,title:exam.title,month:exam.exam_month?.slice(0,7),published:exam.is_published})),
     knowledge_check_attempts:examAttempts.map(attempt=>({exam_id:attempt.exam_id,employee:attempt.profiles?.full_name||scopedMembers.find(member=>member.id===attempt.profile_id)?.full_name||'Current user',completed_at:attempt.completed_at,score_percentage:attempt.score_percentage})),
     teams:agentTeams.map(team=>({team_name:team.team_name,members:agentTeamMembers.filter(member=>member.team_id===team.id).map(member=>member.profiles?.full_name||'Unassigned')}))
   }),[admin,allRows,scopedTickets,scopedMembers,exams,examAttempts,agentTeams,agentTeamMembers]);
+  const contextForQuestion=(prompt:string)=>{
+    const range=rangeFromQuestion(prompt), selectedMonth=monthFromQuestion(prompt), selectedYear=yearFromQuestion(prompt);
+    const matchesPeriod=(value?:string)=>{
+      const key=value?.slice(0,7)||'';
+      return range?key>=range.start&&key<=range.end:selectedMonth?key===selectedMonth:selectedYear?key.startsWith(selectedYear):true;
+    };
+    const lower=prompt.toLowerCase();
+    return {
+      ...kpiContext,
+      scorecards:kpiContext.scorecards.filter(row=>matchesPeriod(row.month)),
+      tickets:lower.includes('ticket')?kpiContext.tickets.filter(row=>matchesPeriod(row.opened_at)):[],
+      knowledge_exams:lower.includes('knowledge')||lower.includes('exam')?kpiContext.knowledge_exams.filter(exam=>matchesPeriod(exam.month)):[],
+      knowledge_check_attempts:lower.includes('knowledge')||lower.includes('exam')?kpiContext.knowledge_check_attempts:[]
+    };
+  };
   const report=(rows:RankRow[],ticketRows:TicketRecord[],period:string)=>{
     if(!rows.length) return `EXECUTIVE SUMMARY\nNo KPI scorecards are available for ${period} in this dashboard scope.\n\nKEY FINDINGS\nTicket records: ${ticketRows.length}.\n\nWATCHLIST\nNo KPI grade data is available to identify a watchlist.\n\nRECOMMENDED ACTIONS\nUpload or record the monthly KPI scorecards, then regenerate this report.`;
     const graded=rows.filter(row=>row.kpi_grade!=null);
@@ -759,8 +774,15 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
   const ask=async(prompt:string)=>{
     const clean=prompt.trim();if(!clean||asking)return;
     setQuestion('');setAsking(true);setMessages(current=>[...current,{role:'user',text:clean}]);
+    // Rankings are deterministic calculations. Returning them locally avoids an
+    // unnecessary model round-trip and guarantees every scored agent is listed.
+    if(/\brank(?:ing)?\b/i.test(clean)){
+      setMessages(current=>[...current,{role:'assistant',text:answer(clean)}]);
+      setAsking(false);
+      return;
+    }
     try{
-      const response=await fetch('/api/admin/kpi-ai-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:clean,kpiContext})});
+      const response=await fetch('/api/admin/kpi-ai-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:clean,kpiContext:contextForQuestion(clean)})});
       const payload=await response.json() as {answer?:string;error?:string};
       if(!response.ok||!payload.answer) throw new Error(payload.error||'Gemini could not answer this question.');
       setMessages(current=>[...current,{role:'assistant',text:payload.answer!}]);
