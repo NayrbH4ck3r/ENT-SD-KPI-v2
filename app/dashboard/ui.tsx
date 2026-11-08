@@ -1013,7 +1013,7 @@ function RoleQuarterly({title,rows,quarter}:{title:string;rows:RankRow[];quarter
               {agents.map((a,index)=>{
                 const status=gradeStatus(a.average);
                 return <tr key={a.profile_id}>
-                  <td>{index+1}</td><td><b>{a.full_name}</b></td>
+                  <td className="rank-cell"><span className={`rank-badge rank-${Math.min(index+1,4)}`}>{index+1}</span></td><td><b>{a.full_name}</b></td>
                   {months.map(m=><td key={m}>{a.byMonth[m]!=null?a.byMonth[m]!.toFixed(2):'—'}</td>)}
                   <td><b>{a.average!=null?a.average.toFixed(2):'—'}</b></td>
                   <td className={a.average!=null&&a.average<=2.5?'tt-status-valid':a.average!=null?'tt-status-invalid':''}>{status.text}</td>
@@ -1044,7 +1044,7 @@ function QuarterlyTeamRanking({quarter,members,scores,agentTeams,agentTeamMember
     const grades=Object.values(byMonth).filter((grade):grade is number=>grade!=null);
     return {team,memberNames:teamMembers.map(member=>member.profiles?.full_name||members.find(profile=>profile.id===member.profile_id)?.full_name||'Unassigned'),byMonth,average:grades.length?grades.reduce((sum,grade)=>sum+grade,0)/grades.length:null};
   }).filter(team=>team.average!=null).sort((a,b)=>(a.average??Infinity)-(b.average??Infinity));
-  return <section className="panel"><div className="panel-head"><div><p className="eyebrow">QUARTERLY PER TEAM</p><h3>Team KPI ranking</h3><p>{quarter.replace('-',' ')} — monthly and quarterly average KPI grades, lower is better</p></div></div>{teams.length?<div className="ticket-table-wrap"><table className="quarterly-table"><thead><tr><th>Rank</th><th>Team</th><th>Members</th>{months.map(month=><th key={month}>{monthLabel(month)}</th>)}<th>Quarterly grade</th><th>Status</th></tr></thead><tbody>{teams.map((team,index)=>{const status=gradeStatus(team.average);return <tr key={team.team.id}><td>{index+1}</td><td><b>{team.team.team_name}</b></td><td>{team.memberNames.join(' & ')}</td>{months.map(month=><td key={month}>{team.byMonth[month]!=null?team.byMonth[month]!.toFixed(2):'—'}</td>)}<td><b>{team.average?.toFixed(2)}</b></td><td className={team.average!=null&&team.average<=2.5?'tt-status-valid':'tt-status-invalid'}>{status.text}</td></tr>})}</tbody></table></div>:<p className="empty">No configured teams have KPI grades for {quarter.replace('-',' ')}.</p>}</section>
+  return <section className="panel"><div className="panel-head"><div><p className="eyebrow">QUARTERLY PER TEAM</p><h3>Team KPI ranking</h3><p>{quarter.replace('-',' ')} — monthly and quarterly average KPI grades, lower is better</p></div></div>{teams.length?<div className="ticket-table-wrap"><table className="quarterly-table"><thead><tr><th>Rank</th><th>Team</th><th>Members</th>{months.map(month=><th key={month}>{monthLabel(month)}</th>)}<th>Quarterly grade</th><th>Status</th></tr></thead><tbody>{teams.map((team,index)=>{const status=gradeStatus(team.average);return <tr key={team.team.id}><td className="rank-cell"><span className={`rank-badge rank-${Math.min(index+1,4)}`}>{index+1}</span></td><td><b>{team.team.team_name}</b></td><td>{team.memberNames.join(' & ')}</td>{months.map(month=><td key={month}>{team.byMonth[month]!=null?team.byMonth[month]!.toFixed(2):'—'}</td>)}<td><b>{team.average?.toFixed(2)}</b></td><td className={team.average!=null&&team.average<=2.5?'tt-status-valid':'tt-status-invalid'}>{status.text}</td></tr>})}</tbody></table></div>:<p className="empty">No configured teams have KPI grades for {quarter.replace('-',' ')}.</p>}</section>
 }
 function Schedules({admin,user,members,schedules}:{admin:boolean;user:Profile;members:Exclude<Profile,null>[];schedules:Schedule[]}){const router=useRouter();const [message,setMessage]=useState('');const visible=admin?schedules:schedules.filter(s=>s.profile_id===user?.id);async function add(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const profile_id=String(f.get('profile_id')||user?.id);const shift=String(f.get('shift_name'));const [start,end]=shift.split(' — ');const {error}=await createClient().from('schedules').upsert({profile_id,shift_date:f.get('shift_date'),shift_name:shift,start_time:start,end_time:end,attendance_code:f.get('attendance_code')||null},{onConflict:'profile_id,shift_date'});setMessage(error?error.message:'Schedule saved.');if(!error){e.currentTarget.reset();router.refresh()}}return <div className="content"><section className="panel"><div className="panel-head"><div><h3>Weekly schedule</h3><p>{admin?'Manage shifts and attendance codes.':'Your allocated shifts and attendance status.'}</p></div></div>{admin&&<form className="entry-form" onSubmit={add}><select name="profile_id" required><option value="">Select team member</option>{members.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select><input name="shift_date" type="date" required/><select name="shift_name">{shiftOptions.map(s=><option key={s}>{s}</option>)}</select><select name="attendance_code"><option value="">Present</option><option>VL</option><option>SL</option><option>EL</option><option>ABS</option><option>RD</option><option>HO</option></select><button className="primary compact">Save shift</button></form>}{message&&<p className="form-message">{message}</p>}<div className="data-table">{visible.length?visible.map(s=><div className="data-row" key={s.id}><b>{s.shift_date}</b><span>{s.profiles?.full_name||'My schedule'}</span><span>{s.shift_name}</span><strong>{s.attendance_code||'Present'}</strong></div>):<p className="empty">No schedules recorded.</p>}</div></section></div>}
 
@@ -3331,6 +3331,21 @@ function buildQuarterlyTeamRankingAoa(quarter:string,members:Exclude<Profile,nul
   return teams.length?[[`TEAM RANKING — ${quarter.replace('-',' ')}`],['Rank','Team','Members','Quarterly KPI Grade (1–5)'],...teams.map((team,index)=>[index+1,team.name,team.members,team.average!.toFixed(2)]),[]]:[];
 }
 
+function buildMonthlyTeamRankingAoa(month:string,members:Exclude<Profile,null>[],scores:Score[],agentTeams:AgentTeam[],agentTeamMembers:AgentTeamMember[]):unknown[][]{
+  const gradeByMember=new Map<string,number>();
+  members.filter(member=>member.job_title==='Service Desk Agent').forEach(member=>{
+    const raw=scores.find(score=>score.profile_id===member.id&&score.score_month?.slice(0,7)===month);
+    const grade=raw?computeKpiGrade('Service Desk Agent',JOB_METRIC_CONFIG['Service Desk Agent'],raw as unknown as Record<string,unknown>):null;
+    if(grade!=null) gradeByMember.set(member.id,grade);
+  });
+  const teams=agentTeams.map(team=>{
+    const teamMembers=agentTeamMembers.filter(member=>member.team_id===team.id);
+    const grades=teamMembers.map(member=>gradeByMember.get(member.profile_id)).filter((grade):grade is number=>grade!=null);
+    return {name:team.team_name,members:teamMembers.map(member=>member.profiles?.full_name||members.find(profile=>profile.id===member.profile_id)?.full_name||'Unassigned').join(' & '),grade:grades.length?grades.reduce((sum,grade)=>sum+grade,0)/grades.length:null};
+  }).filter(team=>team.grade!=null).sort((a,b)=>(a.grade??Infinity)-(b.grade??Infinity));
+  return teams.length?[[`MONTHLY TEAM RANKING — ${monthLabelFull(month)}`],['Rank','Team','Members','KPI Grade (1–5)'],...teams.map((team,index)=>[index+1,team.name,team.members,team.grade!.toFixed(2)]),[]]:[];
+}
+
 // Short, sheet-name-safe month label, e.g. "Jan 2026".
 function monthShortLabel(monthKey:string):string{
   return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('en-PH',{month:'short',year:'numeric'});
@@ -3391,9 +3406,18 @@ function ExportKpiData({members,scores,jobScores,agentTeams,agentTeamMembers}:{m
 
       const overview=buildServiceDeskOverview(monthsToExport,members,scores);
       const overviewWs=XLSX.utils.aoa_to_sheet(overview.aoa);
-      overviewWs['!cols']=[{wch:22},{wch:30},{wch:18}];
+       overviewWs['!cols']=[{wch:22},{wch:10},{wch:30},{wch:18}];
       applyExecutiveReportStyle(XLSX,overviewWs,true);
       XLSX.utils.book_append_sheet(wb,overviewWs,'Overview');
+
+       let monthlyTeamAoa:unknown[][]=[];
+       monthsToExport.forEach(month=>{monthlyTeamAoa=monthlyTeamAoa.concat(buildMonthlyTeamRankingAoa(month,members,scores,agentTeams,agentTeamMembers))});
+       if(monthlyTeamAoa.length){
+         const monthlyTeamWs=XLSX.utils.aoa_to_sheet(monthlyTeamAoa);
+         monthlyTeamWs['!cols']=[{wch:10},{wch:24},{wch:42},{wch:22}];
+         applyExecutiveReportStyle(XLSX,monthlyTeamWs);
+         XLSX.utils.book_append_sheet(wb,monthlyTeamWs,'Monthly Team Ranking');
+       }
 
       for(const month of monthsToExport){
         // One management-ready scorecard per month, grouped by job title.
@@ -3421,7 +3445,7 @@ function ExportKpiData({members,scores,jobScores,agentTeams,agentTeamMembers}:{m
 
       const filename= range==='all' ? 'KPI_Export_All_Months.xlsx' : `KPI_Export_${singleMonth}.xlsx`;
       XLSX.writeFile(wb,filename);
-      setMessage(`Exported KPI-grade ranked reports, quarterly individual and team rankings, and ${monthsToExport.length} KPI Grade Scorecard sheet(s) to "${filename}".`);
+      setMessage(`Exported KPI-grade ranked reports, monthly and quarterly team rankings, and ${monthsToExport.length} KPI Grade Scorecard sheet(s) to "${filename}".`);
     }catch(err){
       setMessage(`Export failed: ${err instanceof Error?err.message:'Unknown error'}`);
     }finally{
@@ -3446,7 +3470,7 @@ function ExportKpiData({members,scores,jobScores,agentTeams,agentTeamMembers}:{m
       <button className="primary compact" disabled={busy} onClick={handleExport}>{busy?'Preparing…':'Export to Excel'}</button>
     </div>
     {message&&<p className="form-message">{message}</p>}
-	<p className="form-hint">The workbook ranks agents by KPI grade (lower is better). Quarterly KPI Data includes individual rankings and configured Service Desk team rankings, followed by detailed monthly scorecards.</p>  </section>
+	<p className="form-hint">The workbook ranks agents and configured Service Desk teams by KPI grade (lower is better). It includes a Monthly Team Ranking sheet, Quarterly KPI Data with individual and team rankings, and detailed monthly scorecards.</p>  </section>
 }
 // These Service Desk Agent metrics already have SQL triggers computing them from
 // real data (attendance, tickets, exams, QA reviews). Letting the manual import
