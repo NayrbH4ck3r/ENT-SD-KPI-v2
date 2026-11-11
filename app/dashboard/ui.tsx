@@ -764,9 +764,11 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
     const rows=requestedRange?allRows.filter(row=>{const key=row.score_month?.slice(0,7);return key>=requestedRange.start&&key<=requestedRange.end}):requestedMonth?allRows.filter(row=>row.score_month?.slice(0,7)===requestedMonth):requestedYear?allRows.filter(row=>row.score_month?.slice(0,4)===requestedYear):allRows;
     const ticketRows=requestedRange?scopedTickets.filter(ticket=>{const key=ticket.opened_at?.slice(0,7);return key>=requestedRange.start&&key<=requestedRange.end}):requestedMonth?scopedTickets.filter(ticket=>ticket.opened_at?.slice(0,7)===requestedMonth):requestedYear?scopedTickets.filter(ticket=>ticket.opened_at?.slice(0,4)===requestedYear):scopedTickets;
     const period=requestedRange?requestedRange.label:requestedMonth?monthLabelFull(requestedMonth):requestedYear?requestedYear:'all available periods';
+    // Aggregate each person's complete requested-period scorecards before
+    // answering. This avoids treating multiple months as separate people.
+    const individual=[...rows.reduce((byPerson,row)=>{const entry=byPerson.get(row.profile_id)||{profileId:row.profile_id,name:row.full_name,grades:[] as number[],scores:[] as number[]};if(row.kpi_grade!=null)entry.grades.push(row.kpi_grade);entry.scores.push(row.kpi_score);byPerson.set(row.profile_id,entry);return byPerson},new Map<string,{profileId:string;name:string;grades:number[];scores:number[]}>()).values()].filter(entry=>entry.grades.length>0).map(entry=>({...entry,grade:entry.grades.reduce((a,b)=>a+b,0)/entry.grades.length,score:entry.scores.reduce((a,b)=>a+b,0)/entry.scores.length})).sort((a,b)=>a.grade-b.grade||a.name.localeCompare(b.name));
     if(q.includes('rank')){
-      const individual=[...rows.reduce((byPerson,row)=>{const entry=byPerson.get(row.profile_id)||{name:row.full_name,grades:[] as number[],scores:[] as number[]};if(row.kpi_grade!=null)entry.grades.push(row.kpi_grade);entry.scores.push(row.kpi_score);byPerson.set(row.profile_id,entry);return byPerson},new Map<string,{name:string;grades:number[];scores:number[]}>()).entries()].map(([profileId,entry])=>({profileId,...entry,grade:entry.grades.length?entry.grades.reduce((a,b)=>a+b,0)/entry.grades.length:null,score:entry.scores.reduce((a,b)=>a+b,0)/entry.scores.length})).filter(entry=>entry.grade!=null).sort((a,b)=>(a.grade||99)-(b.grade||99));
-      const individualText=individual.length?individual.map((entry,index)=>`${index+1}. ${entry.name} — average grade ${entry.grade?.toFixed(2)}, average score ${pct(entry.score)}.`).join('\n'):'No calculated KPI grades are available.';
+      const individualText=individual.length?individual.map((entry,index)=>`${index+1}. ${entry.name} — average grade ${entry.grade.toFixed(2)}, average score ${pct(entry.score)}.`).join('\n'):'No calculated KPI grades are available.';
       if(q.includes('team')){
         const gradesByPerson=new Map(individual.map(entry=>[entry.profileId,entry.grade!]));
         const teams=agentTeams.map(team=>{const memberIds=agentTeamMembers.filter(member=>member.team_id===team.id).map(member=>member.profile_id);const grades=memberIds.map(id=>gradesByPerson.get(id)).filter((grade):grade is number=>grade!=null);return {name:team.team_name,grades,average:grades.length?grades.reduce((a,b)=>a+b,0)/grades.length:null}}).filter(team=>team.average!=null).sort((a,b)=>(a.average||99)-(b.average||99));
@@ -781,11 +783,10 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
     const average=graded.length?graded.reduce((sum,row)=>sum+(row.kpi_grade||0),0)/graded.length:null;
     if(q.includes('average')||q.includes('overall')) return `For ${period}, ${rows.length} scorecards are available.${average!=null?` The average KPI grade is ${average.toFixed(2)} (lower is better).`:''} ${rows.filter(row=>row.kpi_score>=90).length} scorecard(s) have a KPI score of 90% or higher.`;
     if(q.includes('grade')){
-      const byPerson=[...rows.reduce((result,row)=>{const item=result.get(row.profile_id)||{name:row.full_name,grades:[] as number[]};if(row.kpi_grade!=null)item.grades.push(row.kpi_grade);result.set(row.profile_id,item);return result},new Map<string,{name:string;grades:number[]}>()).values()].map(item=>({name:item.name,grade:item.grades.reduce((sum,grade)=>sum+grade,0)/item.grades.length})).filter(item=>!isNaN(item.grade)).sort((a,b)=>a.grade-b.grade||a.name.localeCompare(b.name));
-      return `${period.toUpperCase()} KPI GRADE RESULTS\n\n${byPerson.map((item,index)=>`${index+1}. ${item.name.toUpperCase()} - ${item.grade.toFixed(2)}`).join('\n')||'No calculated KPI grades are available.'}`;
+      return `${period.toUpperCase()} KPI GRADE RESULTS\n\n${individual.map((item,index)=>`${index+1}. ${item.name.toUpperCase()} - ${item.grade.toFixed(2)}`).join('\n')||'No calculated KPI grades are available.'}`;
     }
-    if(q.includes('top')||q.includes('best')||q.includes('perform')){const best=[...graded].sort((a,b)=>(a.kpi_grade||99)-(b.kpi_grade||99)).slice(0,3);return best.length?`Top performers for ${period} by KPI grade (lower is better):\n${best.map((row,index)=>`${index+1}. ${row.full_name} — ${monthLabelFull(row.score_month.slice(0,7))}, grade ${row.kpi_grade?.toFixed(2)}, score ${pct(row.kpi_score)}.`).join('\n')}`:'No calculated KPI grades are available.'}
-    if(q.includes('watch')||q.includes('low')||q.includes('risk')){const watch=[...graded].sort((a,b)=>(b.kpi_grade||0)-(a.kpi_grade||0)).filter(row=>(row.kpi_grade||0)>3);return watch.length?`Watchlist for ${period}:\n${watch.map(row=>`${row.full_name} — ${monthLabelFull(row.score_month.slice(0,7))}, grade ${row.kpi_grade?.toFixed(2)}, score ${pct(row.kpi_score)}.`).join('\n')}`:'No KPI grades above 3.00 were found.'}
+    if(q.includes('top')||q.includes('best')||q.includes('perform')){const best=individual.slice(0,3);return best.length?`Top performers for ${period} by KPI grade (lower is better):\n${best.map((row,index)=>`${index+1}. ${row.name} — grade ${row.grade.toFixed(2)}, score ${pct(row.score)}.`).join('\n')}`:'No calculated KPI grades are available.'}
+    if(q.includes('watch')||q.includes('low')||q.includes('risk')){const watch=[...individual].reverse().filter(row=>row.grade>3);return watch.length?`Watchlist for ${period}:\n${watch.map(row=>`${row.name} — grade ${row.grade.toFixed(2)}, score ${pct(row.score)}.`).join('\n')}`:'No KPI grades above 3.00 were found.'}
     if(q.includes('ticket')) return `For ${period}, there are ${ticketRows.length} ticket record(s) in your dashboard scope. ${ticketRows.filter(ticket=>canonicalOpenState(ticket.ticket_state)).length} are in an open state, and ${ticketRows.filter(ticket=>!isBlankComplianceCount(ticket.compliance_count)).length} are marked non-compliant.`;
     const person=rows.find(row=>q.includes(row.full_name.toLowerCase()));
     if(person) return `${person.full_name} — ${monthLabelFull(person.score_month.slice(0,7))} KPI score: ${pct(person.kpi_score)}${person.kpi_grade!=null?`, KPI grade: ${person.kpi_grade.toFixed(2)} (lower is better)`:''}, job title: ${person.job_title}.`;
@@ -796,7 +797,9 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
     setQuestion('');setAsking(true);setMessages(current=>[...current,{role:'user',text:clean}]);
     // Rankings are deterministic calculations. Returning them locally avoids an
     // unnecessary model round-trip and guarantees every scored agent is listed.
-    if(/\brank(?:ing)?\b|\bkpi\s+grade\b/i.test(clean)){
+    const localKpiQuestion=/\brank(?:ing)?\b|\bkpi\s+grade\b|\btop\b|\bbest\b|\bwatch(?:list)?\b|\baverage\b|\boverall\b|\bsummary\b|\breport\b/i.test(clean);
+    const nonKpiQuestion=/\bticket\b|\bknowledge\b|\bexam\b/i.test(clean);
+    if(localKpiQuestion&&!nonKpiQuestion){
       setMessages(current=>[...current,{role:'assistant',text:answer(clean)}]);
       setAsking(false);
       return;
