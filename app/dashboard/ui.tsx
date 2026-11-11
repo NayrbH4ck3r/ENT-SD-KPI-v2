@@ -734,9 +734,14 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
       return range?key>=range.start&&key<=range.end:selectedMonth?key===selectedMonth:selectedYear?key.startsWith(selectedYear):true;
     };
     const lower=prompt.toLowerCase();
+    // Filter the complete KPI data first. A user selected by the requested date
+    // must never be excluded merely because an all-period payload was capped.
+    const exactGrades=allRows.filter(row=>matchesPeriod(row.score_month)).map(row=>({employee:row.full_name,job_title:row.job_title,month:row.score_month?.slice(0,7),kpi_grade:row.kpi_grade})).filter((row):row is {employee:string;job_title:string;month:string;kpi_grade:number}=>row.kpi_grade!=null&&Boolean(row.month)).sort((a,b)=>a.month.localeCompare(b.month)||a.kpi_grade-b.kpi_grade||a.employee.localeCompare(b.employee));
     return {
       ...kpiContext,
-      scorecards:kpiContext.scorecards.filter(row=>matchesPeriod(row.month)).slice(0,60),
+      data_scope:`Complete requested-period KPI grade records: ${exactGrades.length}.`,
+      scorecards:exactGrades.slice(0,150),
+      kpi_grade_records:exactGrades.slice(0,150),
       tickets:lower.includes('ticket')?kpiContext.tickets.filter(row=>matchesPeriod(row.opened_at)).slice(0,50):[],
       knowledge_exams:lower.includes('knowledge')||lower.includes('exam')?kpiContext.knowledge_exams.filter(exam=>matchesPeriod(exam.month)):[],
       knowledge_check_attempts:lower.includes('knowledge')||lower.includes('exam')?kpiContext.knowledge_check_attempts.slice(0,60):[]
@@ -775,6 +780,10 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
     const graded=rows.filter(row=>row.kpi_grade!=null);
     const average=graded.length?graded.reduce((sum,row)=>sum+(row.kpi_grade||0),0)/graded.length:null;
     if(q.includes('average')||q.includes('overall')) return `For ${period}, ${rows.length} scorecards are available.${average!=null?` The average KPI grade is ${average.toFixed(2)} (lower is better).`:''} ${rows.filter(row=>row.kpi_score>=90).length} scorecard(s) have a KPI score of 90% or higher.`;
+    if(q.includes('grade')){
+      const byPerson=[...rows.reduce((result,row)=>{const item=result.get(row.profile_id)||{name:row.full_name,grades:[] as number[]};if(row.kpi_grade!=null)item.grades.push(row.kpi_grade);result.set(row.profile_id,item);return result},new Map<string,{name:string;grades:number[]}>()).values()].map(item=>({name:item.name,grade:item.grades.reduce((sum,grade)=>sum+grade,0)/item.grades.length})).filter(item=>!isNaN(item.grade)).sort((a,b)=>a.grade-b.grade||a.name.localeCompare(b.name));
+      return `${period.toUpperCase()} KPI GRADE RESULTS\n\n${byPerson.map((item,index)=>`${index+1}. ${item.name.toUpperCase()} - ${item.grade.toFixed(2)}`).join('\n')||'No calculated KPI grades are available.'}`;
+    }
     if(q.includes('top')||q.includes('best')||q.includes('perform')){const best=[...graded].sort((a,b)=>(a.kpi_grade||99)-(b.kpi_grade||99)).slice(0,3);return best.length?`Top performers for ${period} by KPI grade (lower is better):\n${best.map((row,index)=>`${index+1}. ${row.full_name} — ${monthLabelFull(row.score_month.slice(0,7))}, grade ${row.kpi_grade?.toFixed(2)}, score ${pct(row.kpi_score)}.`).join('\n')}`:'No calculated KPI grades are available.'}
     if(q.includes('watch')||q.includes('low')||q.includes('risk')){const watch=[...graded].sort((a,b)=>(b.kpi_grade||0)-(a.kpi_grade||0)).filter(row=>(row.kpi_grade||0)>3);return watch.length?`Watchlist for ${period}:\n${watch.map(row=>`${row.full_name} — ${monthLabelFull(row.score_month.slice(0,7))}, grade ${row.kpi_grade?.toFixed(2)}, score ${pct(row.kpi_score)}.`).join('\n')}`:'No KPI grades above 3.00 were found.'}
     if(q.includes('ticket')) return `For ${period}, there are ${ticketRows.length} ticket record(s) in your dashboard scope. ${ticketRows.filter(ticket=>canonicalOpenState(ticket.ticket_state)).length} are in an open state, and ${ticketRows.filter(ticket=>!isBlankComplianceCount(ticket.compliance_count)).length} are marked non-compliant.`;
@@ -787,7 +796,7 @@ function KpiAiChat({admin,user,scores,jobScores,ticketRecords,agentTeams,agentTe
     setQuestion('');setAsking(true);setMessages(current=>[...current,{role:'user',text:clean}]);
     // Rankings are deterministic calculations. Returning them locally avoids an
     // unnecessary model round-trip and guarantees every scored agent is listed.
-    if(/\brank(?:ing)?\b/i.test(clean)){
+    if(/\brank(?:ing)?\b|\bkpi\s+grade\b/i.test(clean)){
       setMessages(current=>[...current,{role:'assistant',text:answer(clean)}]);
       setAsking(false);
       return;
@@ -3265,7 +3274,33 @@ function buildKpiGradeScorecardAoa(month:string, jobTitle:string, members:Exclud
 }
 
 type OverviewKpiRow={month:string;employee:string;kpiGrade:number};
-function buildServiceDeskOverview(months:string[], members:Exclude<Profile,null>[], scores:Score[]):{aoa:unknown[][];rows:OverviewKpiRow[]}{
+function buildExecutiveHighlightsAoa(months:string[],members:Exclude<Profile,null>[],scores:Score[],jobScores:JobScore[],agentTeams:AgentTeam[],agentTeamMembers:AgentTeamMember[]):unknown[][]{
+  const selected=new Set(months);
+  const combined=combinedRanking(scores,jobScores).filter(row=>selected.has(row.score_month?.slice(0,7))&&row.kpi_grade!=null);
+  const byAgent=new Map<string,{name:string;grades:number[];scores:number[]}>();
+  combined.forEach(row=>{const item=byAgent.get(row.profile_id)||{name:row.full_name,grades:[],scores:[]};item.grades.push(row.kpi_grade!);item.scores.push(row.kpi_score);byAgent.set(row.profile_id,item)});
+  const agentSummary=[...byAgent.entries()].map(([id,item])=>({id,name:item.name,grade:item.grades.reduce((sum,value)=>sum+value,0)/item.grades.length,score:item.scores.reduce((sum,value)=>sum+value,0)/item.scores.length}));
+  const topAgent=[...agentSummary].sort((a,b)=>a.grade-b.grade||b.score-a.score)[0];
+  const reliabilityByAgent=new Map<string,number[]>();
+  [...scores,...jobScores].filter(row=>selected.has(row.score_month?.slice(0,7))).forEach(row=>{const raw=row as unknown as Record<string,unknown>;const reliability=Number(raw.reliability??raw.team_attendance_reliability??NaN);if(!isNaN(reliability)){const list=reliabilityByAgent.get(row.profile_id)||[];list.push(reliability);reliabilityByAgent.set(row.profile_id,list)}});
+  const topReliability=[...reliabilityByAgent.entries()].map(([id,values])=>{const agent=agentSummary.find(item=>item.id===id);return agent?{...agent,reliability:values.reduce((sum,value)=>sum+value,0)/values.length}:null}).filter((item):item is {id:string;name:string;grade:number;score:number;reliability:number}=>item!=null).sort((a,b)=>b.reliability-a.reliability||a.grade-b.grade)[0];
+  const responseByAgent=new Map<string,number[]>();
+  [...scores,...jobScores].filter(row=>selected.has(row.score_month?.slice(0,7))).forEach(row=>{const raw=row as unknown as Record<string,unknown>;const response=Number(raw.avg_response_minutes??raw.service_level_minutes??NaN);if(!isNaN(response)&&response>=0){const list=responseByAgent.get(row.profile_id)||[];list.push(response);responseByAgent.set(row.profile_id,list)}});
+  const topResponse=[...responseByAgent.entries()].map(([id,values])=>{const agent=agentSummary.find(item=>item.id===id);return agent?{...agent,response:values.reduce((sum,value)=>sum+value,0)/values.length}:null}).filter((item):item is {id:string;name:string;grade:number;score:number;response:number}=>item!=null).sort((a,b)=>a.response-b.response||a.grade-b.grade)[0];
+  const teamRows=agentTeams.map(team=>{const ids=agentTeamMembers.filter(member=>member.team_id===team.id).map(member=>member.profile_id);const membersInTeam=agentSummary.filter(agent=>ids.includes(agent.id));return {name:team.team_name,grade:membersInTeam.length?membersInTeam.reduce((sum,item)=>sum+item.grade,0)/membersInTeam.length:null,score:membersInTeam.length?membersInTeam.reduce((sum,item)=>sum+item.score,0)/membersInTeam.length:null}}).filter((team):team is {name:string;grade:number;score:number}=>team.grade!=null&&team.score!=null).sort((a,b)=>a.grade-b.grade||b.score-a.score);
+  const topTeam=teamRows[0];
+  const line=(name:string|undefined,grade:number|undefined,score:number|undefined,detail?:string)=>name?`${name}${detail?` · ${detail}`:''}`:'No KPI data';
+  return [
+    ['EXECUTIVE KPI HIGHLIGHTS'],
+    ['Category','Top performer / team','KPI Grade (1–5)','KPI Score (%)','Supporting metric'],
+    ['Overall top agent',line(topAgent?.name,topAgent?.grade,topAgent?.score),topAgent?.grade?.toFixed(2)||'—',topAgent?.score!=null?pct(topAgent.score):'—','Best average KPI grade'],
+    ['Top reliability',line(topReliability?.name,topReliability?.grade,topReliability?.score),topReliability?.grade?.toFixed(2)||'—',topReliability?.score!=null?pct(topReliability.score):'—',topReliability?`${pct(topReliability.reliability)} reliability`:'—'],
+    ['Top response time',line(topResponse?.name,topResponse?.grade,topResponse?.score),topResponse?.grade?.toFixed(2)||'—',topResponse?.score!=null?pct(topResponse.score):'—',topResponse?`${formatMinutesToDuration(topResponse.response)} average`:'—'],
+    ['Top team',line(topTeam?.name,topTeam?.grade,topTeam?.score),topTeam?.grade?.toFixed(2)||'—',topTeam?.score!=null?pct(topTeam.score):'—','Best average team KPI grade'],
+    []
+  ];
+}
+function buildServiceDeskOverview(months:string[], members:Exclude<Profile,null>[], scores:Score[],jobScores:JobScore[],agentTeams:AgentTeam[],agentTeamMembers:AgentTeamMember[]):{aoa:unknown[][];rows:OverviewKpiRow[]}{
   const serviceDeskAgents=members.filter(m=>m.job_title==='Service Desk Agent');
   const metricConfig=JOB_METRIC_CONFIG['Service Desk Agent'];
   const rows=months.flatMap(month=>serviceDeskAgents.map(agent=>{
@@ -3276,6 +3311,7 @@ function buildServiceDeskOverview(months:string[], members:Exclude<Profile,null>
 
   return {
     aoa:[
+      ...buildExecutiveHighlightsAoa(months,members,scores,jobScores,agentTeams,agentTeamMembers),
       ['SERVICE DESK AGENT — KPI GRADE OVERVIEW'],
        ['Reporting Month','Rank','Employee','KPI Grade (1–5)'],
        ...rows.map((row,index)=>[monthLabelFull(row.month),1+rows.slice(0,index).filter(previous=>previous.month===row.month).length,row.employee,row.kpiGrade.toFixed(2)])
@@ -3356,8 +3392,8 @@ function applyExecutiveReportStyle(XLSX:any, ws:Record<string,any>, overview=fal
   for(let row=range.s.r;row<=range.e.r;row++){
     const firstCell=ws[XLSX.utils.encode_cell({r:row,c:0})];
     const firstValue=String(firstCell?.v??'');
-    const isTitle=firstValue.includes('KPI GRADE')||firstValue.includes(' Q');
-    const isHeader=firstValue==='Employee'||firstValue==='Reporting Month';
+    const isTitle=firstValue.includes('KPI GRADE')||firstValue.includes(' Q')||firstValue==='EXECUTIVE KPI HIGHLIGHTS';
+    const isHeader=firstValue==='Employee'||firstValue==='Reporting Month'||firstValue==='Category';
     ws['!rows'][row]={hpt:isTitle?25:isHeader?22:19};
   }
   if(overview) ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:1,c:0},e:range.e})};
@@ -3404,9 +3440,9 @@ function ExportKpiData({members,scores,jobScores,agentTeams,agentTeamMembers}:{m
 
       const wb=XLSX.utils.book_new();
 
-      const overview=buildServiceDeskOverview(monthsToExport,members,scores);
+       const overview=buildServiceDeskOverview(monthsToExport,members,scores,jobScores,agentTeams,agentTeamMembers);
       const overviewWs=XLSX.utils.aoa_to_sheet(overview.aoa);
-       overviewWs['!cols']=[{wch:22},{wch:10},{wch:30},{wch:18}];
+       overviewWs['!cols']=[{wch:22},{wch:30},{wch:18},{wch:18},{wch:28}];
       applyExecutiveReportStyle(XLSX,overviewWs,true);
       XLSX.utils.book_append_sheet(wb,overviewWs,'Overview');
 
