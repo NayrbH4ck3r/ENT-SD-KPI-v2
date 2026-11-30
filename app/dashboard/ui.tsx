@@ -1264,21 +1264,13 @@ function TicketCompliance({admin,user,members,ticketRecords}:{admin:boolean;user
     if(!window.confirm(`Delete every uploaded ticket for ${deleteMonths.join(', ')}${scope}? This cannot be undone.`))return;
     setDeleting(true);
     setMessage('Deleting uploaded tickets…');
-    let deleted=0;
     try{
-      for(const deleteMonth of deleteMonths){
-        const [year,monthNumber]=deleteMonth.split('-').map(Number);
-        const nextMonth=`${monthNumber===12?year+1:year}-${String(monthNumber===12?1:monthNumber+1).padStart(2,'0')}`;
-        let request=createClient()
-          .from('ticket_compliance_records')
-          .delete()
-          .gte('opened_at',`${deleteMonth}-01T00:00:00.000Z`)
-          .lt('opened_at',`${nextMonth}-01T00:00:00.000Z`);
-        if(agentId)request=request.eq('profile_id',agentId);
-        const {data,error}=await request.select('id');
-        if(error)throw error;
-        deleted+=(data?.length??0);
-      }
+      const {data,error}=await createClient().rpc('admin_delete_ticket_compliance_months',{
+        p_months:deleteMonths.map(deleteMonth=>`${deleteMonth}-01`),
+        p_profile_id:agentId||null
+      });
+      if(error)throw error;
+      const deleted=Number(data)||0;
       setMessage(`Deleted ${deleted} uploaded ticket(s) for ${deleteMonths.join(', ')}${scope}.`);
       setDeleteMonths([]);
       router.refresh();
